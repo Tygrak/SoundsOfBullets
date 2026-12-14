@@ -111,6 +111,9 @@ public sealed class MusicSystem
     /// <summary>True when a track is loaded and patterns are being generated.</summary>
     public bool IsDriving => State == MusicState.Playing && _analysis != null;
 
+    /// <summary>True while the track is still being decoded or analysed.</summary>
+    public bool IsLoading => State is MusicState.Decoding or MusicState.Analysing;
+
     /// <summary>
     /// True when there is no music at all, so the built-in stage script should run.
     /// While a track is being decoded or analysed the screen stays clear.
@@ -1116,6 +1119,58 @@ public sealed class MusicSystem
         _chartPath = path;
         _chartDirty = false;
         return path;
+    }
+
+    /// <summary>Saves a snapshot copy as the next version file for this song.</summary>
+    public string SaveChartVersion()
+    {
+        if (_chart == null)
+        {
+            return string.Empty;
+        }
+
+        _chart.SongPath = CurrentPath ?? _chart.SongPath;
+        _chart.Name = _chart.Name.Length > 0 ? _chart.Name : SongName;
+        string path = ChartStore.SaveVersion(_chart, SongName);
+        _chartDirty = false;
+        return path;
+    }
+
+    /// <summary>Loads any chart file (main chart, a saved version or an import).</summary>
+    public bool LoadChartPath(string path)
+    {
+        Chart? loaded = ChartStore.TryLoad(path);
+
+        if (loaded == null)
+        {
+            return false;
+        }
+
+        loaded.Name = SongName;
+        loaded.SongPath = CurrentPath ?? loaded.SongPath;
+        _chart = loaded;
+        _chartPath = path;
+        _chartDirty = false;
+        _chartPlayer.Load(_chart, EditorClock ?? 0f);
+        return true;
+    }
+
+    /// <summary>Replaces the chart with one converted from a rhythm-game file.</summary>
+    public bool ImportChart(string path)
+    {
+        Chart? imported = ChartImporter.Import(path, SongName);
+
+        if (imported == null)
+        {
+            return false;
+        }
+
+        imported.SongPath = CurrentPath ?? imported.SongPath;
+        _chart = imported;
+        _chartPath = null;
+        _chartDirty = true;
+        _chartPlayer.Load(_chart, EditorClock ?? 0f);
+        return true;
     }
 
     /// <summary>Re-reads the chart file for this track, discarding edits.</summary>

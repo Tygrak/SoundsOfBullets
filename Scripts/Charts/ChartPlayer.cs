@@ -133,7 +133,9 @@ public sealed class ChartPlayer
     private void Spawn(ChartNote note, Cx playerPos)
     {
         BulletProto proto = BulletProto.ByName(note.Proto);
-        Cx origin = note.FromBoss && Emitter?.Invoke() is Cx boss ? boss : note.Origin;
+        Cx origin = note.FromBoss && Emitter?.Invoke() is Cx boss
+            ? boss + new Cx(note.BossOffsetX, note.BossOffsetY)
+            : note.Origin;
         int count = Math.Clamp(note.Count, 1, 96);
 
         switch (note.Kind)
@@ -172,6 +174,12 @@ public sealed class ChartPlayer
 
                 baseAngle += note.AimOffset;
 
+                // Lifetime is based on how long it takes to cross the playfield at
+                // this speed: a fixed 240 frames cut slow streams (like calm rain at
+                // 0.9 px/frame) off in mid-air before they reach the bottom.
+                double travelFrames = Math.Ceiling(720.0 / Math.Max(0.2, note.Speed)) + 30.0;
+                int streamTimeout = (int)Math.Clamp(travelFrames, 150.0, 3200.0);
+
                 for (int i = 0; i < count; i++)
                 {
                     double angle = baseAngle + _rng.RandfRange(-note.Spread * 0.5f, note.Spread * 0.5f);
@@ -181,7 +189,7 @@ public sealed class ChartPlayer
                         MoveParams.Linear(Cx.FromPolar(note.Speed, angle)),
                         note.ColorValue,
                         flags: BulletFlags.NoGraze,
-                        timeout: 240);
+                        timeout: streamTimeout);
                 }
 
                 break;

@@ -119,12 +119,45 @@ public partial class ChartEditor : CanvasLayer
     private Button _specButton = null!;
     private OptionButton _patternPick = null!;
     private Button _addBlock = null!;
+    private Button _patternButton = null!;
+    private OptionButton _versionPick = null!;
+    private Button _saveVer = null!;
+    private Button _loadVer = null!;
+    private Button _importButton = null!;
+    private FileDialog _importDialog = null!;
+
+    // Pattern text editor overlay.
+    private Control _patternPanel = null!;
+    private Label _patternTitle = null!;
+    private Label _patternHint = null!;
+    private OptionButton _patternPickEdit = null!;
+    private CodeEdit _patternCode = null!;
+    private Button _patternApply = null!;
+
+    /// <summary>Pattern currently loaded in the text editor (null when closed).</summary>
+    private ChartScript.Pattern? _editingPattern;
+
+    // Clipboard: notes and blocks copied with Ctrl+C, stored relative to the copy start.
+    private sealed class ClipData
+    {
+        public readonly List<ChartNote> Notes = new();
+        public readonly List<ChartBlock> Blocks = new();
+    }
+
+    private ClipData? _clipboard;
 
     private int _selected = -1;
     private float _viewSeconds = 12f;
     private float _viewCentre;
     private bool _binding;
     private float _statusAge = 99f;
+
+    // Live reload: the chart file on disk is polled while the editor is open, so
+    // saving it in an external editor (VS Code) updates the preview immediately.
+    private const float WatchInterval = 0.2f;
+    private string _watchedPath = string.Empty;
+    private string _watchedStamp = string.Empty;
+    private float _watchTimer;
 
     // block drag state
     private int _selectedBlock = -1;
@@ -234,6 +267,14 @@ public partial class ChartEditor : CanvasLayer
                new Vector2(XAt(chart.Notes[index].Time), (NoteTop + NoteBottom) * 0.5f);
     }
 
+    /// <summary>Test hook: screen point in the middle of a block lane at a given time.</summary>
+    public Vector2 BlockPointForTest(int lane, float time) =>
+        _timeline.GetGlobalTransformWithCanvas().Origin +
+        new Vector2(XAt(time), BlockTop + (lane + 0.5f) * BlockHeight);
+
+    /// <summary>Test hook: whether the pattern text editor panel is open.</summary>
+    public bool PatternPanelVisibleForTest => _patternPanel.Visible;
+
     /// <summary>Test hook: the note kind under a given index, for click verification.</summary>
     public string KindAtForTest(int index) =>
         _music.Chart != null && index >= 0 && index < _music.Chart.Notes.Count
@@ -285,6 +326,20 @@ public partial class ChartEditor : CanvasLayer
         _specButton = GetNode<Button>("SpecButton");
         _patternPick = GetNode<OptionButton>("PatternPick");
         _addBlock = GetNode<Button>("AddBlock");
+        _patternButton = GetNode<Button>("PatternButton");
+        _versionPick = GetNode<OptionButton>("VersionPick");
+        _saveVer = GetNode<Button>("SaveVerButton");
+        _loadVer = GetNode<Button>("LoadVerButton");
+        _importButton = GetNode<Button>("ImportButton");
+        _importDialog = GetNode<FileDialog>("ImportDialog");
+
+        _patternPanel = GetNode<Control>("PatternPanel");
+        _patternTitle = GetNode<Label>("PatternPanel/PatternTitle");
+        _patternHint = GetNode<Label>("PatternPanel/PatternHint");
+        _patternPickEdit = GetNode<OptionButton>("PatternPanel/PatternPickEdit");
+        _patternCode = GetNode<CodeEdit>("PatternPanel/PatternCode");
+        _patternApply = GetNode<Button>("PatternPanel/PatternApplyButton");
+        _patternCode.SyntaxHighlighter = BuildHighlighter();
 
         _timeline.GuiInput += OnTimelineInput;
         _timeline.Draw += OnTimelineDraw;
@@ -311,7 +366,7 @@ public partial class ChartEditor : CanvasLayer
         _copy.Pressed += DuplicateNote;
         _delete.Pressed += DeleteNote;
         _snapStart.Pressed += SnapToStart;
-        _save.Pressed += () => SetStatus("saved: " + _music.SaveChart());
+        _save.Pressed += SaveChartNow;
         _regen.Pressed += () =>
         {
             if (!_music.CanRegenerate)
@@ -322,6 +377,7 @@ public partial class ChartEditor : CanvasLayer
 
             _music.RegenerateChart();
             _selected = _music.Chart?.NearestIndex(Playhead) ?? -1;
+            SyncChartWatch();
             SetStatus("regenerated from the audio");
         };
         _close.Pressed += Close;
@@ -330,6 +386,17 @@ public partial class ChartEditor : CanvasLayer
         _speedButton.Pressed += CycleSpeed;
         _specButton.Pressed += CycleSpectrum;
         _addBlock.Pressed += AddBlockAtPlayhead;
+        _patternButton.Pressed += OpenPatternPanel;
+        _saveVer.Pressed += () => SaveVersion();
+        _loadVer.Pressed += LoadSelectedVersion;
+        _importButton.Pressed += () => _importDialog.PopupCentered(new Vector2I(620, 420));
+        _importDialog.FileSelected += OnImportFile;
+
+        _patternCode.CodeCompletionRequested += OnCompletionRequested;
+        _patternCode.TextChanged += () => _patternHint.Text = "modified - Ctrl+Enter or Apply to recompile";
+        _patternPickEdit.ItemSelected += _ => LoadPatternIntoEditor();
+        GetNode<Button>("PatternPanel/PatternCloseButton").Pressed += ClosePatternPanel;
+        GetNode<Button>("PatternPanel/PatternNewButton").Pressed += NewPattern;
 
         Visible = false;
         ResetStatusHint();
@@ -372,7 +439,22 @@ public partial class ChartEditor : CanvasLayer
         _undo.Clear();
         _redo.Clear();
         _blockIdSerial = _music.Chart?.Blocks.Count ?? 0;
+        _patternPanel.Visible = false;
+        _editingPattern = null;
         RefreshPatternList();
+        RefreshPatternEditorList();
+        RefreshVersionList();
+
+        // If the chart file changed on disk while the editor was closed, pick it up
+        // right away; otherwise just remember the current file state.
+        bool hadWatch = _watchedPath.Length > 0 || _watchedStamp.Length > 0;
+
+        if (hadWatch && CheckChartFileChanged())
+        {
+            return;
+        }
+
+        SyncChartWatch();
         SetStatus(_music.HasChart ? "press Play (space) to preview from here" : "no chart for this track");
         RefreshAll();
     }
@@ -508,6 +590,14 @@ public partial class ChartEditor : CanvasLayer
             return;
         }
 
+        _watchTimer += (float)delta;
+
+        if (_watchTimer >= WatchInterval)
+        {
+            _watchTimer = 0f;
+            CheckChartFileChanged();
+        }
+
         Chart? chart = _music.Chart;
 
         if (chart == null)
@@ -632,6 +722,20 @@ public partial class ChartEditor : CanvasLayer
     {
         public readonly List<ChartNote> Notes = new();
         public readonly List<ChartBlock> Blocks = new();
+        public readonly List<ChartScript.Pattern> Patterns = new();
+    }
+
+    private static ChartScript.Pattern CopyPattern(ChartScript.Pattern pattern)
+    {
+        var copy = new ChartScript.Pattern { Name = pattern.Name };
+        copy.Lines.AddRange(pattern.Lines);
+
+        foreach ((string key, string value) in pattern.Fields)
+        {
+            copy.Fields[key] = value;
+        }
+
+        return copy;
     }
 
     private readonly List<Snapshot> _undo = new();
@@ -669,6 +773,11 @@ public partial class ChartEditor : CanvasLayer
         foreach (ChartBlock block in chart.Blocks)
         {
             snapshot.Blocks.Add(CopyBlock(block));
+        }
+
+        foreach (ChartScript.Pattern pattern in chart.Patterns)
+        {
+            snapshot.Patterns.Add(CopyPattern(pattern));
         }
 
         return snapshot;
@@ -727,6 +836,13 @@ public partial class ChartEditor : CanvasLayer
             chart.Blocks.Add(CopyBlock(block));
         }
 
+        chart.Patterns.Clear();
+
+        foreach (ChartScript.Pattern pattern in snapshot.Patterns)
+        {
+            chart.Patterns.Add(CopyPattern(pattern));
+        }
+
         chart.Sort();
         _pickedNotes.Clear();
         _pickedBlocks.Clear();
@@ -734,6 +850,14 @@ public partial class ChartEditor : CanvasLayer
         _selectedBlock = -1;
         _music.MarkChartEdited();
         _music.Player.Seek(Playhead);
+        RefreshPatternList();
+        RefreshPatternEditorList();
+
+        if (_patternPanel.Visible)
+        {
+            LoadPatternIntoEditor();
+        }
+
         RefreshAll();
         _timeline.QueueRedraw();
     }
@@ -1097,6 +1221,769 @@ public partial class ChartEditor : CanvasLayer
         SetStatus("moved to the play head");
     }
 
+    // ---------------------------------------------------------------------
+    // Clipboard (Ctrl+C / Ctrl+X / Ctrl+V)
+    // ---------------------------------------------------------------------
+
+    /// <summary>Copies the shift-picked items (or the selected note / block) as a group.</summary>
+    private void CopySelection()
+    {
+        Chart? chart = _music.Chart;
+
+        if (chart == null)
+        {
+            return;
+        }
+
+        var notes = new List<ChartNote>();
+
+        foreach (ChartNote picked in _pickedNotes)
+        {
+            notes.Add(picked.Clone());
+        }
+
+        if (SelectedNote(chart) is { } current && !_pickedNotes.Contains(current))
+        {
+            notes.Add(current.Clone());
+        }
+
+        var blocks = new List<ChartBlock>();
+
+        foreach (ChartBlock picked in _pickedBlocks)
+        {
+            blocks.Add(CopyBlock(picked));
+        }
+
+        if (_selectedBlock >= 0 && _selectedBlock < chart.Blocks.Count)
+        {
+            ChartBlock selectedNow = chart.Blocks[_selectedBlock];
+
+            if (!_pickedBlocks.Contains(selectedNow))
+            {
+                blocks.Add(CopyBlock(selectedNow));
+            }
+        }
+
+        if (notes.Count == 0 && blocks.Count == 0)
+        {
+            SetStatus("nothing selected to copy");
+            return;
+        }
+
+        float min = float.MaxValue;
+
+        foreach (ChartNote note in notes)
+        {
+            min = Math.Min(min, note.Time);
+        }
+
+        foreach (ChartBlock block in blocks)
+        {
+            min = Math.Min(min, block.Start);
+        }
+
+        var clip = new ClipData();
+
+        foreach (ChartNote note in notes)
+        {
+            ChartNote copy = note.Clone();
+            copy.Time -= min;
+            // Pasted copies are independent notes, never owned by the source block.
+            copy.Block = string.Empty;
+            clip.Notes.Add(copy);
+        }
+
+        foreach (ChartBlock block in blocks)
+        {
+            ChartBlock copy = CopyBlock(block);
+            copy.Start -= min;
+            copy.End -= min;
+            clip.Blocks.Add(copy);
+        }
+
+        _clipboard = clip;
+        SetStatus($"copied {clip.Notes.Count} note(s), {clip.Blocks.Count} block(s) - Ctrl+V pastes at the play head");
+    }
+
+    private void CutSelection()
+    {
+        CopySelection();
+
+        if (_clipboard != null)
+        {
+            DeleteNote();
+            SetStatus("cut - Ctrl+V pastes at the play head");
+        }
+    }
+
+    /// <summary>Pastes the clipboard at the play head, as its own selection.</summary>
+    private void PasteClipboard()
+    {
+        Chart? chart = _music.Chart;
+
+        if (chart == null || _clipboard == null)
+        {
+            SetStatus("clipboard is empty");
+            return;
+        }
+
+        PushUndo();
+
+        float at = Math.Max(0f, chart.Quantise(Playhead, 0.25f));
+        var pastedNotes = new List<ChartNote>();
+        var pastedBlocks = new List<ChartBlock>();
+
+        foreach (ChartNote note in _clipboard.Notes)
+        {
+            ChartNote copy = note.Clone();
+            copy.Time = at + note.Time;
+            copy.Block = string.Empty;
+            chart.Notes.Add(copy);
+            pastedNotes.Add(copy);
+        }
+
+        foreach (ChartBlock block in _clipboard.Blocks)
+        {
+            var copy = new ChartBlock
+            {
+                Start = at + block.Start,
+                End = at + block.End,
+                Pattern = block.Pattern,
+                Lane = block.Lane,
+                Id = $"b{++_blockIdSerial}",
+            };
+
+            chart.Blocks.Add(copy);
+            ChartScript.CompileBlock(chart, copy);
+            pastedBlocks.Add(copy);
+        }
+
+        chart.Sort();
+        _pickedNotes.Clear();
+        _pickedNotes.UnionWith(pastedNotes);
+        _pickedBlocks.Clear();
+        _pickedBlocks.UnionWith(pastedBlocks);
+        _selectedBlock = pastedBlocks.Count > 0 ? chart.Blocks.IndexOf(pastedBlocks[^1]) : -1;
+        _selected = pastedNotes.Count > 0 ? chart.Notes.IndexOf(pastedNotes[^1]) : -1;
+        _music.MarkChartEdited();
+        _music.Player.Seek(Playhead);
+        SetStatus($"pasted {pastedNotes.Count} note(s), {pastedBlocks.Count} block(s) at {at:0.00}s");
+        RefreshAll();
+        _timeline.QueueRedraw();
+    }
+
+    // ---------------------------------------------------------------------
+    // Chart versions and importing
+    // ---------------------------------------------------------------------
+
+    /// <summary>Rebuilds the version list: main chart, then every saved version.</summary>
+    private void RefreshVersionList()
+    {
+        string current = _music.ChartPath ?? string.Empty;
+        string? previous = _versionPick.ItemCount > 0 && _versionPick.Selected >= 0
+            ? _versionPick.GetItemText(_versionPick.Selected)
+            : null;
+
+        _versionPick.Clear();
+        _versionPick.AddItem("main chart");
+        _versionPick.SetItemMetadata(0, ChartStore.FindChartFile(_music.SongName) ?? string.Empty);
+        int selected = 0;
+
+        foreach ((int version, string path) in ChartStore.ListVersions(_music.SongName))
+        {
+            int index = _versionPick.ItemCount;
+            string label = $"v{version}";
+            _versionPick.AddItem(label);
+            _versionPick.SetItemMetadata(index, path);
+
+            if (string.Equals(path, current, StringComparison.OrdinalIgnoreCase)
+                || previous == label)
+            {
+                selected = index;
+            }
+        }
+
+        _versionPick.Selected = selected;
+    }
+
+    // ---------------------------------------------------------------------
+    // Live reload from disk
+    // ---------------------------------------------------------------------
+
+    /// <summary>The chart file whose changes the editor is watching.</summary>
+    private string WatchedChartPath()
+    {
+        string? path = _music.ChartPath;
+
+        if (string.IsNullOrEmpty(path))
+        {
+            path = ChartStore.FindChartFile(_music.SongName);
+        }
+
+        return path ?? string.Empty;
+    }
+
+    /// <summary>Cheap change stamp: last write time + file length.</summary>
+    private static string ChartFileStamp(string path)
+    {
+        if (path.Length == 0 || !System.IO.File.Exists(path))
+        {
+            return string.Empty;
+        }
+
+        try
+        {
+            var info = new System.IO.FileInfo(path);
+            return $"{info.LastWriteTimeUtc.Ticks}:{info.Length}";
+        }
+        catch (Exception)
+        {
+            return string.Empty;
+        }
+    }
+
+    /// <summary>Remembers the current on-disk state as "ours", so own saves never reload.</summary>
+    private void SyncChartWatch()
+    {
+        _watchedPath = WatchedChartPath();
+        _watchedStamp = ChartFileStamp(_watchedPath);
+        _watchTimer = 0f;
+    }
+
+    /// <summary>Test hook: run the disk check immediately instead of waiting for the poll.</summary>
+    public void CheckExternalChangeForTest() => CheckChartFileChanged();
+
+    /// <summary>
+    /// Compares the watched chart file with the last seen stamp and reloads it when
+    /// something else (VS Code, a script, a converter) saved a new version.
+    /// </summary>
+    private bool CheckChartFileChanged()
+    {
+        string path = WatchedChartPath();
+        string stamp = ChartFileStamp(path);
+
+        if (path == _watchedPath && stamp == _watchedStamp)
+        {
+            return false;
+        }
+
+        if (stamp.Length == 0)
+        {
+            // The file was deleted while open: keep playing the chart in memory.
+            _watchedPath = path;
+            _watchedStamp = stamp;
+            return false;
+        }
+
+        return ReloadLive(path, stamp);
+    }
+
+    private bool ReloadLive(string path, string stamp)
+    {
+        float head = Playhead;
+        bool wasPaused = _music.EditorPaused;
+        bool loaded = _music.LoadChartPath(path);
+
+        _watchedPath = path;
+        _watchedStamp = stamp;
+        _watchTimer = 0f;
+
+        if (!loaded)
+        {
+            SetStatus($"live reload failed: {System.IO.Path.GetFileName(path)} (kept current chart)");
+            return false;
+        }
+
+        _music.EditorPaused = wasPaused;
+
+        // External edits replace the chart: old selections and undo history no longer
+        // match it. The play head and playing/paused state are kept.
+        _selected = -1;
+        _selectedBlock = -1;
+        _pickedNotes.Clear();
+        _pickedBlocks.Clear();
+        _undo.Clear();
+        _redo.Clear();
+        _blockIdSerial = _music.Chart?.Blocks.Count ?? 0;
+
+        SeekTo(head);
+        RefreshPatternList();
+        RefreshPatternEditorList();
+        RefreshVersionList();
+
+        if (_patternPanel.Visible)
+        {
+            LoadPatternIntoEditor();
+        }
+
+        SetStatus($"reloaded {System.IO.Path.GetFileName(path)} live - {_music.Chart!.Notes.Count} notes");
+        return true;
+    }
+
+    private void SaveChartNow()
+    {
+        string path = _music.SaveChart();
+        SyncChartWatch();
+        SetStatus("saved: " + path);
+    }
+
+    /// <summary>Test hook / button: save the current chart as the next version file.</summary>
+    public string SaveVersionForTest() => SaveVersion();
+
+    private string SaveVersion()
+    {
+        if (_music.Chart == null)
+        {
+            return string.Empty;
+        }
+
+        string path = _music.SaveChartVersion();
+        RefreshVersionList();
+        SyncChartWatch();
+        SetStatus("saved version: " + System.IO.Path.GetFileName(path));
+        return path;
+    }
+
+    private void LoadSelectedVersion()
+    {
+        if (_versionPick.ItemCount == 0 || _versionPick.Selected < 0)
+        {
+            return;
+        }
+
+        string path = _versionPick.GetItemMetadata(_versionPick.Selected).AsString();
+
+        if (string.IsNullOrEmpty(path))
+        {
+            path = ChartStore.DefaultPath(_music.SongName);
+        }
+
+        if (!System.IO.File.Exists(path))
+        {
+            SetStatus("no chart file on disk for that entry - press Save first");
+            return;
+        }
+
+        if (!_music.LoadChartPath(path))
+        {
+            SetStatus("could not load " + System.IO.Path.GetFileName(path));
+            return;
+        }
+
+        AfterChartReplaced($"loaded {System.IO.Path.GetFileName(path)}");
+        RefreshVersionList();
+    }
+
+    private void OnImportFile(string path)
+    {
+        if (_music.ImportChart(path))
+        {
+            AfterChartReplaced($"imported {System.IO.Path.GetFileName(path)}");
+            RefreshPatternList();
+            RefreshPatternEditorList();
+            RefreshVersionList();
+        }
+        else
+        {
+            SetStatus("import failed: " + System.IO.Path.GetFileName(path));
+        }
+    }
+
+    /// <summary>Test hook: import without the file dialog.</summary>
+    public bool ImportForTest(string path)
+    {
+        if (!_music.ImportChart(path))
+        {
+            return false;
+        }
+
+        AfterChartReplaced("imported " + System.IO.Path.GetFileName(path));
+        RefreshPatternList();
+        RefreshPatternEditorList();
+        RefreshVersionList();
+        return true;
+    }
+
+    /// <summary>Resets editor state after the chart object was swapped out.</summary>
+    private void AfterChartReplaced(string message)
+    {
+        _selected = -1;
+        _selectedBlock = -1;
+        _pickedNotes.Clear();
+        _pickedBlocks.Clear();
+        _undo.Clear();
+        _redo.Clear();
+        _blockIdSerial = _music.Chart?.Blocks.Count ?? 0;
+        _music.Player.Seek(Playhead);
+        RefreshPatternList();
+        RefreshPatternEditorList();
+
+        if (_patternPanel.Visible)
+        {
+            LoadPatternIntoEditor();
+        }
+
+        SyncChartWatch();
+        SetStatus(message);
+        RefreshAll();
+        _timeline.QueueRedraw();
+    }
+
+    // ---------------------------------------------------------------------
+    // Pattern text editor (script patterns with autocomplete)
+    // ---------------------------------------------------------------------
+
+    private static CodeHighlighter BuildHighlighter()
+    {
+        var hl = new CodeHighlighter
+        {
+            NumberColor = new Color(1f, 0.78f, 0.45f),
+            SymbolColor = new Color(0.65f, 0.78f, 0.9f),
+            FunctionColor = new Color(0.55f, 0.9f, 1f),
+            MemberVariableColor = new Color(0.55f, 0.85f, 0.65f),
+        };
+
+        foreach (string word in new[]
+                 {
+                     "pattern", "start", "default", "default2", "kick", "snare", "hat", "drum", "if", "else",
+                     "for", "while", "break", "continue", "sleep", "shot", "shot_aimed", "var", "set", "shoot",
+                     "wait", "repeat", "end", "step",
+                 })
+        {
+            hl.AddKeywordColor(word, new Color(1f, 0.55f, 0.75f));
+        }
+
+        foreach (string word in new[]
+                 {
+                     "red", "black", "orange", "yellow", "green", "teal", "blue", "violet", "purple", "pink",
+                     "white", "cyan", "lime", "amber", "small", "medium", "big", "large", "tiny", "huge",
+                 })
+        {
+            hl.AddKeywordColor(word, new Color(1f, 0.78f, 0.45f));
+        }
+
+        foreach (string word in new[] { "form", "from", "aim", "offset", "count", "speed", "angle", "spread", "gap",
+                     "sprite", "color", "curve", "turn", "life", "width", "warn", "x", "y" })
+        {
+            hl.AddKeywordColor(word, new Color(0.75f, 0.85f, 1f));
+        }
+
+        foreach (string word in new[]
+                 {
+                     "len", "start", "end", "t", "i", "pi", "time", "beat", "color", "size", "speed",
+                     "sprite", "form", "count",
+                 })
+        {
+            hl.AddKeywordColor(word, new Color(0.55f, 0.85f, 0.65f));
+        }
+
+        hl.AddKeywordColor("boss", new Color(0.95f, 0.8f, 0.5f));
+        hl.AddKeywordColor("player", new Color(0.95f, 0.8f, 0.5f));
+        hl.AddKeywordColor("fixed", new Color(0.95f, 0.8f, 0.5f));
+        hl.AddColorRegion("#", string.Empty, new Color(0.45f, 0.55f, 0.65f));
+        return hl;
+    }
+
+    private void OpenPatternPanel()
+    {
+        if (_music.Chart == null)
+        {
+            return;
+        }
+
+        _patternPanel.Visible = true;
+        RefreshPatternEditorList();
+        LoadPatternIntoEditor();
+        _patternCode.GrabFocus();
+    }
+
+    private void ClosePatternPanel()
+    {
+        _patternPanel.Visible = false;
+        GetViewport().GuiReleaseFocus();
+        _timeline.QueueRedraw();
+    }
+
+    private void RefreshPatternEditorList()
+    {
+        Chart? chart = _music.Chart;
+        string? previous = _editingPattern?.Name;
+
+        _patternPickEdit.Clear();
+
+        if (chart == null)
+        {
+            return;
+        }
+
+        foreach (ChartScript.Pattern pattern in chart.Patterns)
+        {
+            _patternPickEdit.AddItem(pattern.Name);
+
+            if (previous != null && string.Equals(previous, pattern.Name, StringComparison.OrdinalIgnoreCase))
+            {
+                _patternPickEdit.Selected = _patternPickEdit.ItemCount - 1;
+            }
+        }
+
+        if (_patternPickEdit.Selected < 0 && _patternPickEdit.ItemCount > 0)
+        {
+            _patternPickEdit.Selected = 0;
+        }
+    }
+
+    private void LoadPatternIntoEditor()
+    {
+        Chart? chart = _music.Chart;
+
+        if (chart == null || _patternPickEdit.Selected < 0
+            || _patternPickEdit.Selected >= chart.Patterns.Count)
+        {
+            _editingPattern = null;
+            _patternCode.Text = string.Empty;
+            _patternTitle.Text = "PATTERNS";
+            return;
+        }
+
+        _editingPattern = chart.Patterns[_patternPickEdit.Selected];
+        _patternTitle.Text = $"PATTERN  {_editingPattern.Name}";
+
+        var text = new System.Text.StringBuilder();
+
+        if (_editingPattern.IsScript)
+        {
+            // Pattern-level defaults (color=, speed=, ...) are shown as initial assignments.
+            foreach ((string key, string value) in _editingPattern.Fields)
+            {
+                text.Append(key).Append(" = ").Append(value).Append('\n');
+            }
+
+            foreach (string line in _editingPattern.Lines)
+            {
+                text.Append(line.Trim()).Append('\n');
+            }
+        }
+        else
+        {
+            foreach ((string key, string value) in _editingPattern.Fields)
+            {
+                text.Append(key).Append('=').Append(value).Append('\n');
+            }
+        }
+
+        _patternCode.Text = text.ToString();
+        _patternHint.Text = "Ctrl+Space: complete   Ctrl+Enter: apply";
+        EnsurePatternCompletions();
+    }
+
+    private void NewPattern()
+    {
+        Chart? chart = _music.Chart;
+
+        if (chart == null)
+        {
+            return;
+        }
+
+        string name = "new_pattern";
+        int suffix = 2;
+
+        while (chart.Patterns.Exists(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)))
+        {
+            name = "new_pattern_" + suffix++;
+        }
+
+        PushUndo();
+        var pattern = new ChartScript.Pattern { Name = name };
+        pattern.Lines.AddRange(new[]
+        {
+            "start:",
+            "  a = 0",
+            "default:",
+            "  shot_aimed(boss, player, count=3, spread=18, speed=2.4, sprite=rice)",
+            "  shot(boss, a, color=teal)",
+            "  a += 9",
+            "  sleep 0.5",
+        });
+        chart.Patterns.Add(pattern);
+        _music.MarkChartEdited();
+        RefreshPatternList();
+        RefreshPatternEditorList();
+        _patternPickEdit.Selected = _patternPickEdit.ItemCount - 1;
+        LoadPatternIntoEditor();
+        _patternCode.GrabFocus();
+        SetStatus($"new pattern '{name}' - Apply to save it into the chart");
+    }
+
+    /// <summary>Test hook: replace the editor text and apply it like the Apply button.</summary>
+    public void ApplyPatternTextForTest(string text)
+    {
+        _patternCode.Text = text;
+        ApplyPatternText();
+    }
+
+    /// <summary>Test hook: the pattern edit controls, for completion checks.</summary>
+    public CodeEdit PatternCodeForTest => _patternCode;
+
+    private void ApplyPatternText()
+    {
+        Chart? chart = _music.Chart;
+
+        if (chart == null || _editingPattern == null)
+        {
+            return;
+        }
+
+        var lines = new List<string>();
+
+        foreach (string raw in _patternCode.Text.Replace("\r", string.Empty).Split('\n'))
+        {
+            string line = raw.Trim();
+
+            if (line.Length > 0)
+            {
+                lines.Add(line);
+            }
+        }
+
+        if (lines.Count == 0)
+        {
+            SetStatus("pattern is empty - nothing applied");
+            return;
+        }
+
+        PushUndo();
+
+        _editingPattern.Lines.Clear();
+        _editingPattern.Lines.AddRange(lines);
+        _editingPattern.Fields.Clear();
+
+        if (!_editingPattern.IsScript)
+        {
+            // Plain key=value pattern: keep its fields in sync with the text.
+            foreach (string line in lines)
+            {
+                if (line.StartsWith('#'))
+                {
+                    continue;
+                }
+
+                int eq = line.IndexOf('=');
+
+                if (eq > 0)
+                {
+                    _editingPattern.Fields[line[..eq].Trim()] = line[(eq + 1)..].Trim();
+                }
+            }
+        }
+
+        // Re-expand every block so blocks using the edited pattern update immediately.
+        ChartScript.Compile(chart);
+        chart.Sort();
+        _music.MarkChartEdited();
+        _music.Player.Seek(Playhead);
+        _selected = -1;
+        _selectedBlock = -1;
+        SetStatus($"pattern '{_editingPattern.Name}' applied - blocks recompiled ({chart.Notes.Count} notes)");
+        RefreshAll();
+        _timeline.QueueRedraw();
+    }
+
+    private static readonly string[] CompletionKeywords =
+    {
+        "start", "default", "default2", "kick", "snare", "hat", "drum", "shot", "shot_aimed", "sleep",
+        "if", "else", "for", "while", "break", "continue", "var", "set", "shoot", "wait", "repeat", "end",
+        "step=", "for=", "drums=",
+    };
+
+    private static readonly string[] CompletionFields =
+    {
+        "form=", "from=", "aim=", "offset=", "count=", "speed=", "angle=", "spread=", "gap=",
+        "sprite=", "color=", "curve=", "turn=", "life=", "width=", "warn=", "x=", "y=",
+    };
+
+    private static readonly string[] CompletionValues =
+    {
+        "ring", "fan", "stream", "homing", "bloom", "spiral", "laser", "sweep", "curve",
+        "splitter", "waver", "bouncer", "grower", "boss", "player", "fixed",
+        "ball", "bigball", "bullet", "card", "crystal", "diamond", "droplet", "flea",
+        "plainball", "rice", "soul", "thickrice", "wave", "pointer", "pill",
+        "red", "crimson", "orange", "yellow", "green", "lime", "teal", "cyan", "blue", "violet",
+        "purple", "pink", "magenta", "amber", "white", "black", "gray",
+        "small", "medium", "big", "large", "tiny", "huge",
+        "K", "S", "H", "O", "K,S", "K,S,H",
+    };
+
+    private static readonly string[] CompletionFunctions =
+    {
+        "sin(", "cos(", "abs(", "min(", "max(", "rand(", "floor(", "ceil(", "round(", "sqrt(", "clamp(",
+    };
+
+    private static readonly string[] CompletionVariables =
+    {
+        "len", "start", "end", "time", "beat", "t", "i", "pi", "color", "size", "speed", "sprite", "form",
+        "count",
+    };
+
+    /// <summary>Adds a completion option unless one with the same display text exists.</summary>
+    private void AddCompletion(CodeEdit.CodeCompletionKind kind, string display, string insert)
+    {
+        foreach (Godot.Collections.Dictionary existing in _patternCode.GetCodeCompletionOptions())
+        {
+            if (existing.TryGetValue("display_text", out Variant found) && found.AsString() == display)
+            {
+                return;
+            }
+        }
+
+        _patternCode.AddCodeCompletionOption(kind, display, insert);
+    }
+
+    /// <summary>Static vocabulary plus the chart's live pattern names.</summary>
+    private void EnsurePatternCompletions()
+    {
+        foreach (string word in CompletionKeywords)
+        {
+            AddCompletion(CodeEdit.CodeCompletionKind.Keyword, word.TrimEnd('='), word);
+        }
+
+        foreach (string field in CompletionFields)
+        {
+            AddCompletion(CodeEdit.CodeCompletionKind.Member, field.TrimEnd('='), field);
+        }
+
+        foreach (string value in CompletionValues)
+        {
+            AddCompletion(CodeEdit.CodeCompletionKind.PlainText, value, value);
+        }
+
+        foreach (string function in CompletionFunctions)
+        {
+            AddCompletion(CodeEdit.CodeCompletionKind.Function, function.TrimEnd('('), function);
+        }
+
+        foreach (string variable in CompletionVariables)
+        {
+            AddCompletion(CodeEdit.CodeCompletionKind.Variable, variable, variable);
+        }
+
+        if (_music.Chart != null)
+        {
+            foreach (ChartScript.Pattern pattern in _music.Chart.Patterns)
+            {
+                AddCompletion(CodeEdit.CodeCompletionKind.Class, pattern.Name, pattern.Name);
+            }
+        }
+    }
+
+    private void OnCompletionRequested()
+    {
+        EnsurePatternCompletions();
+        _patternCode.UpdateCodeCompletionOptions(true);
+        _patternHint.Text = $"completions: {_patternCode.GetCodeCompletionOptions().Count} " +
+                            "(Tab/Enter accept, arrows choose)";
+    }
+
     private void SetStatus(string text)
     {
         _statusAge = 0f;
@@ -1288,6 +2175,16 @@ public partial class ChartEditor : CanvasLayer
                 {
                     block.Start = Math.Clamp(_blockDragStart + delta, 0f, duration - length);
                     block.End = block.Start + length;
+
+                    // Dragging the body up or down moves the block to another lane.
+                    int lane = Math.Clamp((int)((motion.Position.Y - BlockTop) / BlockHeight), 0, BlockLanes - 1);
+
+                    if (lane != block.Lane)
+                    {
+                        block.Lane = lane;
+                        SetStatus($"'{block.Pattern}' -> lane {lane}  {block.Start:0.00}-{block.End:0.00}s");
+                        _timeline.QueueRedraw();
+                    }
                 }
 
                 return;
@@ -1453,7 +2350,7 @@ public partial class ChartEditor : CanvasLayer
         chart.Sort();
         _music.MarkChartEdited();
         _music.Player.Seek(Playhead);
-        SetStatus($"block '{block.Pattern}' now {block.Start:0.00}-{block.End:0.00}s " +
+        SetStatus($"block '{block.Pattern}' now {block.Start:0.00}-{block.End:0.00}s on lane {block.Lane} " +
                   $"({block.End - block.Start:0.00}s)");
         _blockDragIndex = -1;
         _timeline.QueueRedraw();
@@ -1660,6 +2557,30 @@ public partial class ChartEditor : CanvasLayer
             }
         }
 
+        // Detected drum onsets in the thin strip between the block lanes and the
+        // spectrogram: K orange, S pink, H teal, O grey. Pattern scripts can sync to
+        // them with `repeat drums=K,S for=len`.
+        float drumY = BlockTop + BlockLanes * BlockHeight + 1.5f;
+
+        foreach ((float time, string kind) in chart.Drums)
+        {
+            if (time < start || time > end)
+            {
+                continue;
+            }
+
+            float x = XAt(time);
+            Color drumColour = kind switch
+            {
+                "K" => new Color(1f, 0.6f, 0.25f, 0.9f),
+                "S" => new Color(1f, 0.4f, 0.6f, 0.9f),
+                "H" => new Color(0.4f, 0.9f, 0.85f, 0.9f),
+                _ => new Color(0.65f, 0.7f, 0.8f, 0.6f),
+            };
+
+            _timeline.DrawRect(new Rect2(x - 1f, drumY, 2f, 5f), drumColour);
+        }
+
         DrawSpectrum(start, end);
 
         // Lyrics, positioned at their time.
@@ -1782,8 +2703,49 @@ public partial class ChartEditor : CanvasLayer
 
         if (@event is InputEventKey key && key.Pressed && !key.Echo)
         {
+            // While a text box or the pattern editor has focus the keyboard belongs to
+            // it; only Ctrl+Enter (apply pattern) and Esc (leave the text box) are ours.
+            if (GetViewport().GuiGetFocusOwner() is TextEdit or LineEdit)
+            {
+                if (key.Keycode == Key.Enter && key.CtrlPressed && _patternCode.HasFocus())
+                {
+                    ApplyPatternText();
+                    GetViewport().SetInputAsHandled();
+                    return;
+                }
+
+                if (key.Keycode == Key.Escape)
+                {
+                    GetViewport().GuiReleaseFocus();
+                    GetViewport().SetInputAsHandled();
+                    return;
+                }
+
+                return;
+            }
+
             switch (key.Keycode)
             {
+                case Key.C when key.CtrlPressed:
+                    CopySelection();
+                    GetViewport().SetInputAsHandled();
+                    return;
+
+                case Key.X when key.CtrlPressed:
+                    CutSelection();
+                    GetViewport().SetInputAsHandled();
+                    return;
+
+                case Key.V when key.CtrlPressed:
+                    PasteClipboard();
+                    GetViewport().SetInputAsHandled();
+                    return;
+
+                case Key.Delete:
+                    DeleteNote();
+                    GetViewport().SetInputAsHandled();
+                    return;
+
                 case Key.Z when key.CtrlPressed:
                     if (key.ShiftPressed)
                     {
@@ -1808,7 +2770,15 @@ public partial class ChartEditor : CanvasLayer
                     return;
 
                 case Key.Escape:
-                    Close();
+                    if (_patternPanel.Visible)
+                    {
+                        ClosePatternPanel();
+                    }
+                    else
+                    {
+                        Close();
+                    }
+
                     GetViewport().SetInputAsHandled();
                     return;
 

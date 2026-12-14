@@ -78,6 +78,10 @@ public sealed class ChartNote
     /// <summary>When true the note spawns from the conductor boss instead of (X, Y).</summary>
     public bool FromBoss;
 
+    /// <summary>Pixel offset from the boss (e.g. <c>boss + &lt;5, -3&gt;</c>) when FromBoss is set.</summary>
+    public float BossOffsetX;
+    public float BossOffsetY;
+
     /// <summary>
     /// Radians added to the aim direction. Aimed-but-offset bullets deliberately pass
     /// wide of a stationary player, so they have to be dodged by moving.
@@ -191,6 +195,12 @@ public sealed class Chart
 
     /// <summary>Pattern definitions (scripted or plain) referenced by blocks.</summary>
     public readonly List<ChartScript.Pattern> Patterns = new();
+
+    /// <summary>
+    /// Drum onsets stored in the chart file ("K"/"S"/"H"/"O"), so block scripts can
+    /// place shots on detected drums without re-analysing the track.
+    /// </summary>
+    public readonly List<(float Time, string Kind)> Drums = new();
 
     /// <summary>The exact text the chart was loaded from, kept so an untouched chart
     /// can be saved back without expanding its patterns into individual notes.</summary>

@@ -77,6 +77,12 @@ stalling when there is nothing to home in on).
   track).
 - Correct swept ellipse collision, so fast bullets never tunnel through the
   player.
+- **Loading screen:** while a track is being decoded and analysed a full-window
+  overlay shows the song name, the current stage (`DECODING AUDIO` / `ANALYSING
+  TRACK`) and a progress bar; the player is hidden and cannot move, shoot, pause or
+  restart until the chart is ready. When loading finishes the overlay hides and
+  the level banner shows the **song name** (no more "SOUND OF BULLETS" popup; the
+  banner on `Restart` and track switches is the song name too).
 - **Music mode:** any track in `TestData/` is decoded, analysed (tempo, beat grid,
   drum onsets, loudness, brightness, key) and turned into an editable **chart** —
   a timeline of danmaku notes that is played back and can be changed in an
@@ -231,7 +237,12 @@ From `src/player.c` and `src/plrmodes/reimu.c`:
 - `velocity = pos - last_pos` is handed to the bullet collision code;
 - a hit costs a life, grants `PLR_RECOVERY_TIME = 210` frames of invulnerability
   and clears the bullets around the respawn point;
-- bombs clear every enemy bullet and add a short invulnerability window.
+- every hit is delayed by 0.3 s (18 frames) before it resolves (life lost, respawn
+  or death): a bomb pressed during the delay cancels the hit entirely (no life
+  lost, no hit penalty; the bomb is consumed instead);
+- bombs clear every enemy bullet and add a short invulnerability window; their
+  expanding ring reaches 864 px (16 px/frame for 54 frames), more than the whole
+  480x560 playfield's diagonal, so it clears bullets all the way to the corners.
 
 The player has no hit *radius*: in Taisei the bullet's ellipse is tested against
 a point, and that is what makes the hitbox feel small and fair.
@@ -465,9 +476,95 @@ go!” lines (110.92, 126.20, 197.57, 215.72 s) each get four aimed volleys at
 ±18° offset (`offset=deg`): they are aimed at the player but pass wide of a
 stationary one, so they have to be dodged by moving.
 
+Block scripts use a C#-like pattern language (`pattern <name> ... end`):
+
+```sob
+pattern spiral
+  start:                 // once, when the block starts
+    a = 69
+    color = pink         // default colour inherited by later shots
+
+  default:               // a coroutine that loops until the block ends
+    shot(boss, 0 + a, color=red)
+    shot(boss, 90 + a, color=black)
+    a += 7.7
+    sleep 0.3
+
+  default2:              // extra defaults run concurrently
+    shot_aimed(boss, player)
+    sleep 1.5
+
+  kick:                  // one-shot trigger on every detected kick onset
+    shot({random_x(0, 100), 0}, 0, size=small)
+end
+```
+
+- **Labels**: `start:` runs once at block start; `default:` / `default2:` / ... are
+  concurrent loops (each with its own `sleep` pace); `kick:`, `snare:`, `hat:`,
+  `drum:` (or `on_kick:` etc.) fire on detected drum onsets in the block. If a
+  pattern has no `default:` and no `start:`, its statements are the default loop.
+- **Control flow**: `if (...) { } else if (...) { } else { }`, `for (i = 0; i < n; i++) { }`,
+  `while (...) { }`, `break`, `continue`, braces or single-statement bodies.
+  Statements end at newlines or `;`, so `a = 1; shot(boss, 0); sleep 0.2` works.
+- **Functions**: `shot(from, angleDeg, named...)` and `shot_aimed(from, player, named...)`.
+  `angle` is degrees relative to straight down: 0 = down, 90 = left, 180 = up,
+  270 = right. `sleep seconds` waits.
+- **Named arguments**: `color=` (names like `red`, `black`, `teal`, ... or `#rrggbb`),
+  `size=` (`tiny`/`small`/`medium`/`big`/`large`/`huge`), `sprite=`, `speed=`,
+  `form=` (`ring`, `fan`, `stream`, ...), `count=`, `spread=` (degrees), `gap=`
+  (seconds), `offset=` (degrees, aimed shots), `curve`, `turn`, `life`, `width`, `warn`.
+- **Defaults**: omitting `color=`/`size=`/`sprite=`/`speed=` uses the current
+  variable of that name; assign it (`color = teal`) or set it on the pattern
+  header (`pattern calm color=#9fd0ff`).
+- **Positions** (arena is 480×560 px): `from` can be `boss` or an offset from
+  the boss in pixels — `boss + <5, 0>`, `boss - <0, 8>`, or `p = <5, 0>; shot(boss + p, 0)`;
+  a percentage vector `{x, y}` (0–100 of the arena, `{0,0}` top-left, `{100,0}`
+  top-right); a pixel vector `<x, y>` (absolute pixels from the top-left, e.g.
+  `<240, 0>` top-centre); or a preset (`top`, `left`, `right`, `bottom`, `center`).
+  `shot({random_x(0, 100), 0}, 0)` shoots from a random x along the top edge.
+  `random_x(a,b)` / `random_y(a,b)` give random percentages; `random(a,b)` gives a
+  flat random number (all deterministic per block). `x=`/`y=` named arguments stay
+  normalised 0–1. Notes from `boss + <dx, dy>` are stored as `from=boss` plus
+  `boss_offset=dx,dy` in the chart format, and the offset is applied to the live
+  boss position at spawn time.
+- **Expressions**: numbers, variables, `+ - * / %`, comparisons, `&& || !`,
+  parentheses, vectors `{x, y}`, functions `sin cos tan abs min max clamp floor
+  ceil round sqrt rand random rad deg vec`, built-in variables `len`, `start`,
+  `end`, `time`, `beat`, `pi`, `tau`, `color`, `size`, `speed`, `sprite`, `form`,
+  `count`. Comments are `//`, `/* ... */` and `#` (hex colours `#rrggbb` still work).
+- Old piperless scripts (`var`/`set`/`shoot key=value ...`/`repeat step=...`/
+  `repeat drums=K,S for=len`) are still understood for older chart files.
+
+Charts store drum onsets in a compact `drums <time>:<K|S|H|O> ...` line (detected
+by the analyser with an adaptive median threshold and attack-start timing), so
+drum-synced patterns need no audio analysis at playback time and show up as
+coloured ticks above the spectrogram.
+
+The calm pattern layers a slow **rain** over the existing rings and aimed droplets:
+every 0.14 s a droplet falls from a random x at the top of the screen at
+0.9–1.9 px/frame (`shot(boss, 0, x=rand(0.05,0.95), y=0.02, speed=rand(0.9,1.9),
+sprite=droplet, color=#9fd0ff)`). Riff blocks after the drums enter (7.48–22.23 s)
+also carry a `drums_riff` block on lane 3 that fires a small aimed fan on every
+kick and snare (`kick:` / `snare:` labels).
+
+**VS Code support**: `tools/vscode-sob-patterns/` is a full extension for `.sob`,
+`.sobpattern` and `.chart` files — syntax highlighting, IntelliSense completion
+(labels, keywords, `shot`/`shot_aimed` snippets, named arguments, colours, sizes,
+forms, sprites, built-ins, variables declared in the pattern, pattern names),
+hover docs, signature help, snippets and an outline. Copy it to
+`%USERPROFILE%\.vscode\extensions\sound-of-bullets.sob-patterns-0.1.0` and reload
+VS Code (see the extension's README). The in-game pattern editor shares the
+highlighting and vocabulary; Ctrl+Space completes there too.
+
 Saving an untouched chart from the editor writes the file back verbatim; editing a
 note rewrites it as expanded `note` lines, because the pattern blocks no longer
 describe what is on disk.
+
+**Chart import**: `Import` in the editor (or `ChartImporter.Import`) converts
+osu! beatmaps (`.osu`, standard/mania), StepMania/Etterna (`.sm`, `.ssc`) and Quaver
+(`.qua`) charts. Online converters such as Cascade or UBE can turn other formats
+(osu! packs, BMS, Malody) into those. Each hit becomes an aimed bullet from its
+column, so the rhythm chart becomes an editable danmaku chart.
 
 Older pipe-separated v1 files (`t|x|y|kind|…`) still load. Notes with the same
 timestamp keep their order (the sort is stable), and numbers are written with the
@@ -498,8 +595,30 @@ Open it from the **pause menu** (`Edit chart`). Everything is mouse driven:
   Nothing is selected when the editor opens.
 * **Gizmo**: the selected note is drawn on the playfield as a dot with a direction
   arrow. Drag the dot to move it, drag the arrow to aim it.
+* **Pattern blocks**: duration blocks sit on four lanes under the note ticks. Drag
+  the body to move it in time, drag it up/down to change lane, drag either edge to
+  resize. Shift-click picks several blocks/notes; `Duplicate` and `Delete` apply to
+  the whole pick; undo/redo with Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y.
+* **Clipboard**: Ctrl+C copies the selection (notes and/or blocks as a group),
+  Ctrl+V pastes it at the play head (blocks are recompiled so their notes come
+  with them), Ctrl+X cuts; Delete removes the selection.
+* **Pattern editor** (`Patterns` button): a real text editor (`CodeEdit`) with
+  syntax highlighting, line numbers, and autocomplete (Ctrl+Space) for keywords,
+  fields (`form=`, `from=`, `speed=`, ...), values, sprites, forms, functions,
+  variables, drum kinds and pattern names. `Apply` (or Ctrl+Enter) writes the
+  text back into the pattern and recompiles every block using it; `New` starts a
+  fresh script pattern.
+* **Versions**: `Save ver` snapshots the current chart as `Charts/<song>.v1.chart`,
+  `v2`, ...; the version dropdown lists the main chart and every saved version and
+  `Load` opens the chosen one. `Import` converts an osu!/StepMania/Quaver chart.
+* **Live reload**: while the editor is open it watches the active chart file on
+  disk (every 0.2 s). Saving the chart in VS Code (or changing a version file)
+  reloads the preview on the fly, keeping the play head and the paused/playing
+  state; selections and undo history are cleared because the chart object was
+  replaced. A changed file that cannot be parsed leaves the current chart alone and
+  shows `live reload failed`.
 * Buttons: `Add note`, `Duplicate`, `Delete`, `To playhead`, `Save`, `Regenerate`,
-  `Back to game`. Space toggles playback, Esc leaves - no editing shortcuts.
+  `Add block`, `Patterns`, `Back to game`. Space toggles playback, Esc leaves.
 
 Saving writes to the project's `Charts/` folder, so the file can be opened in any
 text editor or committed next to the project.
@@ -616,8 +735,9 @@ score = 10 * damage dealt   +  kill bonuses  +  graze  -  hit penalties
   score can never go negative.
 * **Graze** pays 10-30 points per graze and **kills** pay 500 (20,000 for a boss).
   They are deliberately small next to damage.
-* **Bombs** clear the screen in an expanding ring and deal 300 damage to anything
-  caught in it, so they are worth points too.
+* **Bombs** expand a ring to the far edges of the arena (864 px reach) that clears
+  enemy bullets and deals 300 damage to anything caught in it. Using one during the
+  0.3 s after any hit cancels that hit entirely, so keep a bomb in reserve.
 * Emptying a boss bar pays 50,000 and refills it. It is otherwise just a flourish:
   no screen clear and no sound.
 
@@ -692,7 +812,16 @@ Set these environment variables before launching (they are inert otherwise):
 | `SOB_ANALYZE=1` | Prints the full music analysis (tempo, onsets, bars, key) |
 | `SOB_CHARTTEST=1` | Round-trips the generated chart through the file format and checks dispatch |
 | `SOB_EDITOR=1` | Opens the chart editor as soon as a chart is ready |
+| `SOB_EDITORPATTERN=1` | Opens the pattern text editor with `SOB_EDITOR=1` (for captures) |
 | `SOB_EDITTEST=1` | Scripted editor run: injects key events and prints the result |
+| `SOB_DAWTEST=1` | Scripted DAW check: clipboard, lane drag, pattern editor/autocomplete, versions, import |
+| `SOB_PATTERNTEST=1` | Checks the C#-like pattern language (labels, concurrent defaults, drums, if/for/while, vectors, randoms) |
+| `SOB_RELOADTEST=1` | Writes the chart file while the editor is open and checks live reload (paused and playing) |
+| `SOB_SCRIPTDEBUG=1` | Prints per-block script compile stats (notes, steps, warnings) |
+| `SOB_LOADINGTEST=1` | Checks the loading overlay (frozen player, progress, song-name banner, mid-run track switch) |
+| `SOB_LOADINGCAPTURE=<frame>` | Saves a screenshot of the loading overlay on that loading frame |
+| `SOB_RESTARTHOLDTEST=1` | Holds R through a reset and checks it needs a release + new press before resetting again |
+| `SOB_DEATHBOMBTEST=1` | Checks the 0.3 s hit delay on every hit: bombing cancels it, waiting it out loses a life / dies |
 | `SOB_SEEKTEST=1` | Scrubs, resumes, and checks the audio clock, the chart clock and the spawned bullets |
 | `SOB_CLICKTEST=1` | Clicks the timeline with real mouse events (ruler seek, tick select, tick drag) |
 | `SOB_BOT=1` | An automated dodger plays the chart instead of the keyboard |

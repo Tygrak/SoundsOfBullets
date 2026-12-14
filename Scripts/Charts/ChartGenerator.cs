@@ -574,6 +574,17 @@ public static class ChartGenerator
         LimitLasers(chart);
         LimitDensity(chart);
 
+        foreach (MusicEvent drum in song.Events)
+        {
+            chart.Drums.Add((drum.Time, drum.Kind switch
+            {
+                DrumKind.Kick => "K",
+                DrumKind.Snare => "S",
+                DrumKind.Hat => "H",
+                _ => "O",
+            }));
+        }
+
         if (OS.GetEnvironment("SOB_ANALYZE") == "1")
         {
             float sparse = 0f;

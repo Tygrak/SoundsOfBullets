@@ -114,6 +114,30 @@ public static class ChartText
                         continue;
                     }
 
+                    // Plain (non-script) patterns list their fields as key=value lines;
+                    // scripted patterns get those fields parsed once the body is complete.
+                    if (!openPattern.IsScript)
+                    {
+                        foreach (string bodyLine in openPattern.Lines)
+                        {
+                            string trimmedLine = bodyLine.Trim();
+
+                            if (trimmedLine.Length == 0 || trimmedLine.StartsWith('#'))
+                            {
+                                continue;
+                            }
+
+                            foreach (string token in trimmedLine.Split((char[]?)null,
+                                         StringSplitOptions.RemoveEmptyEntries))
+                            {
+                                if (TryField(token, out string fieldKey, out string fieldValue))
+                                {
+                                    openPattern.Fields[fieldKey] = fieldValue;
+                                }
+                            }
+                        }
+                    }
+
                     patterns[openPattern.Name] = openPattern;
                     chart.Patterns.Add(openPattern);
                     openPattern = null;
@@ -140,17 +164,6 @@ public static class ChartText
                     patternDepth++;
                 }
 
-                if (command is not ("repeat" or "group" or "set" or "var" or "shoot" or "wait"))
-                {
-                    foreach (string token in tokens)
-                    {
-                        if (TryField(token, out string key, out string value))
-                        {
-                            openPattern.Fields[key] = value;
-                        }
-                    }
-                }
-
                 continue;
             }
 
@@ -166,12 +179,45 @@ public static class ChartText
 
                     openPattern = new ChartScript.Pattern { Name = tokens[1] };
                     patternDepth = 0;
+
+                    // Optional pattern-level defaults: `pattern spiral color=red speed=2.4`
+                    for (int i = 2; i < tokens.Length; i++)
+                    {
+                        if (TryField(tokens[i], out string headerKey, out string headerValue))
+                        {
+                            openPattern.Fields[headerKey] = headerValue;
+                        }
+                    }
+
+                    break;
+                }
+
+                case "drums":
+                {
+                    // drums 0.372:K 1.256:K 1.302:H ...
+                    var parts = new List<string>();
+
+                    for (int i = 1; i < tokens.Length; i++)
+                    {
+                        parts.AddRange(tokens[i].Split(',', StringSplitOptions.RemoveEmptyEntries));
+                    }
+
+                    foreach (string part in parts)
+                    {
+                        int colon = part.IndexOf(':');
+
+                        if (colon > 0 && float.TryParse(part[..colon], NumberStyles.Float,
+                                CultureInfo.InvariantCulture, out float drumTime))
+                        {
+                            chart.Drums.Add((drumTime, part[(colon + 1)..].ToUpperInvariant()));
+                        }
+                    }
+
                     break;
                 }
 
                 case "block":
-                {
-                    // block <start> <end> <pattern> [lane=n]
+                {                    // block <start> <end> <pattern> [lane=n]
                     if (tokens.Length < 4)
                     {
                         Warn(lineNumber, "block needs start, end and a pattern name");
@@ -440,6 +486,17 @@ public static class ChartText
             }
         }
 
+        if (fields.TryGetValue("boss_offset", out string? bossOffset))
+        {
+            string[] parts = bossOffset.Split(',');
+
+            if (parts.Length == 2)
+            {
+                note.BossOffsetX = ParseFloat(parts[0], 0f);
+                note.BossOffsetY = ParseFloat(parts[1], 0f);
+            }
+        }
+
         if (fields.TryGetValue("x", out string? x))
         {
             note.X = ParseFloat(x, note.X);
@@ -680,11 +737,34 @@ public static class ChartText
             sb.Append("lyric ").Append(F(time)).Append(' ').Append(text.Replace('\n', ' ')).Append('\n');
         }
 
+        if (chart.Drums.Count > 0)
+        {
+            sb.Append("drums");
+
+            foreach ((float time, string kind) in chart.Drums)
+            {
+                sb.Append(' ').Append(F(time)).Append(':').Append(kind);
+            }
+
+            sb.Append('\n');
+        }
+
         sb.Append('\n');
 
         foreach (ChartScript.Pattern pattern in chart.Patterns)
         {
-            sb.Append("pattern ").Append(pattern.Name).Append('\n');
+            sb.Append("pattern ").Append(pattern.Name);
+
+            if (pattern.IsScript)
+            {
+                // Pattern-level defaults live on the pattern header line.
+                foreach ((string key, string value) in pattern.Fields)
+                {
+                    sb.Append(' ').Append(key).Append('=').Append(value);
+                }
+            }
+
+            sb.Append('\n');
 
             if (pattern.IsScript)
             {
@@ -730,6 +810,11 @@ public static class ChartText
               .Append(" speed=").Append(F(note.Speed))
               .Append(" angle=").Append(Deg(note.Angle))
               .Append(" spread=").Append(Deg(note.Spread));
+
+            if (note.FromBoss && (Math.Abs(note.BossOffsetX) > 0.00001f || Math.Abs(note.BossOffsetY) > 0.00001f))
+            {
+                sb.Append(" boss_offset=").Append(F(note.BossOffsetX)).Append(',').Append(F(note.BossOffsetY));
+            }
 
             if (note.AimPlayer)
             {

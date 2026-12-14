@@ -138,6 +138,81 @@ public static class ChartStore
         return path;
     }
 
+    // ---------------------------------------------------------------------
+    // Saved versions: <song>.v1.chart, <song>.v2.chart, ... alongside the main chart
+    // ---------------------------------------------------------------------
+
+    /// <summary>Path of version <paramref name="version"/> for a song.</summary>
+    public static string VersionPath(string songName, int version)
+    {
+        string safe = Sanitise(songName);
+        string name = $"{safe}.v{version}{Chart.Extension}";
+
+        foreach (string root in new[] { ChartsDir, UserChartsDir })
+        {
+            if (File.Exists(Path.Combine(root, name)))
+            {
+                return Path.Combine(root, name);
+            }
+        }
+
+        // New versions go wherever the main chart lives (or would live).
+        string main = DefaultPath(songName);
+        return Path.Combine(Path.GetDirectoryName(main) ?? ChartsDir, name);
+    }
+
+    /// <summary>All saved versions for a song, ordered by version number.</summary>
+    public static List<(int Version, string Path)> ListVersions(string songName)
+    {
+        string safe = Sanitise(songName);
+        var found = new Dictionary<int, string>();
+
+        foreach (string root in new[] { ChartsDir, UserChartsDir })
+        {
+            if (!Directory.Exists(root))
+            {
+                continue;
+            }
+
+            foreach (string file in Directory.GetFiles(root, safe + ".v*" + Chart.Extension))
+            {
+                string stem = Path.GetFileNameWithoutExtension(file);
+                string prefix = safe + ".v";
+
+                if (stem.Length > prefix.Length && stem.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                    && int.TryParse(stem[prefix.Length..], out int version) && version > 0)
+                {
+                    found[version] = file;
+                }
+            }
+        }
+
+        var list = new List<(int Version, string Path)>();
+
+        foreach ((int version, string path) in found)
+        {
+            list.Add((version, path));
+        }
+
+        list.Sort((a, b) => a.Version.CompareTo(b.Version));
+        return list;
+    }
+
+    /// <summary>Saves a copy of the chart as the next free version. Returns the new path.</summary>
+    public static string SaveVersion(Chart chart, string songName)
+    {
+        int version = 1;
+
+        foreach ((int existing, string _) in ListVersions(songName))
+        {
+            version = Math.Max(version, existing + 1);
+        }
+
+        string path = VersionPath(songName, version);
+        Save(chart, path);
+        return path;
+    }
+
     private static string Sanitise(string name)
     {
         var chars = new char[name.Length];

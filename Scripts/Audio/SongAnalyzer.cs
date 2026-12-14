@@ -363,16 +363,38 @@ public sealed class SongAnalyzer
         float[] snareEnv = Normalise(_snareFlux);
         float[] hatEnv = Normalise(_hatFlux);
 
-        int minGap = Math.Max(2, frameRate / 30);
+        int minGap = Math.Max(2, frameRate / 25);
 
+        // Adaptive threshold: a sliding median plus a margin. A fixed cut misses
+        // quiet hits in busy passages and fires on noise in quiet ones.
+        int medianRadius = Math.Max(4, frameRate * 7 / 20);
+        var threshold = new float[envelope.Length];
+        var scratch = new float[medianRadius * 2 + 1];
+
+        for (int i = 0; i < envelope.Length; i++)
+        {
+            int lo = Math.Max(0, i - medianRadius);
+            int hi = Math.Min(envelope.Length - 1, i + medianRadius);
+            int n = 0;
+
+            for (int k = lo; k <= hi; k++)
+            {
+                scratch[n++] = envelope[k];
+            }
+
+            Array.Sort(scratch, 0, n);
+            threshold[i] = Math.Max(0.05f, scratch[n / 2] * 1.6f + 0.03f);
+        }
+
+        var peakFrames = new List<int>();
         var onsetFrames = new List<int>();
         var onsetStrength = new List<float>();
 
-        for (int i = 1; i < envelope.Length - 1; i++)
+        for (int i = 2; i < envelope.Length - 2; i++)
         {
             float value = envelope[i];
 
-            if (value < 0.06f)
+            if (value < threshold[i])
             {
                 continue;
             }
@@ -382,21 +404,48 @@ public sealed class SongAnalyzer
                 continue;
             }
 
-            if (onsetFrames.Count > 0 && i - onsetFrames[^1] < minGap)
+            if (peakFrames.Count > 0 && i - peakFrames[^1] < minGap)
             {
                 // Keep the stronger of two close peaks.
                 if (value > onsetStrength[^1])
                 {
-                    onsetFrames[^1] = i;
+                    peakFrames[^1] = i;
                     onsetStrength[^1] = value;
                 }
 
                 continue;
             }
 
-            onsetFrames.Add(i);
+            peakFrames.Add(i);
             onsetStrength.Add(value);
         }
+
+        // The flux peak sits a frame or two after the transient (the analysis window is
+        // 46 ms). Walk back from the peak to where the attack actually starts, so the
+        // event time is the hit, not its echo in the window.
+        foreach (int peak in peakFrames)
+        {
+            int start = peak;
+            float top = 0f;
+
+            for (int k = Math.Max(1, peak - 5); k <= peak; k++)
+            {
+                top = Math.Max(top, flux[k]);
+            }
+
+            for (int k = peak; k >= Math.Max(1, peak - 5); k--)
+            {
+                if (flux[k] < top * 0.35f)
+                {
+                    break;
+                }
+
+                start = k;
+            }
+
+            onsetFrames.Add(start);
+        }
+
 
         // --- classify each onset by which band *jumped*, relative to its own
         //     usual level. Comparing raw flux would always favour the hi-hat,
@@ -409,7 +458,7 @@ public sealed class SongAnalyzer
 
         for (int i = 0; i < onsetFrames.Count; i++)
         {
-            int f = onsetFrames[i];
+            int f = peakFrames[i];
             float k = kickRel[f];
             float s = snareRel[f];
             float h = hatRel[f];

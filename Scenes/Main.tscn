@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://Scripts/Game/GameRoot.cs" id="1_game"]
 [ext_resource type="Script" path="res://Scripts/Game/Starfield.cs" id="2_stars"]
@@ -11,6 +11,7 @@
 [ext_resource type="Script" path="res://Scripts/UI/PauseMenu.cs" id="9_pause"]
 [ext_resource type="Script" path="res://Scripts/Game/LaserField.cs" id="11_lasers"]
 [ext_resource type="PackedScene" path="res://Scenes/OptionsPanel.tscn" id="10_options"]
+[ext_resource type="Script" path="res://Scripts/UI/LoadingScreen.cs" id="12_loading"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_editor"]
 bg_color = Color(0.02, 0.03, 0.06, 0.9)
@@ -326,6 +327,92 @@ offset_bottom = 38.0
 mouse_filter = 2
 color = Color(1, 0.68, 0.25, 0.95)
 
+
+[node name="Loading" type="CanvasLayer" parent="."]
+layer = 20
+visible = false
+script = ExtResource("12_loading")
+
+[node name="Backdrop" type="ColorRect" parent="Loading"]
+offset_right = 800.0
+offset_bottom = 600.0
+mouse_filter = 2
+color = Color(0.02, 0.024, 0.045, 1)
+
+[node name="Accent" type="ColorRect" parent="Loading"]
+offset_left = 220.0
+offset_top = 250.0
+offset_right = 580.0
+offset_bottom = 252.0
+mouse_filter = 2
+color = Color(0.37, 0.94, 0.85, 0.6)
+
+[node name="Caption" type="Label" parent="Loading"]
+offset_left = 220.0
+offset_top = 264.0
+offset_right = 580.0
+offset_bottom = 286.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.37, 0.94, 0.85, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 12
+text = "LOADING TRACK"
+horizontal_alignment = 1
+
+[node name="SongName" type="Label" parent="Loading"]
+offset_left = 50.0
+offset_top = 290.0
+offset_right = 750.0
+offset_bottom = 344.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 32
+horizontal_alignment = 1
+clip_text = true
+
+[node name="Hint" type="Label" parent="Loading"]
+offset_left = 220.0
+offset_top = 346.0
+offset_right = 580.0
+offset_bottom = 366.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.5, 0.6, 0.74, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 10
+text = "breaking the song down into bullets"
+horizontal_alignment = 1
+
+[node name="Status" type="Label" parent="Loading"]
+offset_left = 220.0
+offset_top = 378.0
+offset_right = 580.0
+offset_bottom = 396.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.72, 0.82, 0.94, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 12
+horizontal_alignment = 1
+
+[node name="BarBack" type="ColorRect" parent="Loading"]
+offset_left = 220.0
+offset_top = 410.0
+offset_right = 580.0
+offset_bottom = 416.0
+mouse_filter = 2
+color = Color(0.1, 0.14, 0.22, 0.95)
+
+[node name="BarFill" type="ColorRect" parent="Loading"]
+offset_left = 220.0
+offset_top = 410.0
+offset_right = 220.0
+offset_bottom = 416.0
+mouse_filter = 2
+color = Color(0.37, 0.94, 0.85, 0.95)
 
 [node name="EditorBack" type="CanvasLayer" parent="."]
 layer = -1
@@ -864,17 +951,135 @@ text = "Regenerate"
 [node name="PatternPick" type="OptionButton" parent="Editor"]
 offset_left = 530.0
 offset_top = 512.0
-offset_right = 700.0
+offset_right = 656.0
 offset_bottom = 536.0
 theme_override_font_sizes/font_size = 11
 
 [node name="AddBlock" type="Button" parent="Editor"]
-offset_left = 706.0
+offset_left = 660.0
 offset_top = 512.0
-offset_right = 790.0
+offset_right = 728.0
 offset_bottom = 536.0
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 10
 text = "Add block"
+
+[node name="PatternButton" type="Button" parent="Editor"]
+offset_left = 732.0
+offset_top = 512.0
+offset_right = 792.0
+offset_bottom = 536.0
+theme_override_font_sizes/font_size = 10
+text = "Patterns"
+
+[node name="VersionPick" type="OptionButton" parent="Editor"]
+offset_left = 530.0
+offset_top = 540.0
+offset_right = 640.0
+offset_bottom = 560.0
+theme_override_font_sizes/font_size = 9
+
+[node name="SaveVerButton" type="Button" parent="Editor"]
+offset_left = 643.0
+offset_top = 540.0
+offset_right = 700.0
+offset_bottom = 560.0
+theme_override_font_sizes/font_size = 9
+text = "Save ver"
+
+[node name="LoadVerButton" type="Button" parent="Editor"]
+offset_left = 703.0
+offset_top = 540.0
+offset_right = 748.0
+offset_bottom = 560.0
+theme_override_font_sizes/font_size = 9
+text = "Load"
+
+[node name="ImportButton" type="Button" parent="Editor"]
+offset_left = 751.0
+offset_top = 540.0
+offset_right = 792.0
+offset_bottom = 560.0
+theme_override_font_sizes/font_size = 9
+text = "Import"
+
+[node name="ImportDialog" type="FileDialog" parent="Editor"]
+title = "Import rhythm chart"
+size = Vector2i(560, 400)
+visible = false
+filters = PackedStringArray("*.osu, *.sm, *.ssc, *.qua ; Rhythm game charts")
+access = 2
+
+[node name="PatternPanel" type="ColorRect" parent="Editor"]
+visible = false
+offset_left = 520.0
+offset_top = 4.0
+offset_right = 796.0
+offset_bottom = 596.0
+color = Color(0.035, 0.045, 0.08, 0.99)
+
+[node name="PatternTitle" type="Label" parent="Editor/PatternPanel"]
+offset_left = 10.0
+offset_top = 6.0
+offset_right = 270.0
+offset_bottom = 22.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.65, 0.95, 1, 1)
+theme_override_font_sizes/font_size = 12
+text = "PATTERNS"
+
+[node name="PatternPickEdit" type="OptionButton" parent="Editor/PatternPanel"]
+offset_left = 10.0
+offset_top = 24.0
+offset_right = 270.0
+offset_bottom = 46.0
+theme_override_font_sizes/font_size = 11
+
+[node name="PatternNewButton" type="Button" parent="Editor/PatternPanel"]
+offset_left = 10.0
+offset_top = 50.0
+offset_right = 72.0
+offset_bottom = 72.0
+theme_override_font_sizes/font_size = 10
+text = "New"
+
+[node name="PatternApplyButton" type="Button" parent="Editor/PatternPanel"]
+offset_left = 76.0
+offset_top = 50.0
+offset_right = 148.0
+offset_bottom = 72.0
+theme_override_font_sizes/font_size = 10
+text = "Apply"
+
+[node name="PatternCloseButton" type="Button" parent="Editor/PatternPanel"]
+offset_left = 152.0
+offset_top = 50.0
+offset_right = 214.0
+offset_bottom = 72.0
+theme_override_font_sizes/font_size = 10
+text = "Close"
+
+[node name="PatternCode" type="CodeEdit" parent="Editor/PatternPanel"]
+offset_left = 10.0
+offset_top = 78.0
+offset_right = 270.0
+offset_bottom = 532.0
+theme_override_font_sizes/font_size = 11
+text = ""
+code_completion_enabled = true
+indent_use_spaces = true
+indent_size = 2
+gutters_draw_line_numbers = true
+highlight_current_line = true
+
+[node name="PatternHint" type="Label" parent="Editor/PatternPanel"]
+offset_left = 10.0
+offset_top = 536.0
+offset_right = 270.0
+offset_bottom = 552.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.55, 0.65, 0.78, 1)
+theme_override_font_sizes/font_size = 9
+text = "Ctrl+Space: complete   Ctrl+Enter: apply"
 
 [node name="CloseButton" type="Button" parent="Editor"]
 offset_left = 690.0

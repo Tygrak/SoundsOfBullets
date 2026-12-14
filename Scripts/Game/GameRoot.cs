@@ -82,6 +82,11 @@ public partial class GameRoot : Node2D
     private AudioStreamPlayer _musicPlayer = null!;
     private Enemy? _conductor;
 
+    /// <summary>Full-window overlay shown while a track is decoded and analysed.</summary>
+    private LoadingScreen Loading = null!;
+    private bool _loadingActive;
+    private int _loadingFrames;
+
     /// <summary>Where music-driven patterns are emitted from (the "conductor" fairy).</summary>
     public Cx ConductorPos
     {
@@ -118,6 +123,13 @@ public partial class GameRoot : Node2D
     private const int RestartHoldFrames = 45;
 
     private int _restartHold;
+
+    /// <summary>Set when a hold-to-restart fires; cleared only after R is released.</summary>
+    private bool _restartLocked;
+
+    /// <summary>How many times the run restarted (diagnostics / tests).</summary>
+    public int RestartCount { get; private set; }
+
     private bool _resultShown;
     private bool _lyricTestDone;
     private bool _restartTestDone;
@@ -170,6 +182,7 @@ public partial class GameRoot : Node2D
         Fx = GetNode<FxField>("Playfield/World/Fx");
 
         Hud = GetNode<Hud>("Hud");
+        Loading = GetNode<LoadingScreen>("Loading");
 
         Player.Bullets = Bullets;
         Player.AcquireTarget = FindNearestEnemy;
@@ -244,13 +257,92 @@ public partial class GameRoot : Node2D
             CallDeferred(nameof(RunClickTest));
         }
 
-        if (Music.IsDriving)
+        if (OS.GetEnvironment("SOB_DAWTEST") == "1")
         {
-            Hud.ShowBanner(Music.SongName.ToUpperInvariant(), Palette.Teal);
+            CallDeferred(nameof(RunDawTest));
+        }
+
+        if (OS.GetEnvironment("SOB_PATTERNTEST") == "1")
+        {
+            CallDeferred(nameof(RunPatternTest));
+        }
+
+        if (OS.GetEnvironment("SOB_RELOADTEST") == "1")
+        {
+            CallDeferred(nameof(RunReloadTest));
+        }
+
+        if (OS.GetEnvironment("SOB_LOADINGTEST") == "1")
+        {
+            CallDeferred(nameof(RunLoadingTest));
+        }
+
+        if (OS.GetEnvironment("SOB_RESTARTHOLDTEST") == "1")
+        {
+            CallDeferred(nameof(RunRestartHoldTest));
+        }
+
+        if (OS.GetEnvironment("SOB_DEATHBOMBTEST") == "1")
+        {
+            CallDeferred(nameof(RunDeathBombTest));
+        }
+
+        // A track is always loading at this point (unless there is no music at all),
+        // so the loading overlay is up before the first rendered frame and the song
+        // banner only appears once decoding/analysis is done.
+        if (Music.IsLoading)
+        {
+            EnterLoading();
         }
         else
         {
-            Hud.ShowBanner("SOUND OF BULLETS", Palette.Teal);
+            ShowSongBanner();
+        }
+    }
+
+    /// <summary>Shows the track's name as the level banner (never the game title).</summary>
+    private void ShowSongBanner()
+    {
+        string title = Music.CurrentPath != null || Music.IsDriving
+            ? Music.SongName.ToUpperInvariant()
+            : "SOUND OF BULLETS";
+        Hud.ShowBanner(title, Palette.Teal);
+    }
+
+    private static string LoadingStage(MusicState state) =>
+        state == MusicState.Decoding ? "DECODING AUDIO" : "ANALYSING TRACK";
+
+    /// <summary>Freezes gameplay and puts the loading overlay up until the track is ready.</summary>
+    private void EnterLoading()
+    {
+        _loadingActive = true;
+        _loadingFrames = 0;
+        Player.Frozen = true;
+        Player.Visible = false;
+        _restartHold = 0;
+        _restartLocked = Input.IsActionPressed("restart");
+        Hud.SetRestartHold(0f);
+
+        // Switching tracks mid-run must not leave bullets or the old boss behind.
+        Bullets.ClearAll();
+        Lasers.Clear();
+        Enemies.Clear();
+        Fx.Clear();
+        _conductor = null;
+
+        Loading.ShowTrack(Music.SongName, LoadingStage(Music.State), Music.LoadProgress);
+    }
+
+    private void FinishLoading()
+    {
+        _loadingActive = false;
+        Loading.HideScreen();
+        Player.Frozen = Editor.Active;
+        Player.Visible = !Editor.Active;
+
+        if (!Editor.Active)
+        {
+            ShowSongBanner();
         }
     }
 
@@ -263,12 +355,20 @@ public partial class GameRoot : Node2D
         if (Input.IsActionJustPressed("song_next"))
         {
             Music.Next();
-            Hud.ShowBanner(Music.SongName.ToUpperInvariant(), Palette.Teal);
+
+            if (!Music.IsLoading)
+            {
+                ShowSongBanner();
+            }
         }
         else if (Input.IsActionJustPressed("song_prev"))
         {
             Music.Previous();
-            Hud.ShowBanner(Music.SongName.ToUpperInvariant(), Palette.Teal);
+
+            if (!Music.IsLoading)
+            {
+                ShowSongBanner();
+            }
         }
         else if (Input.IsActionJustPressed("song_rescan"))
         {
@@ -381,7 +481,7 @@ public partial class GameRoot : Node2D
     /// <summary>Waits for the first chart, then opens the editor (<c>SOB_EDITOR=1</c>).</summary>
     private async void OpenEditorWhenReady()
     {
-        for (int i = 0; i < 600 && !Music.HasChart; i++)
+        for (int i = 0; i < 3600 && !Music.HasChart; i++)
         {
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         }
@@ -391,6 +491,11 @@ public partial class GameRoot : Node2D
             Editor.Open();
             Player.Frozen = true;
             Player.Visible = false;
+
+            if (OS.GetEnvironment("SOB_EDITORPATTERN") == "1")
+            {
+                Editor.PressForTest("PatternButton");
+            }
 
             string seek = OS.GetEnvironment("SOB_EDITSEEK");
 
@@ -729,6 +834,663 @@ public partial class GameRoot : Node2D
         GD.Print("CLICKTEST done");
     }
 
+    /// <summary>
+    /// Scripted hit-delay check (<c>SOB_DEATHBOMBTEST=1</c>): every hit starts a 0.3 s
+    /// countdown before resolving; bombing during it cancels the hit (no life lost,
+    /// no penalty), while waiting it out costs a life and respawns - or dies at 0 lives.
+    /// </summary>
+    private async void RunDeathBombTest()
+    {
+        for (int i = 0; i < 3600 && (Music.IsLoading || !Music.HasChart); i++)
+        {
+            await Frames(1);
+        }
+
+        await Frames(10);
+        Bullets.ClearAll();
+        Lasers.Clear();
+        Enemies.Clear();
+
+        // Non-lethal hit cancelled by a bomb: no life lost, no hit counter/penalty.
+        int livesBefore = Player.Lives;
+        int bombsBefore = Player.Bombs;
+        int hitsBefore = HitsTaken;
+        Player.InvulnerableUntil = 0;
+        Player.Hit();
+        await Frames(8);
+        bool pending = Player.HitPending && !Player.GameOver && Player.IsAlive && Player.Lives == livesBefore;
+        InjectKey(Key.X);
+        await Frames(4);
+        bool saved = !Player.HitPending && !Player.GameOver && Player.IsAlive
+                     && Player.Lives == livesBefore && Player.Bombs == bombsBefore - 1
+                     && HitsTaken == hitsBefore;
+        GD.Print($"DEATHBOMBTEST saved: pending={pending} saved={saved} " +
+                 $"lives={Player.Lives} bombs {bombsBefore}->{Player.Bombs} hits={HitsTaken - hitsBefore}");
+
+        // Non-lethal hit with no bomb: resolves after the delay, loses one life.
+        Bullets.ClearAll();
+        Player.InvulnerableUntil = 0;
+        int livesNow = Player.Lives;
+        Player.Hit();
+        await Frames(6);
+        bool pending2 = Player.HitPending && !Player.GameOver && Player.Lives == livesNow;
+        await Frames(22);
+        bool resolved = !Player.HitPending && Player.IsAlive && !Player.GameOver
+                        && Player.Lives == livesNow - 1;
+        GD.Print($"DEATHBOMBTEST resolve: pendingAt6={pending2} resolved={resolved} " +
+                 $"lives {livesNow}->{Player.Lives}");
+
+        // Lethal hit at 0 lives: pending for the delay, then game over.
+        Player.InvulnerableUntil = 0;
+        Player.Lives = 0;
+        Bullets.ClearAll();
+        Player.Hit();
+        await Frames(6);
+        bool stillPending = Player.HitPending && !Player.GameOver && Player.IsAlive && Player.Lives == 0;
+        await Frames(22);
+        bool died = Player.GameOver && !Player.IsAlive && !Player.HitPending && Player.Lives == 0;
+        GD.Print($"DEATHBOMBTEST lethal: stillPendingAt6={stillPending} diedAfterDelay={died}");
+        GD.Print("DEATHBOMBTEST done");
+    }
+
+    /// <summary>
+    /// Scripted hold-to-restart check (<c>SOB_RESTARTHOLDTEST=1</c>): holding R through a
+    /// reset must not trigger another one until R is released and pressed again.
+    /// </summary>
+    private async void RunRestartHoldTest()
+    {
+        for (int i = 0; i < 3600 && (Music.IsLoading || !Music.HasChart); i++)
+        {
+            await Frames(1);
+        }
+
+        await Frames(20);
+        int before = RestartCount;
+        Input.ActionPress("restart");
+        await Frames(180);
+        bool singleWhileHeld = RestartCount == before + 1
+                               && !Hud.GetNode<Control>("RestartHold").Visible;
+        Input.ActionRelease("restart");
+        await Frames(4);
+        Input.ActionPress("restart");
+        await Frames(70);
+        Input.ActionRelease("restart");
+        await Frames(4);
+        bool secondPress = RestartCount == before + 2;
+
+        GD.Print($"RESTARTHOLDTEST before={before} afterHold={singleWhileHeld} " +
+                 $"afterSecondPress={secondPress} count={RestartCount}");
+        GD.Print("RESTARTHOLDTEST done");
+    }
+
+    /// <summary>
+    /// Scripted loading-screen check (<c>SOB_LOADINGTEST=1</c>): the overlay is up while
+    /// decoding/analysis runs, the player cannot move, and once ready the overlay hides
+    /// and the song name is shown as the banner. Also checks a mid-run song switch.
+    /// </summary>
+    private async void RunLoadingTest()
+    {
+        bool startedLoading = Music.IsLoading;
+        bool shown = Loading.Visible;
+        string loadingSong = Loading.Visible ? Loading.GetNode<Label>("SongName").Text : string.Empty;
+        double posBefore = Player.Pos.X;
+        Input.ActionPress("move_right");
+        await Frames(10);
+        bool frozenWhileLoading = Music.IsLoading && Loading.Visible && Player.Frozen && !Player.Visible
+                                  && Math.Abs(Player.Pos.X - posBefore) < 0.01;
+        string statusMid = Loading.GetNode<Label>("Status").Text;
+        float progressMid = Music.IsLoading ? Music.LoadProgress : 1f;
+
+        for (int i = 0; i < 6000 && (Music.IsLoading || _loadingActive || Loading.Visible); i++)
+        {
+            await Frames(1);
+        }
+
+        await Frames(2);
+        Input.ActionRelease("move_right");
+
+        Label banner = Hud.GetNode<Label>("Banner");
+        string song = Music.SongName;
+        bool readyOk = !Loading.Visible && !Music.IsLoading && !Player.Frozen && Player.Visible
+                       && banner.Visible && banner.Text == song.ToUpperInvariant();
+
+        double xBefore = Player.Pos.X;
+        Input.ActionPress("move_right");
+        await Frames(10);
+        Input.ActionRelease("move_right");
+        bool movedAfter = Player.Pos.X > xBefore + 0.5;
+
+        bool switchLoading = false;
+        bool switchReady = false;
+        string switchedSong = "";
+
+        if (Music.Songs.Count > 1)
+        {
+            Music.Next();
+            await Frames(4);
+            switchLoading = Music.IsLoading && Loading.Visible && Player.Frozen && !Player.Visible;
+
+            for (int i = 0; i < 6000 && (Music.IsLoading || _loadingActive || Loading.Visible); i++)
+            {
+                await Frames(1);
+            }
+
+            await Frames(2);
+            switchedSong = Music.SongName;
+            switchReady = !Loading.Visible && !Music.IsLoading && !Player.Frozen && Player.Visible
+                          && banner.Visible && banner.Text == switchedSong.ToUpperInvariant();
+        }
+
+        GD.Print($"LOADINGTEST started={startedLoading} shown={shown} song='{loadingSong}' " +
+                 $"frozen={frozenWhileLoading} status='{statusMid}' progress={progressMid:0.00} " +
+                 $"ready={readyOk} moved={movedAfter} switchLoading={switchLoading} " +
+                 $"switchReady={switchReady} switched='{switchedSong}'");
+        GD.Print("LOADINGTEST done");
+    }
+
+    /// <summary>
+    /// Scripted live-reload check (<c>SOB_RELOADTEST=1</c>): writes to the chart file
+    /// while the editor is open, as an external editor would, and verifies the preview
+    /// picks it up without losing the play head or the paused/playing state.
+    /// </summary>
+    private async void RunReloadTest()
+    {
+        for (int i = 0; i < 900 && !Music.HasChart; i++)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+
+        if (!Music.HasChart || Music.ChartPath == null)
+        {
+            GD.Print("RELOADTEST no saved chart to watch");
+            return;
+        }
+
+        Pause.Open();
+        await Frames(2);
+        Pause.GetNode<Button>("Root/Buttons/EditChart").EmitSignal(BaseButton.SignalName.Pressed);
+        await Frames(4);
+
+        Chart chart = Music.Chart!;
+        string chartPath = Music.ChartPath!;
+        string? backup = System.IO.File.Exists(chartPath)
+            ? System.IO.File.ReadAllText(chartPath)
+            : null;
+
+        if (backup == null)
+        {
+            GD.Print("RELOADTEST no chart file");
+            return;
+        }
+
+        int originalNotes = chart.Notes.Count;
+        Editor.SeekForTest(10f);
+        await Frames(3);
+
+        string extraNote = "\nnote at=12.345 form=stream from=boss aim=player count=1 speed=2.5 " +
+                           "color=#ff0000 sprite=rice\n";
+        System.IO.File.WriteAllText(chartPath, backup + extraNote);
+        await Frames(40);
+        bool pausedReload = Music.Chart!.Notes.Count == originalNotes + 1
+                            && Music.Chart!.Notes.Exists(n => Math.Abs(n.Time - 12.345f) < 0.001f)
+                            && MathF.Abs(Editor.ChartClockForTest - 10f) < 0.15f
+                            && Editor.PausedForTest
+                            && Editor.SelectedIndex == -1;
+        GD.Print($"RELOADTEST paused: notes {originalNotes}->{Music.Chart!.Notes.Count} " +
+                 $"clock={Editor.ChartClockForTest:0.000} paused={Editor.PausedForTest} ok={pausedReload}");
+
+        // Restoring the file externally must also reload, back to the old chart.
+        System.IO.File.WriteAllText(chartPath, backup);
+        await Frames(40);
+        bool restored = Music.Chart!.Notes.Count == originalNotes
+                        && MathF.Abs(Editor.ChartClockForTest - 10f) < 0.15f
+                        && Editor.PausedForTest;
+        GD.Print($"RELOADTEST restore: notes={Music.Chart!.Notes.Count} " +
+                 $"clock={Editor.ChartClockForTest:0.000} ok={restored}");
+
+        // While playing, an external edit keeps the audio and the preview running.
+        Editor.TogglePlayForTest();
+        await Frames(12);
+        float clockBefore = Editor.ChartClockForTest;
+        int playingNotes = Music.Chart!.Notes.Count;
+        System.IO.File.WriteAllText(chartPath, backup + extraNote +
+            "\nnote at=12.500 form=stream from=boss aim=player count=1 speed=2.5 " +
+            "color=#00ff00 sprite=rice\n");
+        await Frames(40);
+        float clockAfter = Editor.ChartClockForTest;
+        bool playingReload = Music.Chart!.Notes.Count == playingNotes + 2
+                             && !Editor.PausedForTest
+                             && clockAfter > clockBefore + 0.1f;
+        GD.Print($"RELOADTEST playing: notes {playingNotes}->{Music.Chart!.Notes.Count} " +
+                 $"clock {clockBefore:0.000}->{clockAfter:0.000} " +
+                 $"paused={Editor.PausedForTest} ok={playingReload}");
+
+        Editor.TogglePlayForTest();
+        await Frames(2);
+        Editor.Close();
+        await Frames(2);
+
+        System.IO.File.WriteAllText(chartPath, backup);
+        Music.ReloadChart();
+        GD.Print("RELOADTEST restored the original chart file");
+        GD.Print($"RELOADTEST done paused={pausedReload} restore={restored} playing={playingReload}");
+    }
+
+    /// <summary>
+    /// Scripted check of the C#-like pattern language (<c>SOB_PATTERNTEST=1</c>):
+    /// start/default/drum labels, concurrent sleeps, variables, if/else, for, while,
+    /// semicolons, colours, sizes and pattern-level defaults.
+    /// </summary>
+    private async void RunPatternTest()
+    {
+        await Frames(2);
+
+        var chart = new Chart { Name = "pattern_test", Bpm = 120f };
+        chart.Drums.Add((0.2f, "K"));
+        chart.Drums.Add((0.35f, "S"));
+        chart.Drums.Add((0.5f, "K"));
+
+        var spec = new ChartScript.Pattern { Name = "spec" };
+        spec.Lines.AddRange(new[]
+        {
+            "start:",
+            "a = 69;", "b = 169;", "",
+            "default:",
+            "shot(boss, 0+a, color=red)",
+            "shot(boss, 90+a, color=black)",
+            "a += 7.7;",
+            "sleep 0.3;",
+            "default2:",
+            "shot_aimed(boss, player)",
+            "sleep 0.1",
+            "kick:",
+            "b += 37;",
+            "shot(boss, 0+b, size=small)",
+            "shot(boss, 45+b, size=small)",
+        });
+        chart.Patterns.Add(spec);
+        var b1 = new ChartBlock { Start = 0f, End = 1f, Pattern = "spec", Id = "b0" };
+        chart.Blocks.Add(b1);
+        bool modernDetected = spec.IsScript && spec.IsModern;
+        ChartScript.CompileBlock(chart, b1);
+        List<ChartNote> n1 = chart.Notes.FindAll(n => n.Block == "b0");
+        int defaultShots = n1.FindAll(n => !n.AimPlayer && n.Proto == "ball").Count;
+        int aimedShots = n1.FindAll(n => n.AimPlayer && n.Proto == "ball").Count;
+        int kickShots = n1.FindAll(n => n.Proto == "rice").Count;
+        ChartNote first = n1.Find(n => !n.AimPlayer && n.Proto == "ball" && Math.Abs(n.Time) < 0.001f)!;
+        ChartNote second = n1.Find(n => !n.AimPlayer && n.Proto == "ball"
+                                         && Math.Abs(n.Time) < 0.001f && n != first)!;
+        float wantFirst = MathF.PI * 0.5f + 69f * MathF.PI / 180f;
+        float wantSecond = MathF.PI * 0.5f + 159f * MathF.PI / 180f;
+        bool angleOk = MathF.Abs(first.Angle - wantFirst) < 0.001f
+                       && MathF.Abs(second.Angle - wantSecond) < 0.001f;
+        bool colorOk = first.ColorValue.R > 0.85f && first.ColorValue.G < 0.4f
+                       && second.ColorValue.R < 0.35f;
+        ChartNote? kickFirst = n1.Find(n => n.Proto == "rice" && Math.Abs(n.Time - 0.2f) < 0.001f);
+        ChartNote? kickSecond = n1.Find(n => n.Proto == "rice" && Math.Abs(n.Time - 0.5f) < 0.001f
+                                              && MathF.Abs(n.Angle - (MathF.PI * 0.5f + 206f * MathF.PI / 180f)) > 0.001f);
+        bool drumsOk = kickFirst != null
+                       && MathF.Abs(kickFirst.Angle - (MathF.PI * 0.5f + 206f * MathF.PI / 180f)) < 0.001f
+                       && kickSecond != null
+                       && MathF.Abs(kickSecond.Angle - (MathF.PI * 0.5f + 243f * MathF.PI / 180f)) < 0.001f
+                       && n1.Find(n => n.Proto == "rice" && Math.Abs(n.Time - 0.35f) < 0.001f) == null;
+        float lastDefault = 0f;
+
+        foreach (ChartNote candidate in n1)
+        {
+            if (!candidate.AimPlayer && candidate.Proto == "ball")
+            {
+                lastDefault = MathF.Max(lastDefault, candidate.Time);
+            }
+        }
+
+        // Control flow: for/if/else/while, continue, semicolons, inherited colours.
+        var flow = new ChartScript.Pattern { Name = "flow" };
+        flow.Lines.AddRange(new[]
+        {
+            "start:",
+            "n = 0",
+            "for (i = 0; i < 5; i++) {",
+            "  if (i == 2) { continue }",
+            "  n += i",
+            "}",
+            "if (n == 8) { color = teal } else { color = red }",
+            "shot(boss, 0)",
+            "for (j = 0; j < 2; j++) { shot(boss, 0); shot(boss, 180) }",
+            "default:",
+            "c = 0",
+            "while (c < 3) { shot(boss, 270, size=small); c += 1 }",
+            "if (n < 9) { n += 1; color = violet } else { color = white }",
+            "sleep 0.25",
+        });
+        chart.Patterns.Add(flow);
+        var b2 = new ChartBlock { Start = 2f, End = 2.6f, Pattern = "flow", Id = "b1" };
+        chart.Blocks.Add(b2);
+        ChartScript.CompileBlock(chart, b2);
+        List<ChartNote> n2 = chart.Notes.FindAll(n => n.Block == "b1");
+        List<ChartNote> startNotes = n2.FindAll(n => Math.Abs(n.Time - 2f) < 0.001f && n.Proto == "ball");
+        List<ChartNote> loopNotes = n2.FindAll(n => n.Proto == "rice");
+        ChartNote? violet = loopNotes.Find(n => Math.Abs(n.Time - 2.25f) < 0.001f);
+        ChartNote? white = loopNotes.Find(n => Math.Abs(n.Time - 2.5f) < 0.001f);
+        bool controlFlow = n2.Count == 14 && startNotes.Count == 5
+                           && startNotes.TrueForAll(n => MathF.Abs(n.ColorValue.G - 0.94f) < 0.05f)
+                           && loopNotes.Count == 9
+                           && violet != null && violet.ColorValue.B > 0.9f && violet.ColorValue.R > 0.5f
+                           && white != null && white.ColorValue.R > 0.95f && white.ColorValue.G > 0.95f
+                           && MathF.Abs(MathF.Cos(loopNotes[0].Angle) - 1f) < 0.001f
+                           && MathF.Abs(MathF.Sin(loopNotes[0].Angle)) < 0.001f;
+
+        // No labels: the statements are the default loop.
+        var implicitDefault = new ChartScript.Pattern { Name = "implicit" };
+        implicitDefault.Lines.AddRange(new[]
+        {
+            "shot(boss, 0, color=green)",
+            "sleep 0.4",
+        });
+        chart.Patterns.Add(implicitDefault);
+        var b3 = new ChartBlock { Start = 3f, End = 4f, Pattern = "implicit", Id = "b2" };
+        chart.Blocks.Add(b3);
+        ChartScript.CompileBlock(chart, b3);
+        List<ChartNote> n3 = chart.Notes.FindAll(n => n.Block == "b2");
+        bool implicitOk = n3.Count == 3;
+
+        // Pattern header default colour: shot() inherits it when color= is omitted.
+        var inherited = new ChartScript.Pattern { Name = "inherited" };
+        inherited.Fields["color"] = "blue";
+        inherited.Lines.AddRange(new[]
+        {
+            "default:",
+            "shot(boss, 0)",
+            "sleep 0.5",
+        });
+        chart.Patterns.Add(inherited);
+        var b4 = new ChartBlock { Start = 5f, End = 6f, Pattern = "inherited", Id = "b3" };
+        chart.Blocks.Add(b4);
+        ChartScript.CompileBlock(chart, b4);
+        List<ChartNote> n4 = chart.Notes.FindAll(n => n.Block == "b3");
+        bool inheritedOk = n4.Count == 3
+                           && n4.TrueForAll(n => MathF.Abs(n.ColorValue.G - 0.61f) < 0.05f
+                                                 && MathF.Abs(n.ColorValue.B - 1f) < 0.05f);
+
+        // Vector sources: shot({random_x(0,100), 0}, 0) is a shot from a random x at
+        // the top of the screen; a vector variable can be reused too.
+        var vector = new ChartScript.Pattern { Name = "vector" };
+        vector.Lines.AddRange(new[]
+        {
+            "start:",
+            "  p = {50, 25}",
+            "  shot(p, 90)",
+            "default:",
+            "  shot({random_x(0, 100), 0}, 0, speed=random(1, 2))",
+            "  sleep 0.2",
+        });
+        chart.Patterns.Add(vector);
+        var b5 = new ChartBlock { Start = 7f, End = 8f, Pattern = "vector", Id = "b4" };
+        chart.Blocks.Add(b5);
+        ChartScript.CompileBlock(chart, b5);
+        List<ChartNote> n5 = chart.Notes.FindAll(n => n.Block == "b4");
+        List<ChartNote> rainNotes = n5.FindAll(n => Math.Abs(n.Y) < 0.0001f);
+        float minX = 2f;
+        float maxX = -1f;
+        float minSpeed = 99f;
+        float maxSpeed = -1f;
+
+        foreach (ChartNote rn in rainNotes)
+        {
+            minX = MathF.Min(minX, rn.X);
+            maxX = MathF.Max(maxX, rn.X);
+            minSpeed = MathF.Min(minSpeed, rn.Speed);
+            maxSpeed = MathF.Max(maxSpeed, rn.Speed);
+        }
+
+        bool vectorOk = n5.Count == 7
+                        && rainNotes.Count == 6
+                        && rainNotes.TrueForAll(rn => !rn.FromBoss && rn.X >= 0f && rn.X <= 1f
+                                                      && MathF.Abs(MathF.Sin(rn.Angle) - 1f) < 0.001f)
+                        && maxX - minX > 0.05f && maxSpeed - minSpeed > 0.05f
+                        && n5.Exists(n => MathF.Abs(n.X - 0.5f) < 0.001f && MathF.Abs(n.Y - 0.25f) < 0.001f
+                                          && MathF.Abs(MathF.Cos(n.Angle) + 1f) < 0.001f);
+
+        // Pixel offsets from the boss: boss + <5, -3>, vector variables and absolute
+        // pixel vectors (<x, y> from the top-left of the 480x560 playfield).
+        var offsets = new ChartScript.Pattern { Name = "offsets" };
+        offsets.Lines.AddRange(new[]
+        {
+            "default:",
+            "  shot(boss + <5, -3>, 0, color=red)",
+            "  p = <10, 20>",
+            "  shot(boss + p, 90, color=teal)",
+            "  shot(<240, 0>, 0, speed=2)",
+            "  sleep 0.5",
+        });
+        chart.Patterns.Add(offsets);
+        var b6 = new ChartBlock { Start = 9f, End = 9.2f, Pattern = "offsets", Id = "b5" };
+        chart.Blocks.Add(b6);
+        ChartScript.CompileBlock(chart, b6);
+        List<ChartNote> n6 = chart.Notes.FindAll(n => n.Block == "b5");
+        ChartNote? offA = n6.Find(n => n.FromBoss && MathF.Abs(n.BossOffsetX - 5f) < 0.001f
+                                        && MathF.Abs(n.BossOffsetY + 3f) < 0.001f);
+        ChartNote? offB = n6.Find(n => n.FromBoss && MathF.Abs(n.BossOffsetX - 10f) < 0.001f
+                                        && MathF.Abs(n.BossOffsetY - 20f) < 0.001f);
+        ChartNote? absPx = n6.Find(n => !n.FromBoss && MathF.Abs(n.X - 0.5f) < 0.001f
+                                        && MathF.Abs(n.Y) < 0.001f);
+        var roundTripChart = new Chart { Name = "offset_roundtrip" };
+        roundTripChart.Notes.Add(new ChartNote
+        {
+            Time = 1f, Kind = NoteKind.Stream, Count = 1, Speed = 2f, Proto = "rice",
+            FromBoss = true, BossOffsetX = 5f, BossOffsetY = -3f,
+        });
+        Chart reparsedOffset = Chart.Parse(roundTripChart.Serialise(), "offset_roundtrip");
+        bool offsetRoundTrip = reparsedOffset.Notes.Count == 1
+                               && reparsedOffset.Notes[0].FromBoss
+                               && MathF.Abs(reparsedOffset.Notes[0].BossOffsetX - 5f) < 0.001f
+                               && MathF.Abs(reparsedOffset.Notes[0].BossOffsetY + 3f) < 0.001f;
+        bool offsetsOk = n6.Count == 3 && offA != null && offB != null && absPx != null
+                         && MathF.Abs(MathF.Cos(offB.Angle) + 1f) < 0.001f && offsetRoundTrip;
+
+        string patternDump = chart.Serialise();
+        bool noBlankAfterHeader = patternDump.Contains("pattern spec\n  start:")
+                                  && !patternDump.Contains("pattern spec\n\n")
+                                  && !patternDump.Contains("pattern flow\n\n");
+
+        GD.Print($"PATTERNTEST modern={modernDetected} spec={n1.Count} default={defaultShots} " +
+                 $"aimed={aimedShots} kick={kickShots} last={lastDefault:0.00} " +
+                 $"angle={angleOk} color={colorOk} drums={drumsOk} " +
+                 $"flow={controlFlow} (notes={n2.Count} start={startNotes.Count} loop={loopNotes.Count}) " +
+                 $"implicit={implicitOk} ({n3.Count}) inherited={inheritedOk} ({n4.Count}) " +
+                 $"vector={vectorOk} (notes={n5.Count} x={minX:0.00}-{maxX:0.00} speed={minSpeed:0.00}-{maxSpeed:0.00}) " +
+                 $"offsets={offsetsOk} (notes={n6.Count} roundtrip={offsetRoundTrip}) " +
+                 $"noBlank={noBlankAfterHeader}");
+        GD.Print("PATTERNTEST done");
+    }
+
+    /// <summary>
+    /// Scripted DAW check (<c>SOB_DAWTEST=1</c>): clipboard copy/paste of notes and
+    /// blocks, dragging blocks between lanes, the pattern text editor with undo, saving
+    /// and loading chart versions, and importing a rhythm-game beatmap.
+    /// </summary>
+    private async void RunDawTest()
+    {
+        for (int i = 0; i < 600 && !Music.HasChart; i++)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+
+        if (!Music.HasChart)
+        {
+            GD.Print("DAWTEST no chart");
+            return;
+        }
+
+        Pause.Open();
+        await Frames(2);
+        Pause.GetNode<Button>("Root/Buttons/EditChart").EmitSignal(BaseButton.SignalName.Pressed);
+        await Frames(4);
+
+        Chart chart = Music.Chart!;
+        int originalNotes = chart.Notes.Count;
+        int originalBlocks = chart.Blocks.Count;
+        string? chartPath = Music.ChartPath;
+        string? backup = chartPath != null && System.IO.File.Exists(chartPath)
+            ? System.IO.File.ReadAllText(chartPath)
+            : null;
+
+        // --- clipboard: note copy + paste at the play head -------------------------
+        Editor.SelectForTest(0);
+        await Frames(2);
+        InjectChord(Key.C, false);
+        await Frames(2);
+        Editor.SeekForTest(3.01f);
+        await Frames(2);
+        InjectChord(Key.V, false);
+        await Frames(3);
+        bool pastedNote = chart.Notes.Count == originalNotes + 1
+                          && Editor.SelectedIndex >= 0
+                          && Math.Abs(chart.Notes[Editor.SelectedIndex].Time - 3.0f) < 0.2f;
+        Editor.SeekForTest(4.0f);
+        InjectChord(Key.V, false);
+        await Frames(3);
+        bool pastedAgain = chart.Notes.Count == originalNotes + 2;
+
+        // --- clipboard: block copy + paste (recompiles its notes) ------------------
+        ChartBlock sourceBlock = chart.Blocks[0];
+        float mid = (sourceBlock.Start + sourceBlock.End) * 0.5f;
+        Click(Editor.BlockPointForTest(sourceBlock.Lane, mid));
+        await Frames(3);
+        int notesBeforeBlockPaste = chart.Notes.Count;
+        InjectChord(Key.C, false);
+        Editor.SeekForTest(285f);
+        await Frames(2);
+        InjectChord(Key.V, false);
+        await Frames(4);
+        bool pastedBlock = chart.Blocks.Count == originalBlocks + 1
+                           && chart.Notes.Count > notesBeforeBlockPaste;
+        ChartBlock pasted = chart.Blocks[^1];
+        int pastedBlockNotes = chart.Notes.FindAll(n => n.Block == pasted.Id).Count;
+
+        // --- drag a block up/down to another lane ----------------------------------
+        int laneFrom = pasted.Lane;
+        int laneTo = (laneFrom + 2) % 4;
+        float pastedMid = (pasted.Start + pasted.End) * 0.5f;
+        Vector2 fromPoint = Editor.BlockPointForTest(laneFrom, pastedMid);
+        Vector2 toPoint = Editor.BlockPointForTest(laneTo, pastedMid);
+        Drag(fromPoint, toPoint);
+        await Frames(3);
+        bool laneMoved = pasted.Lane == laneTo && laneFrom != laneTo;
+
+        // --- pattern text editor: edit, apply, undo --------------------------------
+        Editor.PressForTest("PatternButton");
+        await Frames(3);
+        bool panelOpen = Editor.PatternPanelVisibleForTest;
+        Editor.PatternCodeForTest.GrabFocus();
+        Editor.PatternCodeForTest.SetCaretLine(0);
+        Editor.PatternCodeForTest.SetCaretColumn(0);
+        Editor.PatternCodeForTest.InsertTextAtCaret("wh");
+        Editor.PatternCodeForTest.RequestCodeCompletion(true);
+        await Frames(2);
+        var completionOptions = Editor.PatternCodeForTest.GetCodeCompletionOptions();
+        int completionSelected = Editor.PatternCodeForTest.GetCodeCompletionSelectedIndex();
+        string completionText = completionSelected >= 0 && completionSelected < completionOptions.Count
+            ? completionOptions[completionSelected]["display_text"].AsString()
+            : "none";
+        bool completionOpen = completionOptions.Count > 0 && completionText == "while";
+        Editor.PatternCodeForTest.CancelCodeCompletion();
+        Editor.PatternCodeForTest.Text = string.Empty;
+        string firstName = chart.Patterns[0].Name;
+        int patternNotesBefore = chart.Notes.Count;
+        int patternLinesBefore = chart.Patterns[0].Lines.Count;
+        Editor.ApplyPatternTextForTest(
+            "repeat step=0.37 for=len\n" +
+            "shoot form=fan from=boss aim=player count=2 spread=12deg speed=2.2 sprite=rice\n" +
+            "end");
+        await Frames(3);
+        int patternNotesAfter = chart.Notes.Count;
+        bool patternApplied = patternNotesAfter != patternNotesBefore
+                              && chart.Notes.Exists(n => n.Block.Length > 0);
+        Editor.PatternCodeForTest.GrabFocus();
+        await Frames(1);
+        InjectKey(Key.Escape);
+        await Frames(2);
+        InjectChord(Key.Z, false);
+        await Frames(3);
+        bool patternUndo = chart.Notes.Count == patternNotesBefore
+                           && chart.Patterns[0].Lines.Count == patternLinesBefore
+                           && chart.Patterns[0].Name == firstName;
+        int notesNow = chart.Notes.Count;
+
+        // --- versions: save a version, load main, load version ---------------------
+        string versionPath = Editor.SaveVersionForTest();
+        await Frames(2);
+        bool versionSaved = System.IO.File.Exists(versionPath)
+                            && System.IO.Path.GetFileName(versionPath).Contains(".v");
+        int versionCount = ChartStore.ListVersions(Music.SongName).Count;
+        OptionButton pick = Editor.GetNode<OptionButton>("VersionPick");
+        pick.Selected = 0;
+        Editor.PressForTest("LoadVerButton");
+        await Frames(3);
+        bool loadedMain = Music.Chart!.Notes.Count == originalNotes
+                          && Music.Chart!.Blocks.Count == originalBlocks;
+        pick.Selected = pick.ItemCount - 1;
+        Editor.PressForTest("LoadVerButton");
+        await Frames(3);
+        bool loadedVersion = Music.Chart!.Notes.Count == notesNow;
+        pick.Selected = 0;
+        Editor.PressForTest("LoadVerButton");
+        await Frames(3);
+        bool loadedMainAgain = Music.Chart!.Notes.Count == originalNotes;
+
+        // --- import an osu! beatmap ------------------------------------------------
+        string osuPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "sob_dawtest.osu");
+        System.IO.File.WriteAllText(osuPath,
+            "osu file format v14\n\n[General]\nMode: 3\n\n[Difficulty]\nCircleSize:4\n\n" +
+            "[TimingPoints]\n0,500,4,1,0,100,1,0\n\n[HitObjects]\n" +
+            "64,192,1000,1,0,0:0:0:0:\n192,192,1250,1,0,0:0:0:0:\n" +
+            "320,192,1500,128,0,1750:0:0:0:0:\n448,192,2000,1,0,0:0:0:0:\n");
+        bool imported = Editor.ImportForTest(osuPath);
+        await Frames(2);
+        Chart? importedChart = Music.Chart;
+        bool importOk = imported && importedChart != null
+                        && importedChart.Notes.Count == 4
+                        && importedChart.Generator.StartsWith("imported-osu")
+                        && Math.Abs(importedChart.Bpm - 120f) < 0.01f
+                        && Math.Abs(importedChart.Notes[0].Time - 1f) < 0.001f
+                        && Math.Abs(importedChart.Notes[3].Time - 2f) < 0.001f;
+        System.IO.File.Delete(osuPath);
+
+        GD.Print($"DAWTEST clipNote={pastedNote} clipNote2={pastedAgain} " +
+                 $"clipBlock={pastedBlock} pastedBlockNotes={pastedBlockNotes} " +
+                 $"lane {laneFrom}->{laneTo} moved={laneMoved} " +
+                 $"panelOpen={panelOpen} completion={completionOpen} match={completionText} " +
+                 $"options={completionOptions.Count} " +
+                 $"patternApplied={patternApplied} " +
+                 $"patternNotes {patternNotesBefore}->{patternNotesAfter} undo={patternUndo} " +
+                 $"versionSaved={versionSaved} versions={versionCount} " +
+                 $"loadedMain={loadedMain} loadedVersion={loadedVersion} loadedMainAgain={loadedMainAgain} " +
+                 $"import={importOk}");
+
+        Editor.Close();
+        await Frames(2);
+
+        if (backup != null && chartPath != null)
+        {
+            if (versionSaved && System.IO.File.Exists(versionPath))
+            {
+                System.IO.File.Delete(versionPath);
+            }
+
+            System.IO.File.WriteAllText(chartPath, backup);
+            Music.ReloadChart();
+            GD.Print("DAWTEST restored the original chart file");
+        }
+        else
+        {
+            Music.RegenerateChart();
+            Music.SaveChart();
+        }
+
+        GD.Print("DAWTEST done");
+    }
+
     /// <summary>One synthetic left click, in viewport (800x600) coordinates.</summary>
     private void Click(Vector2 point) => Click(point, true);
 
@@ -880,6 +1642,38 @@ public partial class GameRoot : Node2D
     {
         _frameTimer.Restart();
 
+        // Decoding and analysing a track happen behind an opaque loading screen: the
+        // player cannot move, shoot, bomb, pause or restart until the chart is ready.
+        if (Music.IsLoading && !Editor.Active)
+        {
+            if (!_loadingActive)
+            {
+                EnterLoading();
+            }
+
+            _loadingFrames++;
+            Loading.ShowTrack(Music.SongName, LoadingStage(Music.State), Music.LoadProgress);
+            Music.Player.Frame = Frame;
+            Music.Update();
+
+            string loadingCapture = OS.GetEnvironment("SOB_LOADINGCAPTURE");
+
+            if (loadingCapture.Length > 0 && _loadingFrames == ParseInt(loadingCapture))
+            {
+                ScreenCapture.Save(this, "loading_capture");
+                GD.Print($"LOADINGCAPTURE frame={_loadingFrames} song={Music.SongName} " +
+                         $"state={Music.State} progress={Music.LoadProgress:0.00}");
+            }
+
+            Hud.Sync(this, delta);
+            return;
+        }
+
+        if (_loadingActive)
+        {
+            FinishLoading();
+        }
+
         string lyricTest = OS.GetEnvironment("SOB_LYRICSTEST");
 
         if (lyricTest.Length > 0 && !_lyricTestDone && Music.HasChart)
@@ -910,22 +1704,33 @@ public partial class GameRoot : Node2D
         {
             if (Input.IsActionPressed("restart"))
             {
-                _restartHold++;
+                // The press that fired a restart stays locked until R is released, so
+                // holding R never resets the run again immediately after the reset.
+                if (!_restartLocked)
+                {
+                    _restartHold++;
 
-                if (_restartHold >= RestartHoldFrames)
+                    if (_restartHold >= RestartHoldFrames)
+                    {
+                        _restartHold = 0;
+                        _restartLocked = true;
+                        Hud.SetRestartHold(0f);
+                        Restart();
+                        return;
+                    }
+
+                    Hud.SetRestartHold((float)_restartHold / RestartHoldFrames);
+                }
+            }
+            else
+            {
+                _restartLocked = false;
+
+                if (_restartHold > 0)
                 {
                     _restartHold = 0;
                     Hud.SetRestartHold(0f);
-                    Restart();
-                    return;
                 }
-
-                Hud.SetRestartHold((float)_restartHold / RestartHoldFrames);
-            }
-            else if (_restartHold > 0)
-            {
-                _restartHold = 0;
-                Hud.SetRestartHold(0f);
             }
         }
 
@@ -950,6 +1755,11 @@ public partial class GameRoot : Node2D
             {
                 _restartHold = 0;
                 Hud.SetRestartHold(0f);
+            }
+
+            if (!Input.IsActionPressed("restart"))
+            {
+                _restartLocked = false;
             }
 
             if (Editor.Active)
@@ -1337,6 +2147,11 @@ public partial class GameRoot : Node2D
 
     private void Restart()
     {
+        RestartCount++;
+        _restartHold = 0;
+        _restartLocked = Input.IsActionPressed("restart");
+        Hud.SetRestartHold(0f);
+
         Bullets.ClearAll();
         Lasers.Clear();
         Enemies.Clear();
@@ -1364,7 +2179,7 @@ public partial class GameRoot : Node2D
         Music.RestartTrack();
 
         _stage = new StageScript(this);
-        Hud.ShowBanner("SOUND OF BULLETS", Palette.Teal);
+        ShowSongBanner();
     }
 
     private Cx? FindNearestEnemy()
@@ -1473,8 +2288,10 @@ public partial class GameRoot : Node2D
         Fx.Burst(_bombOrigin, Palette.Teal, 22, 5.0f);
     }
 
-    private const double BombSpeed = 9.5;
-    private const int BombFrames = 40;
+    // The wave reaches 16 * 54 = 864 px, more than the 480x560 playfield's diagonal,
+    // so a bomb clears bullets all the way to the far corners from anywhere.
+    private const double BombSpeed = 16.0;
+    private const int BombFrames = 54;
     private const double BombDamage = 300.0;
 
     private int _bombAge;
@@ -1494,7 +2311,7 @@ public partial class GameRoot : Node2D
         double radius = _bombAge * BombSpeed;
         Bullets.ClearEnemyBullets(_bombOrigin, radius);
 
-        if (!_bombDamaged && _bombAge >= BombFrames - 8)
+        if (!_bombDamaged && _bombAge >= BombFrames - 6)
         {
             _bombDamaged = true;
 

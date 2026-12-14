@@ -12,9 +12,15 @@ namespace SoundOfBullets.Charts;
 /// <code>
 /// pattern spiral_rise
 ///   var angle = 0
-///   repeat step=0.09 for=6
+///   repeat step=0.09 for=len
 ///     shoot form=stream from=boss aim=player count=1 speed=2.4 angle=angle sprite=rice
 ///     set angle = angle + 0.30
+///   end
+/// end
+///
+/// pattern drums
+///   repeat drums=K,S for=len
+///     shoot form=fan from=boss aim=player count=3 spread=16deg speed=2.6 sprite=rice
 ///   end
 /// end
 ///
@@ -22,11 +28,13 @@ namespace SoundOfBullets.Charts;
 /// </code>
 ///
 /// <para>Statements: <c>var x = e</c>, <c>set x = e</c>, <c>shoot field=... ...</c>,
-/// <c>wait e</c>, <c>repeat step=e for=e ... end</c>. Expressions accept numbers,
-/// variables, <c>+ - * /</c>, parentheses and <c>sin cos abs min max</c>; the loop
-/// exposes <c>t</c> (seconds into the loop) and <c>i</c> (iteration).</para>
+/// <c>wait e</c>, <c>repeat step=e for=e ... end</c> or <c>repeat drums=K,S for=e ...
+/// end</c> (one pass per detected drum in the block, kinds optional). Expressions
+/// accept numbers, variables, <c>+ - * /</c>, parentheses, <c>sin cos abs min max
+/// rand</c>; loops expose <c>t</c> (seconds into the loop or drum) and <c>i</c>;
+/// every block also has <c>len</c>, <c>start</c> and <c>end</c>.</para>
 /// </summary>
-public static class ChartScript
+public static partial class ChartScript
 {
     private abstract class Node
     {
@@ -52,6 +60,7 @@ public static class ChartScript
     {
         public string Step = "0.1";
         public string Duration = "1";
+        public string Drums = string.Empty;
         public readonly List<Node> Body = new();
     }
 
@@ -61,10 +70,16 @@ public static class ChartScript
         public readonly List<string> Lines = new();
         public readonly Dictionary<string, string> Fields = new(StringComparer.OrdinalIgnoreCase);
 
+        /// <summary>True when this pattern is scripted (in the old or the new language).</summary>
         public bool IsScript
         {
             get
             {
+                if (IsModernPattern(this))
+                {
+                    return true;
+                }
+
                 foreach (string line in Lines)
                 {
                     string trimmed = line.TrimStart();
@@ -82,6 +97,9 @@ public static class ChartScript
                 return false;
             }
         }
+
+        /// <summary>True when the pattern uses the C#-like script language.</summary>
+        public bool IsModern => IsModernPattern(this);
     }
 
     // ---------------------------------------------------------------------
@@ -121,6 +139,12 @@ public static class ChartScript
             return;
         }
 
+        if (IsModernPattern(pattern))
+        {
+            CompileModern(chart, block, pattern);
+            return;
+        }
+
         List<Node> body = ParseLines(pattern.Lines);
         var vars = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase)
         {
@@ -129,7 +153,25 @@ public static class ChartScript
             ["start"] = block.Start,
             ["end"] = block.End,
         };
-        var state = new RunState { Chart = chart, Block = block, Vars = vars };
+
+        // Deterministic per block, so recompiles give identical rain.
+        int seed = 17;
+
+        foreach (char c in block.Pattern)
+        {
+            seed = unchecked(seed * 31 + c);
+        }
+
+        seed ^= (int)(block.Start * 100f);
+
+        var state = new RunState
+        {
+            Chart = chart,
+            Block = block,
+            Vars = vars,
+            Rng = new Random(seed),
+        };
+
         Execute(state, body, block.Start);
     }
 
@@ -151,6 +193,7 @@ public static class ChartScript
         public required Chart Chart;
         public required ChartBlock Block;
         public required Dictionary<string, double> Vars;
+        public required Random Rng;
     }
 
     private static double Execute(RunState state, List<Node> body, double time)
@@ -160,11 +203,11 @@ public static class ChartScript
             switch (node)
             {
                 case SetNode set:
-                    state.Vars[set.Name] = Eval(set.Expr, state.Vars);
+                    state.Vars[set.Name] = Eval(set.Expr, state.Vars, state.Rng);
                     break;
 
                 case WaitNode wait:
-                    time += Math.Max(0.0, Eval(wait.Expr, state.Vars));
+                    time += Math.Max(0.0, Eval(wait.Expr, state.Vars, state.Rng));
                     break;
 
                 case ShootNode shoot:
@@ -173,7 +216,7 @@ public static class ChartScript
 
                     foreach ((string key, string value) in shoot.Fields)
                     {
-                        fields[key] = Numeric(value, state.Vars);
+                        fields[key] = Numeric(value, state.Vars, state.Rng);
                     }
 
                     ChartNote note = ChartText.BuildNote(fields, out int count, out float gap);
@@ -185,14 +228,44 @@ public static class ChartScript
 
                 case RepeatNode repeat:
                 {
-                    double step = Eval(repeat.Step, state.Vars);
+                    if (repeat.Drums.Length > 0)
+                    {
+                        // One pass per detected drum inside the block.
+                        int index = 0;
+
+                        foreach ((float drumTime, string kind) in state.Chart.Drums)
+                        {
+                            if (drumTime < state.Block.Start - 0.0001f)
+                            {
+                                continue;
+                            }
+
+                            if (drumTime > state.Block.End + 0.0001f)
+                            {
+                                break;
+                            }
+
+                            if (repeat.Drums.IndexOf(kind, StringComparison.OrdinalIgnoreCase) < 0)
+                            {
+                                continue;
+                            }
+
+                            state.Vars["t"] = drumTime - state.Block.Start;
+                            state.Vars["i"] = index++;
+                            Execute(state, repeat.Body, drumTime);
+                        }
+
+                        break;
+                    }
+
+                    double step = Eval(repeat.Step, state.Vars, state.Rng);
 
                     if (step <= 0.001)
                     {
                         step = 0.1;
                     }
 
-                    double duration = Math.Max(0.0, Eval(repeat.Duration, state.Vars));
+                    double duration = Math.Max(0.0, Eval(repeat.Duration, state.Vars, state.Rng));
                     int iterations = (int)Math.Floor(duration / step);
 
                     for (int i = 0; i <= iterations; i++)
@@ -306,6 +379,10 @@ public static class ChartScript
                     {
                         node.Duration = value;
                     }
+                    else if (key == "drums")
+                    {
+                        node.Drums = value.ToUpperInvariant();
+                    }
                 }
 
                 node.Body.AddRange(ParseBlock(lines, ref index));
@@ -375,20 +452,20 @@ public static class ChartScript
         return false;
     }
 
-    private static string Numeric(string value, Dictionary<string, double> vars) =>
-        LooksNumeric(value, vars) && TryEval(value, vars, out double number)
+    private static string Numeric(string value, Dictionary<string, double> vars, Random rng) =>
+        LooksNumeric(value, vars) && TryEval(value, vars, rng, out double number)
             ? number.ToString("0.######", CultureInfo.InvariantCulture)
             : value;
 
-    private static double Eval(string text, Dictionary<string, double> vars) =>
-        TryEval(text, vars, out double value) ? value : 0.0;
+    private static double Eval(string text, Dictionary<string, double> vars, Random rng) =>
+        TryEval(text, vars, rng, out double value) ? value : 0.0;
 
-    private static bool TryEval(string text, Dictionary<string, double> vars, out double value)
+    private static bool TryEval(string text, Dictionary<string, double> vars, Random rng, out double value)
     {
         try
         {
             int index = 0;
-            value = ParseSum(text, ref index, vars);
+            value = ParseSum(text, ref index, vars, rng);
 
             while (index < text.Length && char.IsWhiteSpace(text[index]))
             {
@@ -404,9 +481,9 @@ public static class ChartScript
         }
     }
 
-    private static double ParseSum(string text, ref int index, Dictionary<string, double> vars)
+    private static double ParseSum(string text, ref int index, Dictionary<string, double> vars, Random rng)
     {
-        double value = ParseProduct(text, ref index, vars);
+        double value = ParseProduct(text, ref index, vars, rng);
 
         while (true)
         {
@@ -422,12 +499,12 @@ public static class ChartScript
             if (op == '+')
             {
                 index++;
-                value += ParseProduct(text, ref index, vars);
+                value += ParseProduct(text, ref index, vars, rng);
             }
             else if (op == '-')
             {
                 index++;
-                value -= ParseProduct(text, ref index, vars);
+                value -= ParseProduct(text, ref index, vars, rng);
             }
             else
             {
@@ -436,9 +513,9 @@ public static class ChartScript
         }
     }
 
-    private static double ParseProduct(string text, ref int index, Dictionary<string, double> vars)
+    private static double ParseProduct(string text, ref int index, Dictionary<string, double> vars, Random rng)
     {
-        double value = ParseUnary(text, ref index, vars);
+        double value = ParseUnary(text, ref index, vars, rng);
 
         while (true)
         {
@@ -454,12 +531,12 @@ public static class ChartScript
             if (op == '*')
             {
                 index++;
-                value *= ParseUnary(text, ref index, vars);
+                value *= ParseUnary(text, ref index, vars, rng);
             }
             else if (op == '/')
             {
                 index++;
-                double divisor = ParseUnary(text, ref index, vars);
+                double divisor = ParseUnary(text, ref index, vars, rng);
                 value = Math.Abs(divisor) < 1e-9 ? 0.0 : value / divisor;
             }
             else
@@ -469,14 +546,14 @@ public static class ChartScript
         }
     }
 
-    private static double ParseUnary(string text, ref int index, Dictionary<string, double> vars)
+    private static double ParseUnary(string text, ref int index, Dictionary<string, double> vars, Random rng)
     {
         Skip(text, ref index);
 
         if (index < text.Length && text[index] == '-')
         {
             index++;
-            return -ParseUnary(text, ref index, vars);
+            return -ParseUnary(text, ref index, vars, rng);
         }
 
         if (index < text.Length && text[index] == '+')
@@ -484,10 +561,10 @@ public static class ChartScript
             index++;
         }
 
-        return ParseAtom(text, ref index, vars);
+        return ParseAtom(text, ref index, vars, rng);
     }
 
-    private static double ParseAtom(string text, ref int index, Dictionary<string, double> vars)
+    private static double ParseAtom(string text, ref int index, Dictionary<string, double> vars, Random rng)
     {
         Skip(text, ref index);
 
@@ -499,7 +576,7 @@ public static class ChartScript
         if (text[index] == '(')
         {
             index++;
-            double value = ParseSum(text, ref index, vars);
+            double value = ParseSum(text, ref index, vars, rng);
             Skip(text, ref index);
 
             if (index < text.Length && text[index] == ')')
@@ -541,7 +618,7 @@ public static class ChartScript
 
                 while (true)
                 {
-                    args.Add(ParseSum(text, ref index, vars));
+                    args.Add(ParseSum(text, ref index, vars, rng));
                     Skip(text, ref index);
 
                     if (index < text.Length && text[index] == ',')
@@ -558,7 +635,7 @@ public static class ChartScript
                     break;
                 }
 
-                return Apply(name, args);
+                return Apply(name, args, rng);
             }
 
             return name.ToLowerInvariant() switch
@@ -573,7 +650,7 @@ public static class ChartScript
         return 0.0;
     }
 
-    private static double Apply(string name, List<double> args)
+    private static double Apply(string name, List<double> args, Random rng)
     {
         double a = args.Count > 0 ? args[0] : 0.0;
         double b = args.Count > 1 ? args[1] : 0.0;
@@ -585,6 +662,7 @@ public static class ChartScript
             "abs" => Math.Abs(a),
             "min" => Math.Min(a, b),
             "max" => Math.Max(a, b),
+            "rand" => a + rng.NextDouble() * (b - a),
             _ => 0.0,
         };
     }

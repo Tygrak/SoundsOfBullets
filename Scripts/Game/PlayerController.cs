@@ -63,7 +63,16 @@ public partial class PlayerController : Node2D
     /// <summary>Raised once per hit taken (used for the score penalty).</summary>
     public Action? OnHit { get; set; }
 
-    public bool IsVulnerable => IsAlive && !Frozen && Frame >= InvulnerableUntil;
+    /// <summary>Frames of delay between being hit and the hit actually resolving (0.3 s at 60 fps).</summary>
+    public const int HitDelayFrames = 18;
+
+    /// <summary>Frames left before a pending hit resolves (lose a life / die); 0 when none.</summary>
+    private int _hitPending;
+
+    /// <summary>True during the 0.3 s window after any hit, when a bomb cancels it.</summary>
+    public bool HitPending => _hitPending > 0;
+
+    public bool IsVulnerable => IsAlive && !Frozen && _hitPending <= 0 && Frame >= InvulnerableUntil;
 
     /// <summary>Frames of invulnerability granted by a bomb (2 seconds).</summary>
     public const int BombInvulnerability = 120;
@@ -102,6 +111,7 @@ public partial class PlayerController : Node2D
         Bombs = Constants.PlayerStartBombs;
         IsAlive = true;
         GameOver = false;
+        _hitPending = 0;
         InvulnerableUntil = Frame + 90;
         Pos = new Cx(Constants.ViewportW * 0.5, Constants.ViewportH - 64.0);
         Position = Pos;
@@ -172,6 +182,18 @@ public partial class PlayerController : Node2D
         if (Input.IsActionJustPressed("bomb"))
         {
             TryBomb();
+        }
+
+        // Every hit starts a short countdown before it resolves; bombing during it
+        // cancels the hit inside TryBomb (which sets _hitPending back to 0).
+        if (_hitPending > 0)
+        {
+            _hitPending--;
+
+            if (_hitPending <= 0)
+            {
+                ResolveHit();
+            }
         }
     }
 
@@ -395,6 +417,14 @@ public partial class PlayerController : Node2D
             return;
         }
 
+        // Every hit is delayed by 0.3 s before it resolves (lost life, respawn or
+        // death). If a bomb is used in that window, TryBomb cancels the hit entirely.
+        _hitPending = HitDelayFrames;
+    }
+
+    private void ResolveHit()
+    {
+        _hitPending = 0;
         Lives--;
         InvulnerableUntil = Frame + Constants.PlayerRecoveryTime;
         OnHit?.Invoke();
@@ -405,6 +435,7 @@ public partial class PlayerController : Node2D
             IsAlive = false;
             GameOver = true;
             Visible = false;
+            _sprite.Modulate = Colors.White;
             return;
         }
 
@@ -426,6 +457,13 @@ public partial class PlayerController : Node2D
         }
 
         Bombs--;
+
+        // Hit-dodging: a bomb pressed during the 0.3 s delay after a hit cancels it,
+        // so no life is lost, no penalty is applied and the player does not respawn.
+        if (_hitPending > 0)
+        {
+            _hitPending = 0;
+        }
 
         // Two seconds of invulnerability; the expanding wave clears the field.
         InvulnerableUntil = Math.Max(InvulnerableUntil, Frame + BombInvulnerability);
