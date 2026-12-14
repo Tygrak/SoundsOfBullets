@@ -1,0 +1,1103 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://Scripts/Game/GameRoot.cs" id="1_game"]
+[ext_resource type="Script" path="res://Scripts/Game/Starfield.cs" id="2_stars"]
+[ext_resource type="Script" path="res://Scripts/Game/EnemyField.cs" id="3_enemies"]
+[ext_resource type="Script" path="res://Scripts/Game/BulletField.cs" id="4_bullets"]
+[ext_resource type="Script" path="res://Scripts/Game/FxField.cs" id="5_fx"]
+[ext_resource type="Script" path="res://Scripts/Game/PlayerController.cs" id="6_player"]
+[ext_resource type="Script" path="res://Scripts/UI/Hud.cs" id="7_hud"]
+[ext_resource type="Script" path="res://Scripts/Editor/ChartEditor.cs" id="8_editor"]
+[ext_resource type="Script" path="res://Scripts/UI/PauseMenu.cs" id="9_pause"]
+[ext_resource type="Script" path="res://Scripts/Game/LaserField.cs" id="11_lasers"]
+[ext_resource type="PackedScene" path="res://Scenes/OptionsPanel.tscn" id="10_options"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_editor"]
+bg_color = Color(0.02, 0.03, 0.06, 0.9)
+border_width_top = 2
+border_color = Color(0.2, 0.6, 0.7, 0.7)
+
+
+[node name="Main" type="Node2D"]
+script = ExtResource("1_game")
+
+[node name="Hud" type="CanvasLayer" parent="."]
+script = ExtResource("7_hud")
+layer = 10
+
+[node name="Title" type="Label" parent="Hud"]
+offset_left = 548.0
+offset_top = 14.0
+offset_right = 798.0
+offset_bottom = 41.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.37, 0.94, 0.85, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.90)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 17
+text = "SOUND OF BULLETS"
+
+[node name="ScoreCaption" type="Label" parent="Hud"]
+offset_left = 548.0
+offset_top = 54.0
+offset_right = 788.0
+offset_bottom = 76.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.55, 0.62, 0.75, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.90)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 12
+text = "SCORE"
+
+[node name="ScoreValue" type="Label" parent="Hud"]
+offset_left = 548.0
+offset_top = 70.0
+offset_right = 798.0
+offset_bottom = 106.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.90)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 26
+text = "0"
+
+[node name="DamageValue" type="Label" parent="Hud"]
+offset_left = 548.0
+offset_top = 110.0
+offset_right = 788.0
+offset_bottom = 131.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.6, 0.95, 0.85, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.90)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 11
+
+[node name="HitsValue" type="Label" parent="Hud"]
+offset_left = 548.0
+offset_top = 128.0
+offset_right = 788.0
+offset_bottom = 149.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.7, 0.8, 0.9, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.90)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 11
+
+[node name="GrazeValue" type="Label" parent="Hud"]
+offset_left = 548.0
+offset_top = 146.0
+offset_right = 788.0
+offset_bottom = 167.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.75, 0.9, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.90)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 11
+
+[node name="LivesCaption" type="Label" parent="Hud"]
+offset_left = 548.0
+offset_top = 174.0
+offset_right = 788.0
+offset_bottom = 196.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.55, 0.62, 0.75, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.90)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 12
+text = "LIVES"
+
+[node name="LivesValue" type="Label" parent="Hud"]
+offset_left = 548.0
+offset_top = 190.0
+offset_right = 608.0
+offset_bottom = 222.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.55, 0.65, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.90)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 22
+text = "3"
+
+[node name="BombsCaption" type="Label" parent="Hud"]
+offset_left = 640.0
+offset_top = 174.0
+offset_right = 880.0
+offset_bottom = 196.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.55, 0.62, 0.75, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.90)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 12
+text = "BOMBS"
+
+[node name="BombsValue" type="Label" parent="Hud"]
+offset_left = 640.0
+offset_top = 190.0
+offset_right = 700.0
+offset_bottom = 222.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.65, 0.85, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.90)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 22
+text = "3"
+
+[node name="BossCaption" type="Label" parent="Hud"]
+offset_left = 548.0
+offset_top = 230.0
+offset_right = 788.0
+offset_bottom = 252.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.55, 0.62, 0.75, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.90)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 12
+text = "BOSS"
+
+[node name="BossName" type="Label" parent="Hud"]
+offset_left = 548.0
+offset_top = 246.0
+offset_right = 798.0
+offset_bottom = 272.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.45, 0.55, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.90)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 16
+clip_text = true
+
+[node name="State" type="Label" parent="Hud"]
+offset_left = 548.0
+offset_top = 298.0
+offset_right = 798.0
+offset_bottom = 322.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.79, 0.29, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.90)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 14
+
+[node name="MusicCaption" type="Label" parent="Hud"]
+offset_left = 548.0
+offset_top = 348.0
+offset_right = 788.0
+offset_bottom = 370.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.55, 0.62, 0.75, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.90)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 12
+text = "MUSIC"
+
+[node name="SongName" type="Label" parent="Hud"]
+offset_left = 548.0
+offset_top = 364.0
+offset_right = 798.0
+offset_bottom = 389.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.85, 0.95, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.90)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 15
+clip_text = true
+
+[node name="SongInfo" type="Label" parent="Hud"]
+offset_left = 548.0
+offset_top = 384.0
+offset_right = 798.0
+offset_bottom = 406.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.7, 0.85, 0.95, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.90)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 12
+
+[node name="SongStatus" type="Label" parent="Hud"]
+offset_left = 548.0
+offset_top = 402.0
+offset_right = 798.0
+offset_bottom = 423.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.55, 0.68, 0.8, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.90)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 11
+clip_text = true
+
+[node name="ChartLine" type="Label" parent="Hud"]
+offset_left = 548.0
+offset_top = 420.0
+offset_right = 798.0
+offset_bottom = 441.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.5, 0.62, 0.75, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.90)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 11
+clip_text = true
+
+[node name="Banner" type="Label" parent="Hud"]
+offset_left = 40.0
+offset_top = 236.0
+offset_right = 520.0
+offset_bottom = 280.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.37, 0.94, 0.85, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.90)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 34
+horizontal_alignment = 1
+
+[node name="BossBarBack" type="ColorRect" parent="Hud"]
+offset_left = 40.0
+offset_top = 8.0
+offset_right = 520.0
+offset_bottom = 13.0
+mouse_filter = 2
+color = Color(0.15, 0.05, 0.1, 0.85)
+
+[node name="BossBarFill" type="ColorRect" parent="Hud"]
+offset_left = 40.0
+offset_top = 8.0
+offset_right = 520.0
+offset_bottom = 13.0
+mouse_filter = 2
+color = Color(1, 0.3, 0.4, 0.95)
+
+[node name="SongBarBack" type="ColorRect" parent="Hud"]
+offset_left = 40.0
+offset_top = 15.0
+offset_right = 520.0
+offset_bottom = 17.0
+mouse_filter = 2
+color = Color(0.1, 0.2, 0.22, 0.8)
+
+[node name="SongBarFill" type="ColorRect" parent="Hud"]
+offset_left = 40.0
+offset_top = 15.0
+offset_right = 520.0
+offset_bottom = 17.0
+mouse_filter = 2
+color = Color(0.45, 0.95, 0.85, 0.85)
+
+
+[node name="RestartHold" type="Control" parent="Hud"]
+visible = false
+offset_left = 120.0
+offset_top = 502.0
+offset_right = 400.0
+offset_bottom = 550.0
+mouse_filter = 2
+
+[node name="RestartHoldPlate" type="ColorRect" parent="Hud/RestartHold"]
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 280.0
+offset_bottom = 48.0
+mouse_filter = 2
+color = Color(0.03, 0.035, 0.06, 0.82)
+
+[node name="RestartHoldLabel" type="Label" parent="Hud/RestartHold"]
+offset_left = 0.0
+offset_top = 6.0
+offset_right = 280.0
+offset_bottom = 26.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.82, 0.5, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 12
+text = "HOLD R TO RESTART"
+horizontal_alignment = 1
+
+[node name="RestartHoldBack" type="ColorRect" parent="Hud/RestartHold"]
+offset_left = 30.0
+offset_top = 30.0
+offset_right = 250.0
+offset_bottom = 38.0
+mouse_filter = 2
+color = Color(0.12, 0.09, 0.05, 0.9)
+
+[node name="RestartHoldFill" type="ColorRect" parent="Hud/RestartHold"]
+offset_left = 30.0
+offset_top = 30.0
+offset_right = 30.0
+offset_bottom = 38.0
+mouse_filter = 2
+color = Color(1, 0.68, 0.25, 0.95)
+
+
+[node name="EditorBack" type="CanvasLayer" parent="."]
+layer = -1
+visible = false
+
+[node name="Fill" type="ColorRect" parent="EditorBack"]
+offset_right = 800.0
+offset_bottom = 600.0
+mouse_filter = 2
+color = Color(0.02, 0.025, 0.04, 1)
+
+[node name="Editor" type="CanvasLayer" parent="."]
+layer = 40
+visible = false
+script = ExtResource("8_editor")
+
+[node name="PanelBack" type="ColorRect" parent="Editor"]
+offset_left = 520.0
+offset_top = 4.0
+offset_right = 796.0
+offset_bottom = 596.0
+mouse_filter = 2
+color = Color(0.04, 0.05, 0.085, 0.95)
+
+[node name="Header" type="Label" parent="Editor"]
+offset_left = 530.0
+offset_top = 10.0
+offset_right = 790.0
+offset_bottom = 28.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.65, 0.95, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 13
+text = "CHART EDITOR"
+
+[node name="SongLabel" type="Label" parent="Editor"]
+offset_left = 530.0
+offset_top = 30.0
+offset_right = 790.0
+offset_bottom = 46.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.5, 0.7, 0.8, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 10
+
+[node name="TimeLabel" type="Label" parent="Editor"]
+offset_left = 530.0
+offset_top = 48.0
+offset_right = 790.0
+offset_bottom = 64.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "0.000s"
+
+[node name="SelectionLabel" type="Label" parent="Editor"]
+offset_left = 530.0
+offset_top = 66.0
+offset_right = 790.0
+offset_bottom = 82.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.62, 0.72, 0.85, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 10
+text = "no note selected"
+
+[node name="KindRow" type="Label" parent="Editor"]
+offset_left = 530.0
+offset_top = 94.0
+offset_right = 590.0
+offset_bottom = 110.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.8, 0.86, 0.95, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "Kind"
+
+[node name="Kind" type="OptionButton" parent="Editor"]
+offset_left = 596.0
+offset_top = 90.0
+offset_right = 780.0
+offset_bottom = 114.0
+theme_override_font_sizes/font_size = 11
+item_count = 13
+selected = 0
+popup/item_0/text = "ring"
+popup/item_0/id = 0
+popup/item_1/text = "fan"
+popup/item_1/id = 1
+popup/item_2/text = "stream"
+popup/item_2/id = 2
+popup/item_3/text = "homing"
+popup/item_3/id = 3
+popup/item_4/text = "bloom"
+popup/item_4/id = 4
+popup/item_5/text = "spiral"
+popup/item_5/id = 5
+popup/item_6/text = "laser"
+popup/item_6/id = 6
+popup/item_7/text = "sweep"
+popup/item_7/id = 7
+popup/item_8/text = "curve"
+popup/item_8/id = 8
+popup/item_9/text = "splitter"
+popup/item_9/id = 9
+popup/item_10/text = "waver"
+popup/item_10/id = 10
+popup/item_11/text = "bouncer"
+popup/item_11/id = 11
+popup/item_12/text = "grower"
+popup/item_12/id = 12
+
+[node name="SpriteRow" type="Label" parent="Editor"]
+offset_left = 530.0
+offset_top = 122.0
+offset_right = 590.0
+offset_bottom = 138.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.8, 0.86, 0.95, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "Sprite"
+
+[node name="Sprite" type="OptionButton" parent="Editor"]
+offset_left = 596.0
+offset_top = 118.0
+offset_right = 780.0
+offset_bottom = 142.0
+theme_override_font_sizes/font_size = 11
+item_count = 15
+selected = 0
+popup/item_0/text = "ball"
+popup/item_0/id = 0
+popup/item_1/text = "bigball"
+popup/item_1/id = 1
+popup/item_2/text = "bullet"
+popup/item_2/id = 2
+popup/item_3/text = "card"
+popup/item_3/id = 3
+popup/item_4/text = "crystal"
+popup/item_4/id = 4
+popup/item_5/text = "diamond"
+popup/item_5/id = 5
+popup/item_6/text = "droplet"
+popup/item_6/id = 6
+popup/item_7/text = "flea"
+popup/item_7/id = 7
+popup/item_8/text = "plainball"
+popup/item_8/id = 8
+popup/item_9/text = "rice"
+popup/item_9/id = 9
+popup/item_10/text = "soul"
+popup/item_10/id = 10
+popup/item_11/text = "thickrice"
+popup/item_11/id = 11
+popup/item_12/text = "wave"
+popup/item_12/id = 12
+popup/item_13/text = "pointer"
+popup/item_13/id = 13
+popup/item_14/text = "pill"
+popup/item_14/id = 14
+
+[node name="AimRow" type="Label" parent="Editor"]
+offset_left = 530.0
+offset_top = 150.0
+offset_right = 590.0
+offset_bottom = 166.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.8, 0.86, 0.95, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "Aim"
+
+[node name="Aim" type="OptionButton" parent="Editor"]
+offset_left = 596.0
+offset_top = 146.0
+offset_right = 780.0
+offset_bottom = 170.0
+theme_override_font_sizes/font_size = 11
+item_count = 2
+selected = 0
+popup/item_0/text = "Fixed"
+popup/item_0/id = 0
+popup/item_1/text = "Player"
+popup/item_1/id = 1
+
+[node name="ColourRow" type="Label" parent="Editor"]
+offset_left = 530.0
+offset_top = 178.0
+offset_right = 590.0
+offset_bottom = 194.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.8, 0.86, 0.95, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "Tint"
+
+[node name="Colour" type="OptionButton" parent="Editor"]
+offset_left = 596.0
+offset_top = 174.0
+offset_right = 780.0
+offset_bottom = 198.0
+theme_override_font_sizes/font_size = 11
+item_count = 10
+selected = 0
+popup/item_0/text = "Red"
+popup/item_0/id = 0
+popup/item_1/text = "Orange"
+popup/item_1/id = 1
+popup/item_2/text = "Yellow"
+popup/item_2/id = 2
+popup/item_3/text = "Green"
+popup/item_3/id = 3
+popup/item_4/text = "Teal"
+popup/item_4/id = 4
+popup/item_5/text = "Blue"
+popup/item_5/id = 5
+popup/item_6/text = "Violet"
+popup/item_6/id = 6
+popup/item_7/text = "Pink"
+popup/item_7/id = 7
+popup/item_8/text = "Amber"
+popup/item_8/id = 8
+popup/item_9/text = "White"
+popup/item_9/id = 9
+
+[node name="TimeRow" type="Label" parent="Editor"]
+offset_left = 530.0
+offset_top = 210.0
+offset_right = 590.0
+offset_bottom = 226.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.8, 0.86, 0.95, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "Time"
+
+[node name="Time" type="SpinBox" parent="Editor"]
+offset_left = 596.0
+offset_top = 206.0
+offset_right = 780.0
+offset_bottom = 230.0
+mouse_filter = 0
+theme_override_font_sizes/font_size = 11
+min_value = 0.0
+max_value = 600.0
+step = 0.01
+value = 0.0
+allow_greater = false
+allow_lesser = false
+suffix = "s"
+
+[node name="CountRow" type="Label" parent="Editor"]
+offset_left = 530.0
+offset_top = 236.0
+offset_right = 590.0
+offset_bottom = 252.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.8, 0.86, 0.95, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "Count"
+
+[node name="Count" type="SpinBox" parent="Editor"]
+offset_left = 596.0
+offset_top = 232.0
+offset_right = 780.0
+offset_bottom = 256.0
+mouse_filter = 0
+theme_override_font_sizes/font_size = 11
+min_value = 1.0
+max_value = 96.0
+step = 1.0
+value = 1.0
+allow_greater = false
+allow_lesser = false
+
+[node name="SpeedRow" type="Label" parent="Editor"]
+offset_left = 530.0
+offset_top = 262.0
+offset_right = 590.0
+offset_bottom = 278.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.8, 0.86, 0.95, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "Speed"
+
+[node name="Speed" type="SpinBox" parent="Editor"]
+offset_left = 596.0
+offset_top = 258.0
+offset_right = 780.0
+offset_bottom = 282.0
+mouse_filter = 0
+theme_override_font_sizes/font_size = 11
+min_value = -20.0
+max_value = 20.0
+step = 0.01
+value = 1.2
+allow_greater = false
+allow_lesser = false
+
+[node name="SpreadRow" type="Label" parent="Editor"]
+offset_left = 530.0
+offset_top = 288.0
+offset_right = 590.0
+offset_bottom = 304.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.8, 0.86, 0.95, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "Spread"
+
+[node name="Spread" type="SpinBox" parent="Editor"]
+offset_left = 596.0
+offset_top = 284.0
+offset_right = 780.0
+offset_bottom = 308.0
+mouse_filter = 0
+theme_override_font_sizes/font_size = 11
+min_value = 0.0
+max_value = 6.29
+step = 0.01
+value = 6.28
+allow_greater = false
+allow_lesser = false
+
+[node name="AngleRow" type="Label" parent="Editor"]
+offset_left = 530.0
+offset_top = 314.0
+offset_right = 590.0
+offset_bottom = 330.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.8, 0.86, 0.95, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "Angle"
+
+[node name="Angle" type="SpinBox" parent="Editor"]
+offset_left = 596.0
+offset_top = 310.0
+offset_right = 780.0
+offset_bottom = 334.0
+mouse_filter = 0
+theme_override_font_sizes/font_size = 11
+min_value = -6.3
+max_value = 12.6
+step = 0.01
+value = 0.0
+allow_greater = false
+allow_lesser = false
+
+[node name="PosXRow" type="Label" parent="Editor"]
+offset_left = 530.0
+offset_top = 340.0
+offset_right = 590.0
+offset_bottom = 356.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.8, 0.86, 0.95, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "Pos X"
+
+[node name="PosX" type="SpinBox" parent="Editor"]
+offset_left = 596.0
+offset_top = 336.0
+offset_right = 668.0
+offset_bottom = 360.0
+mouse_filter = 0
+theme_override_font_sizes/font_size = 11
+min_value = 0.0
+max_value = 1.0
+step = 0.01
+value = 0.5
+allow_greater = false
+allow_lesser = false
+suffix = " x"
+
+[node name="PosY" type="SpinBox" parent="Editor"]
+offset_left = 684.0
+offset_top = 336.0
+offset_right = 762.0
+offset_bottom = 360.0
+mouse_filter = 0
+theme_override_font_sizes/font_size = 11
+min_value = 0.0
+max_value = 1.0
+step = 0.01
+value = 0.16
+allow_greater = false
+allow_lesser = false
+suffix = " y"
+
+[node name="CurveRow" type="Label" parent="Editor"]
+offset_left = 530.0
+offset_top = 366.0
+offset_right = 590.0
+offset_bottom = 382.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.8, 0.86, 0.95, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "Curve"
+
+[node name="Curve" type="SpinBox" parent="Editor"]
+offset_left = 596.0
+offset_top = 362.0
+offset_right = 780.0
+offset_bottom = 386.0
+mouse_filter = 0
+theme_override_font_sizes/font_size = 11
+min_value = -1.0
+max_value = 1.0
+step = 0.005
+value = 0.0
+allow_greater = false
+allow_lesser = false
+
+[node name="LifeRow" type="Label" parent="Editor"]
+offset_left = 530.0
+offset_top = 392.0
+offset_right = 590.0
+offset_bottom = 408.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.8, 0.86, 0.95, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "Life"
+
+[node name="Life" type="SpinBox" parent="Editor"]
+offset_left = 596.0
+offset_top = 388.0
+offset_right = 780.0
+offset_bottom = 412.0
+mouse_filter = 0
+theme_override_font_sizes/font_size = 11
+min_value = 6.0
+max_value = 600.0
+step = 5.0
+value = 150.0
+allow_greater = false
+allow_lesser = false
+suffix = "f"
+
+[node name="WidthRow" type="Label" parent="Editor"]
+offset_left = 530.0
+offset_top = 418.0
+offset_right = 590.0
+offset_bottom = 434.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.8, 0.86, 0.95, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "Width"
+
+[node name="Width" type="SpinBox" parent="Editor"]
+offset_left = 596.0
+offset_top = 414.0
+offset_right = 780.0
+offset_bottom = 438.0
+mouse_filter = 0
+theme_override_font_sizes/font_size = 11
+min_value = 1.0
+max_value = 30.0
+step = 0.5
+value = 9.0
+allow_greater = false
+allow_lesser = false
+
+[node name="AddButton" type="Button" parent="Editor"]
+offset_left = 530.0
+offset_top = 446.0
+offset_right = 616.0
+offset_bottom = 474.0
+theme_override_font_sizes/font_size = 11
+text = "Add note"
+
+[node name="CopyButton" type="Button" parent="Editor"]
+offset_left = 622.0
+offset_top = 446.0
+offset_right = 700.0
+offset_bottom = 474.0
+theme_override_font_sizes/font_size = 11
+text = "Duplicate"
+
+[node name="DeleteButton" type="Button" parent="Editor"]
+offset_left = 706.0
+offset_top = 446.0
+offset_right = 790.0
+offset_bottom = 474.0
+theme_override_font_sizes/font_size = 11
+text = "Delete"
+
+[node name="SettleButton" type="Button" parent="Editor"]
+offset_left = 530.0
+offset_top = 478.0
+offset_right = 616.0
+offset_bottom = 506.0
+theme_override_font_sizes/font_size = 11
+text = "To playhead"
+
+[node name="SaveButton" type="Button" parent="Editor"]
+offset_left = 622.0
+offset_top = 478.0
+offset_right = 700.0
+offset_bottom = 506.0
+theme_override_font_sizes/font_size = 11
+text = "Save"
+
+[node name="RegenButton" type="Button" parent="Editor"]
+offset_left = 706.0
+offset_top = 478.0
+offset_right = 790.0
+offset_bottom = 506.0
+theme_override_font_sizes/font_size = 11
+text = "Regenerate"
+
+[node name="PatternPick" type="OptionButton" parent="Editor"]
+offset_left = 530.0
+offset_top = 512.0
+offset_right = 700.0
+offset_bottom = 536.0
+theme_override_font_sizes/font_size = 11
+
+[node name="AddBlock" type="Button" parent="Editor"]
+offset_left = 706.0
+offset_top = 512.0
+offset_right = 790.0
+offset_bottom = 536.0
+theme_override_font_sizes/font_size = 11
+text = "Add block"
+
+[node name="CloseButton" type="Button" parent="Editor"]
+offset_left = 690.0
+offset_top = 8.0
+offset_right = 792.0
+offset_bottom = 30.0
+theme_override_font_sizes/font_size = 11
+text = "Back to game"
+
+[node name="Gizmo" type="Control" parent="Editor"]
+offset_left = 18.0
+offset_top = 12.0
+offset_right = 258.0
+offset_bottom = 292.0
+mouse_filter = 2
+
+[node name="TimelineBack" type="ColorRect" parent="Editor"]
+offset_left = 8.0
+offset_top = 300.0
+offset_right = 512.0
+offset_bottom = 560.0
+mouse_filter = 2
+color = Color(0.02, 0.03, 0.055, 0.95)
+
+[node name="Timeline" type="Control" parent="Editor"]
+offset_left = 8.0
+offset_top = 300.0
+offset_right = 512.0
+offset_bottom = 560.0
+mouse_filter = 0
+
+[node name="PlayButton" type="Button" parent="Editor"]
+offset_left = 8.0
+offset_top = 562.0
+offset_right = 100.0
+offset_bottom = 594.0
+theme_override_font_sizes/font_size = 13
+text = "Play"
+
+[node name="StartButton" type="Button" parent="Editor"]
+offset_left = 106.0
+offset_top = 562.0
+offset_right = 184.0
+offset_bottom = 594.0
+theme_override_font_sizes/font_size = 11
+text = "|< Start"
+
+[node name="ZoomOut" type="Button" parent="Editor"]
+offset_left = 190.0
+offset_top = 562.0
+offset_right = 224.0
+offset_bottom = 594.0
+theme_override_font_sizes/font_size = 13
+text = "-"
+
+[node name="ZoomIn" type="Button" parent="Editor"]
+offset_left = 228.0
+offset_top = 562.0
+offset_right = 262.0
+offset_bottom = 594.0
+theme_override_font_sizes/font_size = 13
+text = "+"
+
+[node name="SpeedButton" type="Button" parent="Editor"]
+offset_left = 268.0
+offset_top = 562.0
+offset_right = 330.0
+offset_bottom = 594.0
+theme_override_font_sizes/font_size = 11
+text = "1x"
+
+[node name="SpecButton" type="Button" parent="Editor"]
+offset_left = 334.0
+offset_top = 562.0
+offset_right = 400.0
+offset_bottom = 594.0
+theme_override_font_sizes/font_size = 10
+text = "MONO"
+
+[node name="ZoomLabel" type="Label" parent="Editor"]
+offset_left = 406.0
+offset_top = 570.0
+offset_right = 500.0
+offset_bottom = 580.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.6, 0.7, 0.82, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 10
+
+[node name="Status" type="Label" parent="Editor"]
+offset_left = 520.0
+offset_top = 566.0
+offset_right = 792.0
+offset_bottom = 580.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.55, 0.65, 0.78, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 10
+text = "click timeline: seek    drag marker: move"
+
+[node name="PauseMenu" type="CanvasLayer" parent="."]
+layer = 30
+visible = false
+script = ExtResource("9_pause")
+
+[node name="Root" type="Control" parent="PauseMenu"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 0
+
+[node name="Dim" type="ColorRect" parent="PauseMenu/Root"]
+offset_right = 800.0
+offset_bottom = 600.0
+mouse_filter = 2
+color = Color(0.01, 0.015, 0.03, 0.82)
+
+[node name="Page" type="ColorRect" parent="PauseMenu/Root"]
+offset_left = 40.0
+offset_top = 24.0
+offset_right = 760.0
+offset_bottom = 576.0
+mouse_filter = 2
+color = Color(0.05, 0.06, 0.1, 0.96)
+
+[node name="Border" type="ColorRect" parent="PauseMenu/Root"]
+offset_left = 40.0
+offset_top = 24.0
+offset_right = 760.0
+offset_bottom = 26.0
+mouse_filter = 2
+color = Color(0.45, 0.95, 0.9, 0.8)
+
+[node name="Title" type="Label" parent="PauseMenu/Root"]
+offset_left = 64.0
+offset_top = 40.0
+offset_right = 500.0
+offset_bottom = 76.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 24
+text = "PAUSED"
+
+[node name="Options" parent="PauseMenu/Root" instance=ExtResource("10_options")]
+offset_left = 64.0
+offset_top = 70.0
+offset_right = 484.0
+offset_bottom = 574.0
+
+[node name="Buttons" type="VBoxContainer" parent="PauseMenu/Root"]
+offset_left = 520.0
+offset_top = 96.0
+offset_right = 736.0
+offset_bottom = 360.0
+theme_override_constants/separation = 14
+
+[node name="Resume" type="Button" parent="PauseMenu/Root/Buttons"]
+custom_minimum_size = Vector2(216, 40)
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "Resume"
+
+[node name="Restart" type="Button" parent="PauseMenu/Root/Buttons"]
+custom_minimum_size = Vector2(216, 40)
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "Restart run  (hold R)"
+
+[node name="EditChart" type="Button" parent="PauseMenu/Root/Buttons"]
+custom_minimum_size = Vector2(216, 40)
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "Edit chart"
+
+[node name="Menu" type="Button" parent="PauseMenu/Root/Buttons"]
+custom_minimum_size = Vector2(216, 40)
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "Back to menu"
+
+[node name="Hint" type="Label" parent="PauseMenu/Root"]
+offset_left = 520.0
+offset_top = 520.0
+offset_right = 736.0
+offset_bottom = 560.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.52, 0.6, 0.74, 1)
+theme_override_font_sizes/font_size = 11
+autowrap_mode = 2
+text = "ESC  resume        R (hold)  restart"
+
+[node name="Playfield" type="Control" parent="."]
+offset_left = 40.0
+offset_top = 20.0
+offset_right = 520.0
+offset_bottom = 580.0
+clip_contents = true
+mouse_filter = 2
+
+[node name="World" type="Node2D" parent="Playfield"]
+
+[node name="Stars" type="Node2D" parent="Playfield/World"]
+script = ExtResource("2_stars")
+
+[node name="Enemies" type="Node2D" parent="Playfield/World"]
+script = ExtResource("3_enemies")
+
+[node name="Lasers" type="Node2D" parent="Playfield/World"]
+script = ExtResource("11_lasers")
+
+[node name="Bullets" type="Node2D" parent="Playfield/World"]
+script = ExtResource("4_bullets")
+
+[node name="Fx" type="Node2D" parent="Playfield/World"]
+script = ExtResource("5_fx")
+
+[node name="Player" type="Node2D" parent="Playfield/World"]
+position = Vector2(240, 496)
+script = ExtResource("6_player")
+
+[node name="Sprite" type="Sprite2D" parent="Playfield/World/Player"]
+z_index = -1

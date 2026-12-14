@@ -1,0 +1,1878 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+using SoundOfBullets.Audio;
+using SoundOfBullets.Charts;
+using SoundOfBullets.Core;
+using SoundOfBullets.Game;
+
+namespace SoundOfBullets.Editor;
+
+/// <summary>
+/// Chart editor overlay.
+///
+/// <para>Opened from the pause menu only. The timeline at the bottom is split into
+/// two lanes: the top ruler always scrubs (click or drag to move the play head),
+/// the note lane below selects and drags individual notes. A note's properties are
+/// edited with dropdowns and spin boxes on the right, its position and its aiming
+/// direction are dragged with a gizmo drawn over the playfield.</para>
+///
+/// <para>Pressing Play (or Space) resumes the audio <em>and</em> the chart from the
+/// scrub position, so the patterns at that moment are what gets previewed. While the
+/// editor is open the game keeps stepping the chart with the player out of the way,
+/// so notes spawn and bullets fly without anything hitting the player.</para>
+///
+/// <para>There are no editing keyboard shortcuts; the keyboard is only used for
+/// playback (Space) and closing (Esc).</para>
+/// </summary>
+public partial class ChartEditor : CanvasLayer
+{
+    // The timeline is its own Control; drawing happens in its local space.
+    private const float TimelineLeft = 0f;
+    private const float TimelineRight = 504f;
+    private const float TimelineTop = 0f;
+    private const float TimelineBottom = 258f;
+
+    /// <summary>Height of the seek ruler at the top of the timeline.</summary>
+    private const float RulerBottom = 16f;
+
+    // Lanes, stacked ruler -> notes -> blocks -> spectrogram -> lyrics.
+    private const float NoteTop = 18f;
+    private const float NoteBottom = 40f;
+    private const float BlockTop = 44f;
+    private const float BlockHeight = 19f;
+    private const int BlockLanes = 4;
+    private const float SpecTop = 126f;
+    private const float SpecBottom = 186f;
+    private const float LyricTop = 192f;
+    private const float LyricBottom = 234f;
+
+    /// <summary>How close to a note tick a click must land to grab that note.</summary>
+    private const float MarkerGrab = 4f;
+
+    /// <summary>Vertical extent of the playfield, where the gizmo lives.</summary>
+    private static readonly Vector2 FieldOrigin = new(18f, 12f);
+    private static readonly float FieldScale = 0.5f;
+    private static readonly Vector2 FieldSize =
+        new((float)(Constants.ViewportW * FieldScale), (float)(Constants.ViewportH * FieldScale));
+
+    private static readonly string[] Kinds =
+    {
+        "ring", "fan", "stream", "homing", "bloom", "spiral",
+        "laser", "sweep", "curve", "splitter", "waver", "bouncer", "grower",
+    };
+
+    private static readonly string[] Protos =
+    {
+        "ball", "bigball", "bullet", "card", "crystal", "diamond", "droplet",
+        "flea", "plainball", "rice", "soul", "thickrice", "wave", "pointer", "pill",
+    };
+
+    private static readonly (string Name, Color Colour)[] Colours =
+    {
+        ("Red", Palette.Red), ("Orange", Palette.Orange), ("Yellow", Palette.Yellow),
+        ("Green", Palette.Green), ("Teal", Palette.Teal), ("Blue", Palette.Blue),
+        ("Violet", Palette.Violet), ("Pink", Palette.Pink), ("Amber", Palette.Amber),
+        ("White", Palette.White),
+    };
+
+    private GameRoot _game = null!;
+    private MusicSystem _music = null!;
+
+    private Control _timeline = null!;
+    private Control _gizmo = null!;
+    private CanvasLayer _back = null!;
+    private Label _header = null!;
+    private Label _songLabel = null!;
+    private Label _timeLabel = null!;
+    private Label _selectionLabel = null!;
+    private Label _status = null!;
+    private Label _zoomLabel = null!;
+
+    private OptionButton _kind = null!;
+    private OptionButton _aim = null!;
+    private OptionButton _sprite = null!;
+    private OptionButton _colour = null!;
+    private SpinBox _time = null!;
+    private SpinBox _count = null!;
+    private SpinBox _speed = null!;
+    private SpinBox _spread = null!;
+    private SpinBox _angle = null!;
+    private SpinBox _posX = null!;
+    private SpinBox _posY = null!;
+    private SpinBox _curve = null!;
+    private SpinBox _life = null!;
+    private SpinBox _width = null!;
+
+    private Button _play = null!;
+    private Button _start = null!;
+    private Button _add = null!;
+    private Button _copy = null!;
+    private Button _delete = null!;
+    private Button _snapStart = null!;
+    private Button _save = null!;
+    private Button _regen = null!;
+    private Button _close = null!;
+    private Button _zoomIn = null!;
+    private Button _zoomOut = null!;
+    private Button _speedButton = null!;
+    private Button _specButton = null!;
+    private OptionButton _patternPick = null!;
+    private Button _addBlock = null!;
+
+    private int _selected = -1;
+    private float _viewSeconds = 12f;
+    private float _viewCentre;
+    private bool _binding;
+    private float _statusAge = 99f;
+
+    // block drag state
+    private int _selectedBlock = -1;
+    private int _blockDragIndex = -1;
+    private int _blockDragMode;
+    private float _blockDragStart;
+    private float _blockDragEnd;
+    private float _blockDragMouse;
+
+    // Shift-click selection: notes and blocks to duplicate/delete together.
+    private readonly HashSet<ChartNote> _pickedNotes = new();
+    private readonly HashSet<ChartBlock> _pickedBlocks = new();
+
+    /// <summary>0 = mono, 1 = left, 2 = right.</summary>
+    private int _specChannel;
+    private float _specPeak = -1f;
+    private int _specPeakChannel = -1;
+
+    // timeline drag state
+    private bool _draggingMarker;
+    private bool _draggingTimeline;
+    private float _dragStartTime;
+    private float _dragStartMouse;
+
+    // gizmo drag state
+    private bool _draggingDot;
+    private bool _draggingArrow;
+
+    public bool Active { get; private set; }
+
+    public ChartEditor()
+    {
+    }
+
+    public void Bind(GameRoot game, MusicSystem music)
+    {
+        _game = game;
+        _music = music;
+    }
+
+    // ---------------------------------------------------------------------
+    // Test / diagnostic access
+    // ---------------------------------------------------------------------
+
+    /// <summary>Test/diagnostic access to the selection.</summary>
+    public int SelectedIndex => _selected;
+
+    /// <summary>True while the editor has the audio stopped.</summary>
+    public bool PausedForTest => _music.EditorPaused;
+
+    /// <summary>The audio decoder's own position, for comparing against the chart clock.</summary>
+    public float AudioClockForTest => _music.AudioPosition;
+
+    /// <summary>The chart clock the patterns are spawned from.</summary>
+    public float ChartClockForTest => (float)_music.Player.Clock;
+
+    /// <summary>Bullets alive right now, used to prove the preview is running.</summary>
+    public int LiveBulletsForTest => _game.Bullets.ActiveCount;
+
+    /// <summary>Test hook: select a note without a mouse click.</summary>
+    public void SelectForTest(int index)
+    {
+        _selected = index;
+        RefreshAll();
+    }
+
+    /// <summary>Test hook: move the play head the way a ruler click does.</summary>
+    public void SeekForTest(float time) => SeekTo(time);
+
+    /// <summary>Test hook: add a note to the shift-selection by index.</summary>
+    public void PickForTest(int index)
+    {
+        if (_music.Chart != null && index >= 0 && index < _music.Chart.Notes.Count)
+        {
+            _pickedNotes.Add(_music.Chart.Notes[index]);
+        }
+    }
+
+    /// <summary>Test hook: drive the Speed spin box through the normal edit path.</summary>
+    public void SetSpeedForTest(float value)
+    {
+        _speed.Value = value;
+    }
+
+    /// <summary>Test hook: press Play/Pause.</summary>
+    public void TogglePlayForTest() => TogglePlay();
+
+    /// <summary>Test hook: press one of the panel buttons by node name.</summary>
+    public void PressForTest(string name)
+    {
+        if (GetNodeOrNull<Button>(name) is { } button)
+        {
+            button.EmitSignal(BaseButton.SignalName.Pressed);
+        }
+    }
+
+    /// <summary>Test hook: screen point on the seek ruler for a given time.</summary>
+    public Vector2 RulerPointForTest(float time) =>
+        _timeline.GetGlobalTransformWithCanvas().Origin + new Vector2(XAt(time), RulerBottom * 0.5f);
+
+    /// <summary>Test hook: screen point on a note tick in the note lane.</summary>
+    public Vector2 TickPointForTest(int index)
+    {
+        Chart chart = _music.Chart!;
+
+        return _timeline.GetGlobalTransformWithCanvas().Origin +
+               new Vector2(XAt(chart.Notes[index].Time), (NoteTop + NoteBottom) * 0.5f);
+    }
+
+    /// <summary>Test hook: the note kind under a given index, for click verification.</summary>
+    public string KindAtForTest(int index) =>
+        _music.Chart != null && index >= 0 && index < _music.Chart.Notes.Count
+            ? _music.Chart.Notes[index].KindName
+            : "none";
+
+    /// <summary>Playhead: the scrub position while paused, the chart clock while playing.</summary>
+    public float Playhead => _music.EditorClock ?? (float)_music.Player.Clock;
+
+    public override void _Ready()
+    {
+        _timeline = GetNode<Control>("Timeline");
+        _gizmo = GetNode<Control>("Gizmo");
+        _back = GetNode<CanvasLayer>("../EditorBack");
+        _header = GetNode<Label>("Header");
+        _songLabel = GetNode<Label>("SongLabel");
+        _timeLabel = GetNode<Label>("TimeLabel");
+        _selectionLabel = GetNode<Label>("SelectionLabel");
+        _status = GetNode<Label>("Status");
+        _zoomLabel = GetNode<Label>("ZoomLabel");
+
+        _kind = GetNode<OptionButton>("Kind");
+        _aim = GetNode<OptionButton>("Aim");
+        _sprite = GetNode<OptionButton>("Sprite");
+        _colour = GetNode<OptionButton>("Colour");
+        _time = GetNode<SpinBox>("Time");
+        _count = GetNode<SpinBox>("Count");
+        _speed = GetNode<SpinBox>("Speed");
+        _spread = GetNode<SpinBox>("Spread");
+        _angle = GetNode<SpinBox>("Angle");
+        _posX = GetNode<SpinBox>("PosX");
+        _posY = GetNode<SpinBox>("PosY");
+        _curve = GetNode<SpinBox>("Curve");
+        _life = GetNode<SpinBox>("Life");
+        _width = GetNode<SpinBox>("Width");
+
+        _play = GetNode<Button>("PlayButton");
+        _start = GetNode<Button>("StartButton");
+        _add = GetNode<Button>("AddButton");
+        _copy = GetNode<Button>("CopyButton");
+        _delete = GetNode<Button>("DeleteButton");
+        _snapStart = GetNode<Button>("SettleButton");
+        _save = GetNode<Button>("SaveButton");
+        _regen = GetNode<Button>("RegenButton");
+        _close = GetNode<Button>("CloseButton");
+        _zoomIn = GetNode<Button>("ZoomIn");
+        _zoomOut = GetNode<Button>("ZoomOut");
+        _speedButton = GetNode<Button>("SpeedButton");
+        _specButton = GetNode<Button>("SpecButton");
+        _patternPick = GetNode<OptionButton>("PatternPick");
+        _addBlock = GetNode<Button>("AddBlock");
+
+        _timeline.GuiInput += OnTimelineInput;
+        _timeline.Draw += OnTimelineDraw;
+        _gizmo.Draw += OnGizmoDraw;
+        _kind.ItemSelected += _ => OnKindChanged();
+        _aim.ItemSelected += _ => OnAimChanged();
+        _sprite.ItemSelected += _ => OnSpriteChanged();
+        _colour.ItemSelected += _ => OnColourChanged();
+
+        _time.ValueChanged += OnSpinChanged;
+        _count.ValueChanged += OnSpinChanged;
+        _speed.ValueChanged += OnSpinChanged;
+        _spread.ValueChanged += OnSpinChanged;
+        _angle.ValueChanged += OnSpinChanged;
+        _posX.ValueChanged += OnSpinChanged;
+        _posY.ValueChanged += OnSpinChanged;
+        _curve.ValueChanged += OnSpinChanged;
+        _life.ValueChanged += OnSpinChanged;
+        _width.ValueChanged += OnSpinChanged;
+
+        _play.Pressed += TogglePlay;
+        _start.Pressed += () => SeekTo(0f);
+        _add.Pressed += AddNote;
+        _copy.Pressed += DuplicateNote;
+        _delete.Pressed += DeleteNote;
+        _snapStart.Pressed += SnapToStart;
+        _save.Pressed += () => SetStatus("saved: " + _music.SaveChart());
+        _regen.Pressed += () =>
+        {
+            if (!_music.CanRegenerate)
+            {
+                SetStatus("regenerate needs an analysed track (this one has a chart)");
+                return;
+            }
+
+            _music.RegenerateChart();
+            _selected = _music.Chart?.NearestIndex(Playhead) ?? -1;
+            SetStatus("regenerated from the audio");
+        };
+        _close.Pressed += Close;
+        _zoomIn.Pressed += () => Zoom(0.5f);
+        _zoomOut.Pressed += () => Zoom(-0.5f);
+        _speedButton.Pressed += CycleSpeed;
+        _specButton.Pressed += CycleSpectrum;
+        _addBlock.Pressed += AddBlockAtPlayhead;
+
+        Visible = false;
+        ResetStatusHint();
+    }
+
+    // ---------------------------------------------------------------------
+    // Open / close
+    // ---------------------------------------------------------------------
+
+    public void Open()
+    {
+        if (Active)
+        {
+            return;
+        }
+
+        Active = true;
+        Visible = true;
+        _back.Visible = true;
+        _game.Hud.Visible = false;
+
+        Spectrum? spec = _music.Spectrum;
+        GD.Print($"EDITOR spectrum frames={(spec?.Frames ?? -1)} fps={(spec?.Fps ?? 0)} " +
+                 $"monoPeak={(spec == null ? 0f : spec.Peak(0)):0.00}");
+
+        _music.EditorClock ??= (float)_music.Player.Clock;
+        _music.EditorPaused = true;
+        _music.PlaybackSpeed = 1f;
+        _speedButton.Text = "1x";
+
+        // Make room for the lanes: the playfield is drawn at half size in the corner.
+        _game.Playfield.Scale = new Vector2(FieldScale, FieldScale);
+        _game.Playfield.Position = FieldOrigin;
+
+        _viewCentre = Playhead;
+        _selected = -1;
+        _selectedBlock = -1;
+        _pickedNotes.Clear();
+        _pickedBlocks.Clear();
+        _undo.Clear();
+        _redo.Clear();
+        _blockIdSerial = _music.Chart?.Blocks.Count ?? 0;
+        RefreshPatternList();
+        SetStatus(_music.HasChart ? "press Play (space) to preview from here" : "no chart for this track");
+        RefreshAll();
+    }
+
+    public void Close()
+    {
+        if (!Active)
+        {
+            return;
+        }
+
+        Active = false;
+        Visible = false;
+        _back.Visible = false;
+        _game.Hud.Visible = true;
+        _music.EditorClock = null;
+        _music.EditorPaused = false;
+
+        // Never leave the game playing at an editing speed.
+        _music.PlaybackSpeed = 1f;
+        _speedButton.Text = "1x";
+        _game.Playfield.Scale = Vector2.One;
+        _game.Playfield.Position = Vector2.Zero;
+
+        _timeline.QueueRedraw();
+    }
+
+    // ---------------------------------------------------------------------
+    // Transport
+    // ---------------------------------------------------------------------
+
+    private void TogglePlay()
+    {
+        if (_music.EditorPaused)
+        {
+            // Resume audio first so the seek lands on a running stream, then hand
+            // the clock back to the audio: the chart cursor is already at the scrub
+            // position, so the patterns there are the first ones to fire.
+            float time = Playhead;
+            _music.EditorPaused = false;
+            _music.Seek(time);
+            _music.EditorClock = null;
+            SetStatus($"playing from {time:0.00}s");
+        }
+        else
+        {
+            // Freeze on the audio position, not on a stale chart clock.
+            _music.EditorClock = _music.AudioPosition;
+            _music.EditorPaused = true;
+            SetStatus("paused");
+        }
+
+        RefreshTransport();
+    }
+
+    /// <summary>
+    /// Moves the play head. While paused the editor owns the clock; while playing the
+    /// audio does, so scrubbing mid-playback simply jumps the song and keeps going.
+    /// </summary>
+    private void SeekTo(float time)
+    {
+        float duration = _music.Analysis?.Duration ?? 600f;
+        time = Math.Clamp(time, 0f, duration);
+
+        bool playing = !_music.EditorPaused;
+
+        _music.Seek(time);
+        _music.EditorClock = playing ? null : time;
+
+        // A seek starts from an empty field, so the old time's bullets do not linger
+        // over the new position.
+        _game.Bullets.ClearAll();
+        _game.Lasers.Clear();
+        _game.Fx.Clear();
+
+        _viewCentre = time;
+        _timeline.QueueRedraw();
+        RefreshTransport();
+        RefreshAll();
+    }
+
+    private void Zoom(float delta)
+    {
+        _viewSeconds = Math.Clamp(_viewSeconds + delta, 3f, 60f);
+        _zoomLabel.Text = $"{_viewSeconds:0.#}s window";
+        _timeline.QueueRedraw();
+    }
+
+    private static readonly float[] Speeds = { 1f, 0.75f, 0.5f, 0.25f };
+
+    private void CycleSpectrum()
+    {
+        _specChannel = (_specChannel + 1) % 3;
+        _specButton.Text = _specChannel switch { 0 => "MONO", 1 => "L", _ => "R" };
+        _timeline.QueueRedraw();
+    }
+
+    /// <summary>Cycles 1x / 3/4x / 1/2x / 1/4x; the chart clock follows the audio.</summary>
+    private void CycleSpeed()
+    {
+        int index = Array.IndexOf(Speeds, _music.PlaybackSpeed);
+
+        if (index < 0)
+        {
+            index = 0;
+        }
+
+        float speed = Speeds[(index + 1) % Speeds.Length];
+        _music.PlaybackSpeed = speed;
+        _speedButton.Text = $"{speed:0.##}x";
+        SetStatus($"playback {speed:0.##}x");
+    }
+
+    private void RefreshTransport()
+    {
+        bool playing = !_music.EditorPaused && _music.State == MusicState.Playing;
+        _play.Text = playing ? "Pause" : "Play";
+        _timeLabel.Text = $"{Playhead:0.000}s";
+        _zoomLabel.Text = $"{_viewSeconds:0.#}s window";
+
+        TimeSpan span = TimeSpan.FromSeconds(Math.Max(0f, Playhead));
+        _header.Text = $"CHART EDITOR   {span:mm\\:ss\\.ff}";
+    }
+
+    // ---------------------------------------------------------------------
+    // Per-frame refresh
+    // ---------------------------------------------------------------------
+
+    public override void _Process(double delta)
+    {
+        if (!Active)
+        {
+            return;
+        }
+
+        Chart? chart = _music.Chart;
+
+        if (chart == null)
+        {
+            _selectionLabel.Text = "no chart for this track";
+            _songLabel.Text = _music.SongName;
+            return;
+        }
+
+        if (_statusAge < 4f)
+        {
+            _statusAge += (float)delta;
+            _status.Modulate = new Color(1, 1, 1, Math.Clamp(1.6f - _statusAge / 4f, 0f, 1f));
+
+            if (_statusAge >= 4f)
+            {
+                ResetStatusHint();
+            }
+        }
+
+        float head = Playhead;
+        float half = _viewSeconds * 0.5f;
+
+        if (!_music.EditorPaused || MathF.Abs(head - _viewCentre) > half * 0.85f)
+        {
+            _viewCentre = head;
+        }
+
+        if (_selected >= chart.Notes.Count)
+        {
+            _selected = chart.Notes.Count - 1;
+        }
+
+        _songLabel.Text = $"{chart.Name}   {chart.Notes.Count} notes   " +
+                          $"{chart.Sections.Count} sections   {chart.Lyrics.Count} lyric lines";
+
+        RefreshTransport();
+        RefreshFields(chart);
+        _timeline.QueueRedraw();
+        _gizmo.QueueRedraw();
+    }
+
+    // ---------------------------------------------------------------------
+    // Property binding
+    // ---------------------------------------------------------------------
+
+    private ChartNote? SelectedNote(Chart? chart = null)
+    {
+        chart ??= _music.Chart;
+
+        if (chart == null || _selected < 0 || _selected >= chart.Notes.Count)
+        {
+            return null;
+        }
+
+        return chart.Notes[_selected];
+    }
+
+    private void RefreshFields(Chart chart)
+    {
+        ChartNote? note = SelectedNote(chart);
+        bool enabled = note != null;
+
+        foreach (Control control in new Control[]
+                 {
+                     _kind, _aim, _sprite, _colour, _time, _count, _speed, _spread,
+                     _angle, _posX, _posY, _curve, _life, _width,
+                 })
+        {
+            switch (control)
+            {
+                case SpinBox spin:
+                    spin.Editable = enabled;
+                    break;
+                case OptionButton option:
+                    option.Disabled = !enabled;
+                    break;
+            }
+        }
+
+        _copy.Disabled = !enabled && _pickedNotes.Count == 0 && _pickedBlocks.Count == 0;
+        _delete.Disabled = !enabled && _selectedBlock < 0
+                           && _pickedNotes.Count == 0 && _pickedBlocks.Count == 0;
+
+        if (note == null)
+        {
+            _selectionLabel.Text = $"no note selected  (#{chart.Notes.Count})";
+            return;
+        }
+
+        _selectionLabel.Text = $"note {_selected + 1} / {chart.Notes.Count}   {note.KindName}";
+
+        _binding = true;
+
+        _kind.Selected = Math.Max(0, Array.IndexOf(Kinds, note.KindName));
+        _aim.Selected = note.AimPlayer ? 1 : 0;
+        _sprite.Selected = Math.Max(0, Array.IndexOf(Protos, note.Proto));
+        _colour.Selected = Math.Max(0, Array.FindIndex(Colours, c => Close(c.Colour, note.ColorValue)));
+
+        _time.Value = note.Time;
+        _count.Value = note.Count;
+        _speed.Value = note.Speed;
+        _spread.Value = note.Spread;
+        _angle.Value = note.Angle;
+        _posX.Value = note.X;
+        _posY.Value = note.Y;
+        _curve.Value = note.Curve;
+        _life.Value = note.Life;
+        _width.Value = note.Width;
+
+        _binding = false;
+    }
+
+    private static bool Close(Color a, Color b) =>
+        Math.Abs(a.R - b.R) < 0.02f && Math.Abs(a.G - b.G) < 0.02f && Math.Abs(a.B - b.B) < 0.02f;
+
+    // ---------------------------------------------------------------------
+    // Undo / redo (snapshots of the notes and blocks)
+    // ---------------------------------------------------------------------
+
+    private sealed class Snapshot
+    {
+        public readonly List<ChartNote> Notes = new();
+        public readonly List<ChartBlock> Blocks = new();
+    }
+
+    private readonly List<Snapshot> _undo = new();
+    private readonly List<Snapshot> _redo = new();
+    private int _blockIdSerial;
+
+    private void PushUndo()
+    {
+        Chart? chart = _music.Chart;
+
+        if (chart == null)
+        {
+            return;
+        }
+
+        _undo.Add(Capture(chart));
+
+        if (_undo.Count > 100)
+        {
+            _undo.RemoveAt(0);
+        }
+
+        _redo.Clear();
+    }
+
+    private static Snapshot Capture(Chart chart)
+    {
+        var snapshot = new Snapshot();
+
+        foreach (ChartNote note in chart.Notes)
+        {
+            snapshot.Notes.Add(note.Clone());
+        }
+
+        foreach (ChartBlock block in chart.Blocks)
+        {
+            snapshot.Blocks.Add(CopyBlock(block));
+        }
+
+        return snapshot;
+    }
+
+    private static ChartBlock CopyBlock(ChartBlock block) => new()
+    {
+        Start = block.Start,
+        End = block.End,
+        Pattern = block.Pattern,
+        Lane = block.Lane,
+        Id = block.Id,
+    };
+
+    private void Undo()
+    {
+        if (_undo.Count == 0 || _music.Chart is not { } chart)
+        {
+            return;
+        }
+
+        _redo.Add(Capture(chart));
+        Snapshot snapshot = _undo[^1];
+        _undo.RemoveAt(_undo.Count - 1);
+        Restore(chart, snapshot);
+        SetStatus("undo");
+    }
+
+    private void Redo()
+    {
+        if (_redo.Count == 0 || _music.Chart is not { } chart)
+        {
+            return;
+        }
+
+        _undo.Add(Capture(chart));
+        Snapshot snapshot = _redo[^1];
+        _redo.RemoveAt(_redo.Count - 1);
+        Restore(chart, snapshot);
+        SetStatus("redo");
+    }
+
+    private void Restore(Chart chart, Snapshot snapshot)
+    {
+        chart.Notes.Clear();
+
+        foreach (ChartNote note in snapshot.Notes)
+        {
+            chart.Notes.Add(note.Clone());
+        }
+
+        chart.Blocks.Clear();
+
+        foreach (ChartBlock block in snapshot.Blocks)
+        {
+            chart.Blocks.Add(CopyBlock(block));
+        }
+
+        chart.Sort();
+        _pickedNotes.Clear();
+        _pickedBlocks.Clear();
+        _selected = -1;
+        _selectedBlock = -1;
+        _music.MarkChartEdited();
+        _music.Player.Seek(Playhead);
+        RefreshAll();
+        _timeline.QueueRedraw();
+    }
+
+    // ---------------------------------------------------------------------
+    // Property edits (apply to the whole shift-selection)
+    // ---------------------------------------------------------------------
+
+    private List<ChartNote> EditTargets()
+    {
+        var targets = new List<ChartNote>();
+
+        if (_pickedNotes.Count > 0)
+        {
+            targets.AddRange(_pickedNotes);
+        }
+
+        if (SelectedNote() is { } primary && !targets.Contains(primary))
+        {
+            targets.Add(primary);
+        }
+
+        return targets;
+    }
+
+    private void OnSpinChanged(double value)
+    {
+        ChartNote? primary = SelectedNote();
+
+        if (_binding || primary == null)
+        {
+            return;
+        }
+
+        PushUndo();
+
+        // Time is moved by the same delta for every selected note, so their spacing
+        // is kept; everything else is set to the same value on all of them.
+        float delta = (float)_time.Value - primary.Time;
+
+        foreach (ChartNote target in EditTargets())
+        {
+            if (Math.Abs(delta) > 0.00001f)
+            {
+                target.Time = Math.Max(0f, target.Time + delta);
+            }
+
+            target.Count = (int)_count.Value;
+            target.Speed = (float)_speed.Value;
+            target.Spread = (float)_spread.Value;
+            target.Angle = (float)_angle.Value;
+            target.X = (float)_posX.Value;
+            target.Y = (float)_posY.Value;
+            target.Curve = (float)_curve.Value;
+            target.Life = (float)_life.Value;
+            target.Width = (float)_width.Value;
+        }
+
+        Edited();
+    }
+
+    private void OnKindChanged()
+    {
+        if (_binding || SelectedNote() == null)
+        {
+            return;
+        }
+
+        PushUndo();
+        NoteKind kind = ChartNote.ParseKind(Kinds[Math.Clamp(_kind.Selected, 0, Kinds.Length - 1)]);
+
+        foreach (ChartNote target in EditTargets())
+        {
+            target.Kind = kind;
+        }
+
+        Edited();
+    }
+
+    private void OnAimChanged()
+    {
+        if (_binding || SelectedNote() == null)
+        {
+            return;
+        }
+
+        PushUndo();
+        bool aim = _aim.Selected == 1;
+
+        foreach (ChartNote target in EditTargets())
+        {
+            target.AimPlayer = aim;
+        }
+
+        Edited();
+    }
+
+    private void OnSpriteChanged()
+    {
+        if (_binding || SelectedNote() == null)
+        {
+            return;
+        }
+
+        PushUndo();
+        string proto = Protos[Math.Clamp(_sprite.Selected, 0, Protos.Length - 1)];
+
+        foreach (ChartNote target in EditTargets())
+        {
+            target.Proto = proto;
+        }
+
+        Edited();
+    }
+
+    private void OnColourChanged()
+    {
+        if (_binding || SelectedNote() == null)
+        {
+            return;
+        }
+
+        PushUndo();
+        Color colour = Colours[Math.Clamp(_colour.Selected, 0, Colours.Length - 1)].Colour;
+
+        foreach (ChartNote target in EditTargets())
+        {
+            target.ColorValue = colour;
+        }
+
+        Edited();
+    }
+
+    /// <summary>Sorts after a time change and keeps the same note selected.</summary>
+    private void Edited()
+    {
+        Chart? chart = _music.Chart;
+        ChartNote? note = SelectedNote(chart);
+
+        if (chart == null || note == null)
+        {
+            return;
+        }
+
+        chart.Sort();
+        _selected = chart.Notes.IndexOf(note);
+
+        _music.MarkChartEdited();
+        _music.Player.Seek(Playhead);
+        _timeline.QueueRedraw();
+    }
+
+    // ---------------------------------------------------------------------
+    // Note actions
+    // ---------------------------------------------------------------------
+
+    private void AddNote()
+    {
+        Chart? chart = _music.Chart;
+
+        if (chart == null)
+        {
+            return;
+        }
+
+        PushUndo();
+
+        ChartNote note = SelectedNote(chart)?.Clone() ?? new ChartNote
+        {
+            Kind = NoteKind.Ring,
+            Count = 12,
+            Speed = 1.2f,
+            ColorValue = Palette.Pink,
+            Proto = "ball",
+        };
+
+        note.Time = chart.Quantise(Playhead, 0.25f);
+        chart.Notes.Add(note);
+        chart.Sort();
+        _selected = chart.Notes.IndexOf(note);
+        Edited();
+        SetStatus("note added at the play head");
+    }
+
+    private void DuplicateNote()
+    {
+        Chart? chart = _music.Chart;
+
+        if (chart == null)
+        {
+            return;
+        }
+
+        PushUndo();
+
+        // Group duplicate: everything shift-picked is copied right after the group.
+        if (_pickedNotes.Count > 0 || _pickedBlocks.Count > 0)
+        {
+            float min = float.MaxValue;
+            float max = float.MinValue;
+
+            foreach (ChartNote note in _pickedNotes)
+            {
+                min = Math.Min(min, note.Time);
+                max = Math.Max(max, note.Time);
+            }
+
+            foreach (ChartBlock block in _pickedBlocks)
+            {
+                min = Math.Min(min, block.Start);
+                max = Math.Max(max, block.End);
+            }
+
+            float span = Math.Max(0.1f, max - min);
+            float delta = Math.Max(chart.BeatSeconds * 2f,
+                MathF.Ceiling(span / chart.BeatSeconds) * chart.BeatSeconds);
+
+            var newNotes = new List<ChartNote>();
+
+            foreach (ChartNote note in _pickedNotes)
+            {
+                ChartNote copy = note.Clone();
+                copy.Time += delta;
+                // A copy taken out of a block is a free note: the block would otherwise
+                // overwrite it on its next recompile.
+                copy.Block = string.Empty;
+                chart.Notes.Add(copy);
+                newNotes.Add(copy);
+            }
+
+            var newBlocks = new List<ChartBlock>();
+
+            foreach (ChartBlock block in _pickedBlocks)
+            {
+                var copy = new ChartBlock
+                {
+                    Start = block.Start + delta,
+                    End = block.End + delta,
+                    Pattern = block.Pattern,
+                    Lane = block.Lane,
+                    Id = $"b{++_blockIdSerial}",
+                };
+
+                chart.Blocks.Add(copy);
+                ChartScript.CompileBlock(chart, copy);
+                newBlocks.Add(copy);
+            }
+
+            chart.Sort();
+            _pickedNotes.Clear();
+            _pickedNotes.UnionWith(newNotes);
+            _pickedBlocks.Clear();
+            _pickedBlocks.UnionWith(newBlocks);
+            _selectedBlock = newBlocks.Count > 0 ? chart.Blocks.IndexOf(newBlocks[^1]) : -1;
+            _selected = newNotes.Count > 0 ? chart.Notes.IndexOf(newNotes[^1]) : -1;
+            _music.MarkChartEdited();
+            _music.Player.Seek(Playhead);
+            SetStatus($"duplicated {newNotes.Count} note(s), {newBlocks.Count} block(s) " +
+                      $"by +{delta:0.00}s");
+            _timeline.QueueRedraw();
+            return;
+        }
+
+        if (SelectedNote(chart) is not { } source)
+        {
+            return;
+        }
+
+        ChartNote single = source.Clone();
+        single.Time = chart.Quantise(source.Time + chart.BeatSeconds * 0.5f, 0.25f);
+        chart.Notes.Add(single);
+        chart.Sort();
+        _selected = chart.Notes.IndexOf(single);
+        Edited();
+        SetStatus("note duplicated");
+    }
+
+    private void DeleteNote()
+    {
+        Chart? chart = _music.Chart;
+
+        if (chart == null)
+        {
+            return;
+        }
+
+        PushUndo();
+
+        if (_pickedNotes.Count > 0 || _pickedBlocks.Count > 0)
+        {
+            int removed = 0;
+
+            foreach (ChartNote note in _pickedNotes)
+            {
+                if (note.Block.Length == 0 && chart.Notes.Remove(note))
+                {
+                    removed++;
+                }
+            }
+
+            foreach (ChartBlock block in _pickedBlocks)
+            {
+                chart.Notes.RemoveAll(note => note.Block == block.Id);
+                chart.Blocks.Remove(block);
+                removed++;
+            }
+
+            _pickedNotes.Clear();
+            _pickedBlocks.Clear();
+            _selectedBlock = -1;
+            _selected = -1;
+            chart.Sort();
+            _music.MarkChartEdited();
+            _music.Player.Seek(Playhead);
+            SetStatus($"deleted {removed} picked item(s)");
+            _timeline.QueueRedraw();
+            return;
+        }
+
+        if (chart == null)
+        {
+            return;
+        }
+
+        if (_selectedBlock >= 0 && _selectedBlock < chart.Blocks.Count)
+        {
+            ChartBlock block = chart.Blocks[_selectedBlock];
+            chart.Notes.RemoveAll(note => note.Block == block.Id);
+            chart.Blocks.RemoveAt(_selectedBlock);
+            _selectedBlock = -1;
+            _music.MarkChartEdited();
+            _music.Player.Seek(Playhead);
+            SetStatus($"block '{block.Pattern}' deleted");
+            _timeline.QueueRedraw();
+            return;
+        }
+
+        if (SelectedNote(chart) == null)
+        {
+            return;
+        }
+
+        chart.Notes.RemoveAt(_selected);
+        _selected = Math.Clamp(_selected - 1, 0, Math.Max(0, chart.Notes.Count - 1));
+        Edited();
+        SetStatus("note deleted");
+    }
+
+    private void SnapToStart()
+    {
+        Chart? chart = _music.Chart;
+
+        if (chart == null || SelectedNote(chart) is not { } note)
+        {
+            return;
+        }
+
+        PushUndo();
+        note.Time = Math.Max(0f, chart.Quantise(Playhead, 0.25f));
+        Edited();
+        SetStatus("moved to the play head");
+    }
+
+    private void SetStatus(string text)
+    {
+        _statusAge = 0f;
+        _status.Text = text;
+        _status.Modulate = Colors.White;
+    }
+
+    /// <summary>Restores the idle hint after a message fades.</summary>
+    private void ResetStatusHint()
+    {
+        _status.Text = "top bar: scrub    ticks: select    space: play";
+        _status.Modulate = new Color(0.55f, 0.65f, 0.78f);
+    }
+
+    // ---------------------------------------------------------------------
+    // Timeline (ruler seeks, note lane selects + drags)
+    // ---------------------------------------------------------------------
+
+    private float TimeAt(float x)
+    {
+        float t = (x - TimelineLeft) / (TimelineRight - TimelineLeft);
+        return _viewCentre + (t - 0.5f) * _viewSeconds;
+    }
+
+    private float XAt(float time) =>
+        TimelineLeft + (0.5f + (time - _viewCentre) / _viewSeconds) * (TimelineRight - TimelineLeft);
+
+    /// <summary>Nearest note tick to a click in the note lane, if the click is close enough.</summary>
+    private int MarkerAt(Chart chart, float x)
+    {
+        float time = TimeAt(x);
+        int nearest = chart.NearestIndex(time);
+
+        if (nearest < 0)
+        {
+            return -1;
+        }
+
+        return MathF.Abs(XAt(chart.Notes[nearest].Time) - x) <= MarkerGrab ? nearest : -1;
+    }
+
+    private void OnTimelineInput(InputEvent @event)
+    {
+        Chart? chart = _music.Chart;
+
+        if (chart == null)
+        {
+            return;
+        }
+
+        if (@event is InputEventMouseButton wheel && wheel.Pressed &&
+            (wheel.ButtonIndex == MouseButton.WheelUp || wheel.ButtonIndex == MouseButton.WheelDown))
+        {
+            Zoom(wheel.ButtonIndex == MouseButton.WheelUp ? -0.5f : 0.5f);
+            _timeline.AcceptEvent();
+            return;
+        }
+
+        if (@event is InputEventMouseButton button && button.ButtonIndex == MouseButton.Left)
+        {
+            if (button.Pressed)
+            {
+                GetViewport().GuiReleaseFocus();
+
+                float px = button.Position.X;
+                float py = button.Position.Y;
+
+                // Block lanes: pick a block, grab an edge to resize or its body to move.
+                if (py >= BlockTop && py < BlockTop + BlockLanes * BlockHeight)
+                {
+                    int lane = (int)((py - BlockTop) / BlockHeight);
+                    int hit = BlockAt(chart, lane, px, out bool leftEdge, out bool rightEdge);
+
+                    if (hit >= 0)
+                    {
+                        if (button.ShiftPressed)
+                        {
+                            ChartBlock picked = chart.Blocks[hit];
+
+                            if (!_pickedBlocks.Add(picked))
+                            {
+                                _pickedBlocks.Remove(picked);
+                            }
+
+                            _selectedBlock = hit;
+                            _selected = -1;
+                            SetStatus($"{_pickedBlocks.Count} block(s) picked");
+                            _timeline.QueueRedraw();
+                            return;
+                        }
+
+                        _pickedBlocks.Clear();
+                        _pickedNotes.Clear();
+                        _selectedBlock = hit;
+                        _selected = -1;
+                        PushUndo();
+                        _blockDragIndex = hit;
+                        _blockDragMode = leftEdge ? 1 : (rightEdge ? 2 : 0);
+                        _blockDragStart = chart.Blocks[hit].Start;
+                        _blockDragEnd = chart.Blocks[hit].End;
+                        _blockDragMouse = px;
+                        _draggingTimeline = false;
+                        _draggingMarker = false;
+                        SetStatus($"block '{chart.Blocks[hit].Pattern}' {chart.Blocks[hit].Start:0.00}" +
+                                  $"-{chart.Blocks[hit].End:0.00}s, lane {hit switch { _ => lane }}");
+                        _timeline.QueueRedraw();
+                        return;
+                    }
+                }
+
+                // Note lane: a tick selects that note.
+                if (py >= NoteTop && py < NoteBottom)
+                {
+                    int marker = MarkerAt(chart, px);
+
+                    if (OS.GetEnvironment("SOB_EDITORDEBUG") == "1")
+                    {
+                        GD.Print($"EDITOR noteclick x={px:0.0} shift={button.ShiftPressed} marker={marker}");
+                    }
+
+                    if (marker >= 0)
+                    {
+                        if (button.ShiftPressed)
+                        {
+                            ChartNote picked = chart.Notes[marker];
+
+                            if (!_pickedNotes.Add(picked))
+                            {
+                                _pickedNotes.Remove(picked);
+                            }
+
+                            _selected = marker;
+                            SetStatus($"{_pickedNotes.Count} note(s) picked (shift-click more)");
+                            _timeline.QueueRedraw();
+                            return;
+                        }
+
+                        _pickedNotes.Clear();
+                        _pickedBlocks.Clear();
+                        _selected = marker;
+                        PushUndo();
+                        _draggingMarker = true;
+                        _draggingTimeline = false;
+                        _dragStartTime = chart.Notes[marker].Time;
+                        _dragStartMouse = px;
+                        SeekTo(TimeAt(px));
+                        RefreshAll();
+                        return;
+                    }
+                }
+
+                _draggingMarker = false;
+                _draggingTimeline = true;
+                SeekTo(TimeAt(px));
+                RefreshAll();
+                return;
+            }
+
+            if (_blockDragIndex >= 0)
+            {
+                FinishBlockDrag(chart);
+            }
+
+            _draggingMarker = false;
+            _draggingTimeline = false;
+            _timeline.QueueRedraw();
+            return;
+        }
+
+        if (@event is InputEventMouseMotion motion)
+        {
+            if (_blockDragIndex >= 0 && _blockDragIndex < chart.Blocks.Count)
+            {
+                ChartBlock block = chart.Blocks[_blockDragIndex];
+                float delta = (motion.Position.X - _blockDragMouse)
+                              * (_viewSeconds / (TimelineRight - TimelineLeft));
+                float duration = Math.Max(1f, _music.Analysis?.Duration ?? chart.Duration);
+                float length = Math.Max(0.15f, _blockDragEnd - _blockDragStart);
+
+                if (_blockDragMode == 1)
+                {
+                    block.Start = Math.Clamp(_blockDragStart + delta, 0f, block.End - 0.15f);
+                }
+                else if (_blockDragMode == 2)
+                {
+                    block.End = Math.Clamp(_blockDragEnd + delta, block.Start + 0.15f, duration);
+                }
+                else
+                {
+                    block.Start = Math.Clamp(_blockDragStart + delta, 0f, duration - length);
+                    block.End = block.Start + length;
+                }
+
+                return;
+            }
+
+            if (_draggingTimeline)
+            {
+                SeekTo(TimeAt(motion.Position.X));
+                return;
+            }
+
+            if (!_draggingMarker || SelectedNote(chart) is not { } note)
+            {
+                return;
+            }
+
+            float drag = (motion.Position.X - _dragStartMouse)
+                          * (_viewSeconds / (TimelineRight - TimelineLeft));
+
+            note.Time = Math.Max(0f, chart.Quantise(_dragStartTime + drag, 0.0625f));
+            Edited();
+            RefreshFields(chart);
+        }
+    }
+
+    /// <summary>Topmost block under a click in a lane, plus which edge was grabbed.</summary>
+    private int BlockAt(Chart chart, int lane, float x, out bool leftEdge, out bool rightEdge)
+    {
+        leftEdge = false;
+        rightEdge = false;
+
+        for (int i = chart.Blocks.Count - 1; i >= 0; i--)
+        {
+            ChartBlock block = chart.Blocks[i];
+
+            if (block.Lane != lane)
+            {
+                continue;
+            }
+
+            float x0 = XAt(block.Start);
+            float x1 = XAt(block.End);
+
+            if (x < MathF.Min(x0, x1) - 6f || x > MathF.Max(x0, x1) + 6f)
+            {
+                continue;
+            }
+
+            leftEdge = MathF.Abs(x - x0) <= 6f;
+            rightEdge = MathF.Abs(x - x1) <= 6f;
+            return i;
+        }
+
+        return -1;
+    }
+
+    /// <summary>Rebuilds the pattern dropdown from the chart's pattern definitions.</summary>
+    private void RefreshPatternList()
+    {
+        Chart? chart = _music.Chart;
+        string? previous = _patternPick.ItemCount > 0 ? _patternPick.GetItemText(_patternPick.Selected) : null;
+
+        _patternPick.Clear();
+
+        if (chart == null)
+        {
+            return;
+        }
+
+        foreach (ChartScript.Pattern pattern in chart.Patterns)
+        {
+            _patternPick.AddItem(pattern.Name);
+
+            if (previous != null && string.Equals(previous, pattern.Name, StringComparison.OrdinalIgnoreCase))
+            {
+                _patternPick.Selected = _patternPick.ItemCount - 1;
+            }
+        }
+    }
+
+    /// <summary>Places a new block of the chosen pattern at the play head.</summary>
+    private void AddBlockAtPlayhead()
+    {
+        Chart? chart = _music.Chart;
+
+        if (chart == null || _patternPick.ItemCount == 0)
+        {
+            SetStatus("this chart has no patterns to place");
+            return;
+        }
+
+        string name = _patternPick.GetItemText(Math.Max(0, _patternPick.Selected));
+        float start = Math.Max(0f, chart.Quantise(Playhead, 1f));
+
+        // Keep the selected block's lane, otherwise take the first lane free here.
+        float length = Math.Max(2f, chart.BeatSeconds * 8f);
+        float end = start + length;
+
+        // Pack onto the first lane that is free for the whole new block; if every
+        // lane is busy, use the one whose last block ends earliest.
+        int lane = 0;
+        float bestEnd = float.MaxValue;
+
+        for (int candidate = 0; candidate < BlockLanes; candidate++)
+        {
+            float laneEnd = 0f;
+
+            foreach (ChartBlock block in chart.Blocks)
+            {
+                if (block.Lane == candidate && block.End > laneEnd)
+                {
+                    laneEnd = block.End;
+                }
+            }
+
+            bool overlaps = chart.Blocks.Exists(block => block.Lane == candidate
+                                                         && start < block.End && end > block.Start);
+
+            if (!overlaps)
+            {
+                lane = candidate;
+                bestEnd = -1f;
+                break;
+            }
+
+            if (laneEnd < bestEnd)
+            {
+                bestEnd = laneEnd;
+                lane = candidate;
+            }
+        }
+
+        PushUndo();
+
+        var created = new ChartBlock
+        {
+            Start = start,
+            End = end,
+            Pattern = name,
+            Lane = lane,
+            Id = $"b{++_blockIdSerial}",
+        };
+
+        chart.Blocks.Add(created);
+        ChartScript.CompileBlock(chart, created);
+        chart.Sort();
+        _music.MarkChartEdited();
+        _music.Player.Seek(Playhead);
+        _selectedBlock = chart.Blocks.Count - 1;
+        SetStatus($"added '{name}' {created.Start:0.00}-{created.End:0.00}s on lane {lane}");
+        _timeline.QueueRedraw();
+    }
+
+    private void FinishBlockDrag(Chart chart)
+    {        if (_blockDragIndex < 0 || _blockDragIndex >= chart.Blocks.Count)
+        {
+            _blockDragIndex = -1;
+            return;
+        }
+
+        ChartBlock block = chart.Blocks[_blockDragIndex];
+        ChartScript.CompileBlock(chart, block);
+        chart.Sort();
+        _music.MarkChartEdited();
+        _music.Player.Seek(Playhead);
+        SetStatus($"block '{block.Pattern}' now {block.Start:0.00}-{block.End:0.00}s " +
+                  $"({block.End - block.Start:0.00}s)");
+        _blockDragIndex = -1;
+        _timeline.QueueRedraw();
+    }
+
+    private void RefreshAll()
+    {
+        Chart? chart = _music.Chart;
+
+        if (chart != null)
+        {
+            RefreshFields(chart);
+        }
+
+        RefreshTransport();
+        _timeline.QueueRedraw();
+        _gizmo.QueueRedraw();
+    }
+
+    // ---------------------------------------------------------------------
+    // Drawing: timeline, sections, lyrics, and the playfield gizmo
+    // ---------------------------------------------------------------------
+
+    private void OnTimelineDraw()
+    {
+        Chart? chart = _music.Chart;
+
+        if (!Active || chart == null)
+        {
+            return;
+        }
+
+        DrawTimeline(chart);
+    }
+
+    private void OnGizmoDraw()
+    {
+        Chart? chart = _music.Chart;
+
+        if (!Active || chart == null)
+        {
+            return;
+        }
+
+        DrawGizmo(chart);
+    }
+
+    private void DrawTimeline(Chart chart)
+    {
+        float width = TimelineRight - TimelineLeft;
+        float start = _viewCentre - _viewSeconds * 0.5f;
+        float end = _viewCentre + _viewSeconds * 0.5f;
+        Font font = ThemeDB.FallbackFont;
+
+        // Lane backgrounds: ruler, note ticks, pattern blocks, spectrogram, lyrics.
+        _timeline.DrawRect(new Rect2(0, 0, width, RulerBottom), new Color(0.10f, 0.15f, 0.24f, 0.95f));
+        _timeline.DrawRect(new Rect2(0, RulerBottom, width, NoteBottom - RulerBottom),
+            new Color(0.035f, 0.05f, 0.085f, 0.95f));
+        _timeline.DrawRect(new Rect2(0, NoteBottom, width, BlockTop - NoteBottom),
+            new Color(0.05f, 0.06f, 0.10f, 0.95f));
+        _timeline.DrawRect(new Rect2(0, BlockTop, width, BlockLanes * BlockHeight),
+            new Color(0.045f, 0.055f, 0.09f, 0.95f));
+        _timeline.DrawRect(new Rect2(0, SpecTop, width, SpecBottom - SpecTop),
+            new Color(0.015f, 0.02f, 0.04f, 0.98f));
+        _timeline.DrawRect(new Rect2(0, LyricTop, width, LyricBottom - LyricTop),
+            new Color(0.03f, 0.035f, 0.06f, 0.95f));
+
+        for (int lane = 1; lane < BlockLanes; lane++)
+        {
+            float y = BlockTop + lane * BlockHeight;
+            _timeline.DrawLine(new Vector2(0, y), new Vector2(width, y),
+                new Color(0.35f, 0.45f, 0.6f, 0.18f), 1f);
+        }
+
+        // Beat grid across the note and block lanes.
+        float gridBottom = BlockTop + BlockLanes * BlockHeight;
+        float step = chart.BeatSeconds * 0.25f;
+        float first = MathF.Floor(start / step) * step;
+
+        for (float t = first; t < end; t += step)
+        {
+            float x = XAt(t);
+
+            if (x < 0 || x > width)
+            {
+                continue;
+            }
+
+            bool bar = MathF.Abs((t - chart.Offset) % (chart.BeatSeconds * chart.BeatsPerBar)) < step * 0.5f;
+            _timeline.DrawLine(new Vector2(x, RulerBottom), new Vector2(x, gridBottom),
+                bar ? new Color(0.5f, 0.85f, 0.95f, 0.25f) : new Color(0.4f, 0.5f, 0.65f, 0.08f),
+                bar ? 1.2f : 1f);
+        }
+
+        // One label per second under the ruler.
+        int firstSecond = Math.Max(0, (int)MathF.Ceiling(start));
+        int lastSecond = (int)MathF.Floor(end);
+
+        for (int second = firstSecond; second <= lastSecond; second++)
+        {
+            float x = XAt(second);
+
+            if (x < 8f || x > width - 20f)
+            {
+                continue;
+            }
+
+            _timeline.DrawString(font, new Vector2(x + 2f, 12f), $"{second}s",
+                HorizontalAlignment.Left, -1, 9, new Color(0.55f, 0.7f, 0.85f, 0.9f));
+        }
+
+        // Sections.
+        foreach ((float time, string mood) in chart.Sections)
+        {
+            float x = XAt(time);
+
+            if (x < -20 || x > width + 20)
+            {
+                continue;
+            }
+
+            _timeline.DrawLine(new Vector2(x, RulerBottom), new Vector2(x, LyricBottom),
+                new Color(1f, 0.85f, 0.45f, 0.35f), 1.2f);
+            _timeline.DrawString(font, new Vector2(x + 3f, NoteTop + 8f), mood,
+                HorizontalAlignment.Left, -1, 8, new Color(1f, 0.85f, 0.5f, 0.8f));
+        }
+
+        // Note ticks.
+        float laneTop = NoteTop + 2f;
+        float laneBottom = NoteBottom - 3f;
+        float laneHeight = laneBottom - laneTop;
+        int firstNote = chart.NoteIndexAfter(start);
+
+        for (int i = firstNote; i < chart.Notes.Count; i++)
+        {
+            ChartNote note = chart.Notes[i];
+
+            if (note.Time > end)
+            {
+                break;
+            }
+
+            float x = XAt(note.Time);
+
+            if (note.Block.Length > 0)
+            {
+                // Owned by a block: the block itself is the thing to drag.
+                _timeline.DrawRect(new Rect2(x - 0.5f, laneTop, 1f, laneHeight),
+                    new Color(note.ColorValue.R, note.ColorValue.G, note.ColorValue.B, 0.25f));
+                continue;
+            }
+
+            if (i == _selected || _pickedNotes.Contains(note))
+            {
+                _timeline.DrawRect(new Rect2(x - 3.5f, laneTop - 1f, 7f, laneHeight + 2f), Colors.White);
+                _timeline.DrawRect(new Rect2(x - 2f, laneTop + 1f, 4f, laneHeight - 2f), note.ColorValue);
+            }
+            else
+            {
+                _timeline.DrawRect(new Rect2(x - 1f, laneBottom - laneHeight * 0.8f, 2f, laneHeight * 0.8f),
+                    new Color(note.ColorValue.R, note.ColorValue.G, note.ColorValue.B, 0.8f));
+            }
+        }
+
+        // Pattern blocks.
+        for (int i = 0; i < chart.Blocks.Count; i++)
+        {
+            ChartBlock block = chart.Blocks[i];
+
+            if (block.Lane < 0 || block.Lane >= BlockLanes)
+            {
+                continue;
+            }
+
+            float x0 = XAt(block.Start);
+            float x1 = XAt(block.End);
+
+            if (x1 < 0 || x0 > width)
+            {
+                continue;
+            }
+
+            x0 = MathF.Max(x0, 0f);
+            x1 = MathF.Min(x1, width);
+
+            float y = BlockTop + block.Lane * BlockHeight + 3f;
+            float h = BlockHeight - 6f;
+            Color colour = BlockColour(block.Pattern);
+
+            _timeline.DrawRect(new Rect2(x0, y, MathF.Max(3f, x1 - x0), h), colour);
+
+            if (i == _selectedBlock || _pickedBlocks.Contains(block))
+            {
+                _timeline.DrawRect(new Rect2(x0, y, MathF.Max(3f, x1 - x0), h),
+                    new Color(1f, 1f, 1f, 0.18f));
+                _timeline.DrawRect(new Rect2(x0, y, MathF.Max(3f, x1 - x0), h),
+                    Colors.White, false, 1.5f);
+            }
+
+            if (x1 - x0 > 12f)
+            {
+                _timeline.DrawString(font, new Vector2(x0 + 4f, y + h * 0.72f), block.Pattern,
+                    HorizontalAlignment.Left, x1 - x0 - 6f, 9, new Color(1f, 1f, 1f, 0.9f));
+            }
+        }
+
+        DrawSpectrum(start, end);
+
+        // Lyrics, positioned at their time.
+        foreach ((float time, string words) in chart.Lyrics)
+        {
+            float x = XAt(time);
+
+            if (x < 0 || x > width)
+            {
+                continue;
+            }
+
+            _timeline.DrawLine(new Vector2(x, LyricTop + 2f), new Vector2(x, LyricBottom - 2f),
+                new Color(0.65f, 0.8f, 1f, 0.5f), 1f);
+            _timeline.DrawString(font, new Vector2(x + 3f, LyricTop + 13f), words,
+                HorizontalAlignment.Left, width - x - 6f, 9, new Color(0.8f, 0.9f, 1f, 0.9f));
+        }
+
+        // Play head.
+        float headX = XAt(Playhead);
+        _timeline.DrawLine(new Vector2(headX, 0), new Vector2(headX, LyricBottom),
+            new Color(1f, 0.4f, 0.45f), 2f);
+        _timeline.DrawColoredPolygon(
+            new[]
+            {
+                new Vector2(headX - 5f, 0), new Vector2(headX + 5f, 0),
+                new Vector2(headX, 7f),
+            },
+            new Color(1f, 0.55f, 0.6f));
+    }
+
+    private static Color BlockColour(string name)
+    {
+        int hash = 17;
+
+        foreach (char c in name)
+        {
+            hash = hash * 31 + c;
+        }
+
+        return Color.FromHsv(Math.Abs(hash % 360) / 360f, 0.45f, 0.62f, 0.85f);
+    }
+
+    /// <summary>Draws the per-channel spectrogram: time across, 48 bands up.</summary>
+    private void DrawSpectrum(float start, float end)
+    {
+        Spectrum? spectrum = _music.Spectrum;
+
+        if (spectrum == null || spectrum.Frames == 0)
+        {
+            return;
+        }
+
+        if (_specPeakChannel != _specChannel || _specPeak <= 0f)
+        {
+            _specPeak = Math.Max(0.001f, spectrum.Peak(_specChannel));
+            _specPeakChannel = _specChannel;
+        }
+
+        float[][] data = spectrum.Channel(_specChannel);
+        float peak = _specPeak;
+        float rowH = (SpecBottom - SpecTop) / Spectrum.BandCount;
+        int first = Math.Max(0, (int)MathF.Floor(start * spectrum.Fps));
+        int last = Math.Min(spectrum.Frames - 1, (int)MathF.Ceiling(end * spectrum.Fps));
+        int stride = Math.Max(1, (int)MathF.Round(spectrum.Fps * _viewSeconds / 220f));
+        float colW = MathF.Max(1f, (TimelineRight - TimelineLeft)
+                                      / (_viewSeconds * spectrum.Fps) * stride);
+
+        for (int f = first; f <= last; f += stride)
+        {
+            float x = XAt(f / (float)spectrum.Fps);
+
+            if (x < 0 || x > TimelineRight)
+            {
+                continue;
+            }
+
+            for (int b = 0; b < Spectrum.BandCount; b += 2)
+            {
+                float v = Math.Clamp(data[b][f] / peak, 0f, 1f);
+                var colour = new Color(0.12f + 0.8f * v, 0.18f + 0.6f * v, 0.5f - 0.25f * v, 0.95f);
+                _timeline.DrawRect(new Rect2(x, SpecBottom - (b + 2) * rowH, colW, rowH * 2), colour);
+            }
+        }
+    }
+
+    /// <summary>Position dot + direction arrow for the selected note, dragged by mouse.</summary>
+    private void DrawGizmo(Chart chart)
+    {
+        if (SelectedNote(chart) is not { } note)
+        {
+            return;
+        }
+
+        // Local space of the gizmo control, which sits at the playfield origin.
+        Vector2 centre = new(note.X * FieldSize.X, note.Y * FieldSize.Y);
+        Vector2 tip = centre + new Vector2(MathF.Cos(note.Angle), MathF.Sin(note.Angle)) * 44f;
+
+        var accent = new Color(1f, 0.95f, 0.55f, 0.95f);
+
+        _gizmo.DrawArc(centre, 13f, 0f, MathF.Tau, 28, accent, 1.5f, true);
+        _gizmo.DrawCircle(centre, 4.5f, accent);
+        _gizmo.DrawLine(centre, tip, accent, 2f);
+        _gizmo.DrawLine(tip, tip + new Vector2(MathF.Cos(note.Angle + 2.6f), MathF.Sin(note.Angle + 2.6f)) * 9f,
+            accent, 2f);
+        _gizmo.DrawLine(tip, tip + new Vector2(MathF.Cos(note.Angle - 2.6f), MathF.Sin(note.Angle - 2.6f)) * 9f,
+            accent, 2f);
+    }
+
+    /// <summary>
+    /// Space toggles playback and Esc leaves — handled before the GUI so a focused
+    /// spin box cannot eat the play key. Everything else in the editor is the mouse.
+    /// </summary>
+    public override void _Input(InputEvent @event)
+    {
+        if (!Active)
+        {
+            return;
+        }
+
+        if (@event is InputEventKey key && key.Pressed && !key.Echo)
+        {
+            switch (key.Keycode)
+            {
+                case Key.Z when key.CtrlPressed:
+                    if (key.ShiftPressed)
+                    {
+                        Redo();
+                    }
+                    else
+                    {
+                        Undo();
+                    }
+
+                    GetViewport().SetInputAsHandled();
+                    return;
+
+                case Key.Y when key.CtrlPressed:
+                    Redo();
+                    GetViewport().SetInputAsHandled();
+                    return;
+
+                case Key.Space:
+                    TogglePlay();
+                    GetViewport().SetInputAsHandled();
+                    return;
+
+                case Key.Escape:
+                    Close();
+                    GetViewport().SetInputAsHandled();
+                    return;
+
+                default:
+                    break;
+            }
+        }
+
+        Chart? chart = _music.Chart;
+
+        if (chart == null)
+        {
+            return;
+        }
+
+        Vector2 mouse = GetViewport().GetMousePosition();
+
+        if (@event is InputEventMouseButton button && button.ButtonIndex == MouseButton.Left)
+        {
+            if (button.Pressed && SelectedNote(chart) is { } note)
+            {
+                Vector2 centre = FieldOrigin + new Vector2(note.X * FieldSize.X, note.Y * FieldSize.Y);
+                Vector2 tip = centre + new Vector2(MathF.Cos(note.Angle), MathF.Sin(note.Angle)) * 44f;
+
+                if (mouse.DistanceTo(centre) <= 10f)
+                {
+                    _draggingDot = true;
+                    GetViewport().SetInputAsHandled();
+                }
+                else if (mouse.DistanceTo(tip) <= 12f || mouse.DistanceTo((centre + tip) * 0.5f) <= 10f)
+                {
+                    _draggingArrow = true;
+                    GetViewport().SetInputAsHandled();
+                }
+            }
+            else
+            {
+                _draggingDot = false;
+                _draggingArrow = false;
+            }
+
+            return;
+        }
+
+        if (@event is not InputEventMouseMotion || SelectedNote(chart) is not { } dragged)
+        {
+            return;
+        }
+
+        if (_draggingDot)
+        {
+            dragged.X = Math.Clamp((mouse.X - FieldOrigin.X) / FieldSize.X, 0f, 1f);
+            dragged.Y = Math.Clamp((mouse.Y - FieldOrigin.Y) / FieldSize.Y, 0f, 1f);
+            Edited();
+            RefreshFields(chart);
+            GetViewport().SetInputAsHandled();
+        }
+        else if (_draggingArrow)
+        {
+            Vector2 centre = FieldOrigin + new Vector2(dragged.X * FieldSize.X, dragged.Y * FieldSize.Y);
+            dragged.Angle = (mouse - centre).Angle();
+            Edited();
+            RefreshFields(chart);
+            GetViewport().SetInputAsHandled();
+        }
+    }
+}

@@ -1,0 +1,184 @@
+# Sound of Bullets chart v2
+# Readable and hand-editable: run `dotnet build` then play, or open it in
+# the in-game editor (pause menu > Edit chart) and press Save to rewrite it.
+#
+# Commands:  at <time> <pattern> [fields]   |  note/bullet [at=<time>] [fields]
+#            group <time> ... end          |  repeat <n> every <s> [start <t>] ... end
+#            pattern <name> ... end        |  section <time> <name> | lyric <time> <text>
+# Fields:    form=ring|fan|stream|homing|bloom|spiral|waver|bouncer|grower
+#            from=x,y  aim=player  count=N  speed=px  angle=deg  spread=deg
+#            gap=seconds  sprite=name  color=#rrggbb  curve=  turn=  life=
+#
+title Kantina
+song res://TestData/Ignored/Kantina.mp3
+bpm 109.8
+offset 0.372
+beats 4
+generator hand-authored
+
+section 1.244 intro
+
+section 22.233 build
+
+section 39.721 loud
+
+section 77.5 quiet
+
+section 111.25 loud
+
+section 163.5 quiet
+
+section 203.25 loud
+
+section 249.75 outro
+lyric 79.3 Resigned to sit behind the others, smile it's not so
+lyric 93.71 Bad to be the only one
+lyric 110.92 Wait, wait, wait, wait don't go!
+lyric 122.62 Stay, please, stay, please!
+lyric 126.2 Wait, wait, wait, wait don't go!
+lyric 139.89 Stay, stay!
+lyric 145.27 Until I find, until i find, until i find,
+lyric 156.06 Another one, another one.
+lyric 165.04 Resigned, the sunrise was a lie, was a dream, it's too
+lyric 181.21 Dark outside to be alive
+lyric 197.57 Wait, wait, wait, wait don't go!
+lyric 208.51 Stay, stay!
+lyric 215.72 Wait, wait, wait, wait don't go!
+lyric 225.64 Stay, stay!
+lyric 231.14 Until i find, until i find, until i find,
+lyric 242.81 Another one, another one.
+lyric 253.65 Resigned to fade to what was joy is pain, it's not so
+lyric 270.78 Bad to be the only one alive.
+
+pattern riff
+  repeat step=0.09 for=len
+  shoot form=stream from=boss aim=player count=1 speed=3.4 spread=4deg sprite=rice color=#c8a2ff
+  end
+end
+
+pattern build
+  repeat step=1.093 for=len
+  shoot form=fan from=boss aim=player count=5 spread=26deg speed=2.5 sprite=rice color=#8be9fd
+  end
+  repeat step=2.186 for=len
+  shoot form=ring from=boss count=12 speed=2.0 sprite=ball color=#ff7fd2
+  end
+end
+
+pattern loud
+  repeat step=1.093 for=len
+  shoot form=stream from=boss aim=player count=8 gap=0.095 speed=3.3 spread=6deg sprite=rice color=#9ad7ff
+  shoot form=fan from=boss aim=player count=7 spread=34deg speed=2.7 sprite=rice color=#ffb86c
+  end
+  repeat step=2.186 for=len
+  shoot form=ring from=boss count=20 speed=1.7 sprite=ball color=#c8a2ff
+  end
+end
+
+pattern calm
+  repeat step=2.186 for=len
+  shoot form=ring from=boss count=14 speed=1.6 sprite=wave color=#9fd0ff
+  shoot form=fan from=boss aim=player offset=16deg count=1 speed=2.4 sprite=droplet color=#b7e3ff
+  shoot form=fan from=boss aim=player offset=-16deg count=1 speed=2.4 sprite=droplet color=#b7e3ff
+  end
+end
+
+pattern spiral_rise
+  var a = 0
+  repeat step=0.09 for=len
+  shoot form=stream from=boss aim=fixed count=1 angle=a speed=2.8 sprite=rice color=#9ad7ff
+  set a = a + 0.23
+  end
+end
+
+pattern scream
+  form=fan
+  from=boss
+  aim=player
+  offset=18deg
+  count=9
+  speed=3.1
+  spread=5deg
+  sprite=rice
+  color=#ff5c7a
+end
+
+block 1.256 2.2872 riff lane=0
+block 2.7571 3.8107 riff lane=0
+block 4.0875 5.3065 riff lane=0
+block 6.3274 22.233 riff lane=0
+block 22.233 40.6827 build lane=0
+block 42.2067 77.5 loud lane=0
+block 77.5 111.25 calm lane=0
+block 111.25 163.5 loud lane=0
+block 163.5 203.25 calm lane=0
+block 203.25 249.75 loud lane=0
+block 249.75 284.5 calm lane=0
+block 41.6696 77.0893 spiral_rise lane=1
+block 5.4049 6.711 riff lane=0
+block 21.4752 40.8387 riff lane=1
+block 41.8277 77.0028 build lane=2
+block 111.0978 163.2106 build lane=1
+block 111.2715 112.6365 scream lane=2
+block 112.9403 114.0604 scream lane=2
+block 114.4736 115.794 scream lane=2
+block 116.219 122.3695 scream lane=2
+block 122.9812 123.9952 scream lane=2
+block 124.3332 125.4651 scream lane=2
+block 125.8475 126.7791 scream lane=2
+block 127.1479 128.1856 scream lane=2
+block 128.4411 129.6319 scream lane=2
+block 130.0818 131.2255 scream lane=2
+block 131.583 132.2672 scream lane=2
+block 132.7067 133.438 scream lane=2
+block 133.7878 138.124 scream lane=2
+block 139.7162 140.9541 scream lane=2
+block 142.9949 144.2446 scream lane=2
+block 145.5595 163.1082 spiral_rise lane=2
+
+note at=2.2504 form=stream from=0,0 count=12 speed=10 angle=0deg spread=359.82deg aim=player color=ff7fd2 sprite=ball
+note at=2.4374 form=stream from=0,0 count=12 speed=10 angle=0deg spread=359.82deg aim=player color=ff7fd2 sprite=ball
+note at=2.5919 form=stream from=0,0 count=12 speed=10 angle=0deg spread=359.82deg aim=player color=ff7fd2 sprite=ball
+note at=3.8215 form=stream from=0,0 count=12 speed=10 angle=0deg spread=359.82deg aim=player color=ff7fd2 sprite=ball
+note at=3.9581 form=stream from=0,0 count=12 speed=10 angle=0deg spread=359.82deg aim=player color=ff7fd2 sprite=ball
+note at=4.0436 form=stream from=0,0 count=12 speed=10 angle=0deg spread=359.82deg aim=player color=ff7fd2 sprite=ball
+note at=6.5195 form=stream from=0,0 count=12 speed=10 angle=0deg spread=359.82deg aim=player color=ff7fd2 sprite=ball
+note at=6.7245 form=stream from=0,0 count=12 speed=10 angle=0deg spread=359.82deg aim=player color=ff7fd2 sprite=ball
+note at=6.8269 form=stream from=0,0 count=12 speed=10 angle=0deg spread=359.82deg aim=player color=ff7fd2 sprite=ball
+note at=6.8952 form=bloom from=0.5,0.18 count=12 speed=2 angle=0deg spread=359.82deg color=ff7fd2 sprite=ball
+note at=6.9635 form=bloom from=0.5,0.18 count=12 speed=2 angle=0deg spread=359.82deg color=ff7fd2 sprite=ball
+note at=69.3611 form=ring from=0.5,0.18 count=12 speed=1.2 angle=0deg spread=360deg color=ff7fd2 sprite=ball
+note at=79.3 form=bloom from=boss count=5 speed=1.1 angle=0deg spread=360deg color=ffd479 sprite=crystal
+note at=93.71 form=bloom from=boss count=5 speed=1.1 angle=0deg spread=360deg color=ffd479 sprite=crystal
+note at=110.92 form=fan from=boss count=9 speed=3.1 angle=0deg spread=5deg aim=player offset=18deg color=ff5c7a sprite=rice
+note at=110.92 form=bloom from=boss count=5 speed=1.1 angle=0deg spread=360deg color=ffd479 sprite=crystal
+note at=111.2 form=fan from=boss count=9 speed=3.1 angle=0deg spread=5deg aim=player offset=-18deg color=ff5c7a sprite=rice
+note at=111.48 form=fan from=boss count=9 speed=3.1 angle=0deg spread=5deg aim=player offset=18deg color=ff5c7a sprite=rice
+note at=111.76 form=fan from=boss count=12 speed=3.1 angle=0deg spread=5deg aim=player offset=-18deg color=ff5c7a sprite=rice
+note at=122.62 form=bloom from=boss count=5 speed=1.1 angle=0deg spread=360deg color=ffd479 sprite=crystal
+note at=126.2 form=fan from=boss count=9 speed=3.1 angle=0deg spread=5deg aim=player offset=18deg color=ff5c7a sprite=rice
+note at=126.2 form=bloom from=boss count=5 speed=1.1 angle=0deg spread=360deg color=ffd479 sprite=crystal
+note at=126.48 form=fan from=boss count=9 speed=3.1 angle=0deg spread=5deg aim=player offset=-18deg color=ff5c7a sprite=rice
+note at=126.76 form=fan from=boss count=9 speed=3.1 angle=0deg spread=5deg aim=player offset=18deg color=ff5c7a sprite=rice
+note at=127.04 form=fan from=boss count=12 speed=3.1 angle=0deg spread=5deg aim=player offset=-18deg color=ff5c7a sprite=rice
+note at=139.89 form=bloom from=boss count=5 speed=1.1 angle=0deg spread=360deg color=ffd479 sprite=crystal
+note at=145.27 form=bloom from=boss count=5 speed=1.1 angle=0deg spread=360deg color=ffd479 sprite=crystal
+note at=156.06 form=bloom from=boss count=5 speed=1.1 angle=0deg spread=360deg color=ffd479 sprite=crystal
+note at=165.04 form=bloom from=boss count=5 speed=1.1 angle=0deg spread=360deg color=ffd479 sprite=crystal
+note at=181.21 form=bloom from=boss count=5 speed=1.1 angle=0deg spread=360deg color=ffd479 sprite=crystal
+note at=197.57 form=fan from=boss count=9 speed=3.1 angle=0deg spread=5deg aim=player offset=18deg color=ff5c7a sprite=rice
+note at=197.57 form=bloom from=boss count=5 speed=1.1 angle=0deg spread=360deg color=ffd479 sprite=crystal
+note at=197.85 form=fan from=boss count=9 speed=3.1 angle=0deg spread=5deg aim=player offset=-18deg color=ff5c7a sprite=rice
+note at=198.13 form=fan from=boss count=9 speed=3.1 angle=0deg spread=5deg aim=player offset=18deg color=ff5c7a sprite=rice
+note at=198.41 form=fan from=boss count=12 speed=3.1 angle=0deg spread=5deg aim=player offset=-18deg color=ff5c7a sprite=rice
+note at=208.51 form=bloom from=boss count=5 speed=1.1 angle=0deg spread=360deg color=ffd479 sprite=crystal
+note at=215.72 form=fan from=boss count=9 speed=3.1 angle=0deg spread=5deg aim=player offset=18deg color=ff5c7a sprite=rice
+note at=215.72 form=bloom from=boss count=5 speed=1.1 angle=0deg spread=360deg color=ffd479 sprite=crystal
+note at=216 form=fan from=boss count=9 speed=3.1 angle=0deg spread=5deg aim=player offset=-18deg color=ff5c7a sprite=rice
+note at=216.28 form=fan from=boss count=9 speed=3.1 angle=0deg spread=5deg aim=player offset=18deg color=ff5c7a sprite=rice
+note at=216.56 form=fan from=boss count=12 speed=3.1 angle=0deg spread=5deg aim=player offset=-18deg color=ff5c7a sprite=rice
+note at=225.64 form=bloom from=boss count=5 speed=1.1 angle=0deg spread=360deg color=ffd479 sprite=crystal
+note at=231.14 form=bloom from=boss count=5 speed=1.1 angle=0deg spread=360deg color=ffd479 sprite=crystal
+note at=242.81 form=bloom from=boss count=5 speed=1.1 angle=0deg spread=360deg color=ffd479 sprite=crystal
+note at=253.65 form=bloom from=boss count=5 speed=1.1 angle=0deg spread=360deg color=ffd479 sprite=crystal
+note at=270.78 form=bloom from=boss count=5 speed=1.1 angle=0deg spread=360deg color=ffd479 sprite=crystal

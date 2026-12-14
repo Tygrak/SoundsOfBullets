@@ -1,0 +1,12 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+/build/
+/bin/
+/obj/
+*.user
+
+# Local scratch / test audio that must not be committed
+TestData/Ignored/
+/tools/
+capture.png

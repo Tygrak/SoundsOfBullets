@@ -1,0 +1,164 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://Scripts/Menu/MainMenu.cs" id="1_menu"]
+[ext_resource type="PackedScene" path="res://Scenes/OptionsPanel.tscn" id="2_options"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_list"]
+bg_color = Color(0.05, 0.06, 0.1, 0.85)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.18, 0.36, 0.48, 0.6)
+content_margin_left = 6.0
+content_margin_top = 6.0
+content_margin_right = 6.0
+content_margin_bottom = 6.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_sel"]
+bg_color = Color(0.12, 0.34, 0.42, 0.9)
+border_width_left = 2
+border_color = Color(0.45, 0.95, 0.9, 0.9)
+
+[node name="Menu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_menu")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 0
+offset_right = 800.0
+offset_bottom = 600.0
+mouse_filter = 2
+color = Color(0.035, 0.04, 0.07, 1)
+
+[node name="Title" type="Label" parent="."]
+layout_mode = 0
+offset_left = 40.0
+offset_top = 42.0
+offset_right = 600.0
+offset_bottom = 90.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 32
+text = "SOUND OF BULLETS"
+
+[node name="Subtitle" type="Label" parent="."]
+layout_mode = 0
+offset_left = 42.0
+offset_top = 94.0
+offset_right = 600.0
+offset_bottom = 116.0
+theme_override_colors/font_color = Color(0.52, 0.7, 0.85, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 13
+text = "a danmaku generator that listens"
+
+[node name="Divider" type="ColorRect" parent="."]
+layout_mode = 0
+offset_left = 40.0
+offset_top = 136.0
+offset_right = 760.0
+offset_bottom = 137.0
+mouse_filter = 2
+color = Color(0.25, 0.45, 0.6, 0.5)
+
+[node name="SongList" type="ItemList" parent="."]
+layout_mode = 0
+offset_left = 40.0
+offset_top = 160.0
+offset_right = 470.0
+offset_bottom = 500.0
+focus_mode = 2
+theme_override_colors/font_color = Color(0.82, 0.87, 0.95, 1)
+theme_override_colors/font_selected_color = Color(1, 1, 1, 1)
+theme_override_constants/line_separation = 6
+theme_override_font_sizes/font_size = 15
+theme_override_styles/panel = SubResource("StyleBoxFlat_list")
+theme_override_styles/selected = SubResource("StyleBoxFlat_sel")
+theme_override_styles/selected_focus = SubResource("StyleBoxFlat_sel")
+
+[node name="Detail" type="Label" parent="."]
+layout_mode = 0
+offset_left = 500.0
+offset_top = 168.0
+offset_right = 760.0
+offset_bottom = 500.0
+theme_override_colors/font_color = Color(0.62, 0.86, 0.96, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 13
+autowrap_mode = 2
+
+[node name="Status" type="Label" parent="."]
+layout_mode = 0
+offset_left = 212.0
+offset_top = 512.0
+offset_right = 770.0
+offset_bottom = 530.0
+theme_override_colors/font_color = Color(0.75, 0.9, 0.6, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 12
+
+[node name="OptionsButton" type="Button" parent="."]
+offset_left = 40.0
+offset_top = 504.0
+offset_right = 200.0
+offset_bottom = 542.0
+focus_mode = 0
+theme_override_font_sizes/font_size = 14
+text = "Options"
+
+[node name="Hint" type="Label" parent="."]
+layout_mode = 0
+offset_left = 42.0
+offset_top = 548.0
+offset_right = 780.0
+offset_bottom = 566.0
+theme_override_colors/font_color = Color(0.52, 0.6, 0.74, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 12
+text = "UP/DOWN  select     ENTER  play     E  edit chart     F5  rescan     ESC  quit"
+
+[node name="OptionsOverlay" type="Control" parent="."]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 0
+
+[node name="Dim" type="ColorRect" parent="OptionsOverlay"]
+offset_right = 800.0
+offset_bottom = 600.0
+mouse_filter = 2
+color = Color(0.01, 0.015, 0.03, 0.86)
+
+[node name="Page" type="ColorRect" parent="OptionsOverlay"]
+offset_left = 150.0
+offset_top = 30.0
+offset_right = 650.0
+offset_bottom = 570.0
+mouse_filter = 2
+color = Color(0.05, 0.06, 0.1, 0.97)
+
+[node name="Options" parent="OptionsOverlay" instance=ExtResource("2_options")]
+offset_left = 190.0
+offset_top = 46.0
+offset_right = 610.0
+offset_bottom = 566.0
+
+[node name="Back" type="Button" parent="OptionsOverlay"]
+offset_left = 430.0
+offset_top = 528.0
+offset_right = 610.0
+offset_bottom = 562.0
+theme_override_font_sizes/font_size = 14
+text = "Back"

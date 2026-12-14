@@ -1,0 +1,772 @@
+# Sound of Bullets chart v2
+# Readable and hand-editable: run `dotnet build` then play, or open it in
+# the in-game editor (pause menu > Edit chart) and press Save to rewrite it.
+#
+# Commands:  at <time> <pattern> [fields]   |  note/bullet [at=<time>] [fields]
+#            group <time> ... end          |  repeat <n> every <s> [start <t>] ... end
+#            pattern <name> ... end        |  section <time> <name> | lyric <time> <text>
+# Fields:    form=ring|fan|stream|homing|bloom|spiral|waver|bouncer|grower
+#            from=x,y  aim=player  count=N  speed=px  angle=deg  spread=deg
+#            gap=seconds  sprite=name  color=#rrggbb  curve=  turn=  life=
+#
+title ld50-finalwithend
+song res://TestData/ld50-finalwithend.mp3
+bpm 125.8537
+offset 0.0465
+beats 4
+generator automatic (125,9 BPM, A minor, rock, 6 sections)
+
+section 0.0465 needle
+
+section 3.8605 wall
+
+section 30.5581 needle
+
+section 47.7209 weave
+
+section 64.8837 needle
+
+section 99.2093 spiral
+
+note at=1.2209 form=stream from=0.93,0.52 count=1 speed=3.7495 angle=174.27deg spread=1.72deg color=e05555 sprite=rice
+note at=1.4535 form=stream from=0.93,0.251 count=1 speed=3.7495 angle=174.27deg spread=1.72deg color=e05555 sprite=rice
+note at=1.5581 form=ring from=0.5,0.16 count=8 speed=1.9 angle=98.2deg spread=360deg color=66ffa3 sprite=ball
+note at=1.5814 form=fan from=0.5,0.16 count=6 speed=3.5495 angle=0deg spread=21.29deg aim=player color=5959eb sprite=rice
+note at=1.6977 form=stream from=0.93,0.52 count=1 speed=3.7495 angle=174.27deg spread=1.72deg color=e05555 sprite=rice
+note at=1.9302 form=ring from=0.5,0.16 count=15 speed=2.5037 angle=210.13deg spread=360deg color=e05555 sprite=rice
+note at=1.9302 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=143.77deg spread=90deg color=5959eb sprite=rice
+note at=1.9302 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=323.77deg spread=90deg color=5959eb sprite=rice
+note at=2.0727 form=spiral from=0.5,0.16 count=3 speed=2.2918 angle=389.36deg spread=120deg color=e05555 sprite=diamond
+note at=2.3706 form=spiral from=0.5,0.16 count=3 speed=2.2918 angle=448.35deg spread=120deg color=e05555 sprite=diamond
+note at=2.4186 form=fan from=0.5,0.16 count=8 speed=4.082 angle=0deg spread=26.37deg aim=player color=5959eb sprite=rice
+note at=2.6686 form=spiral from=0.5,0.16 count=3 speed=2.2918 angle=507.35deg spread=120deg color=e05555 sprite=diamond
+note at=2.8953 form=stream from=0.06,0.16 count=3 speed=4.8623 angle=25.78deg spread=11.46deg color=e05555 sprite=rice
+note at=3.0262 form=spiral from=0.5,0.16 count=3 speed=2.2918 angle=566.34deg spread=120deg color=e05555 sprite=rice
+note at=3.1279 form=waver from=0.94,0.16 count=2 speed=3.7016 angle=148.49deg spread=20.05deg color=5959eb sprite=droplet
+note at=3.2674 form=fan from=0.5,0.16 count=8 speed=4.082 angle=0deg spread=26.37deg aim=player color=5959eb sprite=rice
+note at=3.3241 form=spiral from=0.5,0.16 count=3 speed=2.2918 angle=625.34deg spread=120deg color=e05555 sprite=rice
+note at=3.3605 form=stream from=0.06,0.16 count=3 speed=4.8623 angle=25.78deg spread=11.46deg color=e05555 sprite=rice
+note at=3.5814 form=fan from=0.5,0.16 count=8 speed=4.082 angle=0deg spread=26.37deg aim=player color=5959eb sprite=rice
+note at=3.6221 form=spiral from=0.5,0.16 count=3 speed=2.2918 angle=684.33deg spread=120deg color=e05555 sprite=diamond
+note at=3.8488 form=waver from=0.94,0.16 count=2 speed=3.7016 angle=148.49deg spread=20.05deg color=5959eb sprite=droplet
+note at=3.8488 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=286.68deg spread=90deg color=5959eb sprite=rice
+note at=3.8488 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=466.68deg spread=90deg color=5959eb sprite=rice
+note at=3.8605 form=ring from=0.5,0.18 count=20 speed=1.6 angle=221.19deg spread=360deg color=61ff61 sprite=crystal
+note at=3.9105 form=bloom from=0.5,0.18 count=6 speed=1.2 angle=110.59deg spread=360deg color=61ff61 sprite=crystal curve=0.02
+note at=5.2791 form=stream from=0.5,0.1 count=1 speed=1.8 angle=105.91deg spread=5.73deg color=55e055 sprite=droplet
+note at=5.6163 form=fan from=0.5,0.16 count=5 speed=2.1675 angle=0deg spread=74.79deg aim=player color=eb5959 sprite=plainball
+note at=5.6163 form=ring from=0.5,0.16 count=22 speed=0.62 angle=0deg spread=360deg color=eb5959 sprite=bigball
+note at=5.7363 form=ring from=0.5,0.16 count=12 speed=1.15 angle=10.31deg spread=360deg color=eb5959 sprite=plainball
+note at=5.7558 form=ring from=0.5,0.16 count=22 speed=0.62 angle=0deg spread=360deg color=eb5959 sprite=bigball
+note at=5.8488 form=fan from=0.5,0.16 count=5 speed=2.2419 angle=0deg spread=77.83deg aim=player color=eb5959 sprite=plainball
+note at=5.8488 form=ring from=0.5,0.16 count=23 speed=0.62 angle=0deg spread=360deg color=eb5959 sprite=bigball
+note at=5.8758 form=ring from=0.5,0.16 count=12 speed=1.15 angle=10.31deg spread=360deg color=eb5959 sprite=plainball
+note at=5.9688 form=ring from=0.5,0.16 count=13 speed=1.15 angle=10.31deg spread=360deg color=eb5959 sprite=plainball
+note at=6.2326 form=stream from=0.5,0.1 count=1 speed=1.8 angle=110.78deg spread=5.73deg color=55e055 sprite=droplet
+note at=7.186 form=stream from=0.5,0.1 count=1 speed=1.8 angle=110.78deg spread=5.73deg color=55e055 sprite=droplet
+note at=7.5698 form=ring from=0.5,0.16 count=19 speed=1.6543 angle=346.97deg spread=360deg color=55e055 sprite=bigball
+note at=7.5698 form=ring from=0.5,0.16 count=23 speed=0.62 angle=0deg spread=360deg color=eb5959 sprite=bigball
+note at=7.6163 form=fan from=0.5,0.16 count=5 speed=2.2419 angle=0deg spread=77.83deg aim=player color=eb5959 sprite=plainball
+note at=7.6163 form=ring from=0.5,0.16 count=23 speed=0.62 angle=0deg spread=360deg color=eb5959 sprite=bigball
+note at=7.6628 form=ring from=0.5,0.16 count=23 speed=0.62 angle=0deg spread=360deg color=eb5959 sprite=bigball
+note at=7.6898 form=ring from=0.5,0.16 count=13 speed=1.15 angle=10.31deg spread=360deg color=eb5959 sprite=plainball
+note at=7.7363 form=ring from=0.5,0.16 count=13 speed=1.15 angle=10.31deg spread=360deg color=eb5959 sprite=plainball
+note at=7.7828 form=ring from=0.5,0.16 count=1 speed=1.15 angle=10.31deg spread=360deg color=eb5959 sprite=plainball
+note at=7.8605 form=ring from=0.5,0.16 count=1 speed=1.637 angle=360.3deg spread=360deg color=55e055 sprite=bigball
+note at=7.8605 form=ring from=0.5,0.16 count=1 speed=0.62 angle=0deg spread=360deg color=eb5959 sprite=bigball
+note at=7.9805 form=ring from=0.5,0.16 count=1 speed=1.15 angle=10.31deg spread=360deg color=eb5959 sprite=plainball
+note at=7.9884 form=ring from=0.5,0.16 count=1 speed=1.637 angle=366.16deg spread=360deg color=55e055 sprite=bigball
+note at=8.1047 form=ring from=0.5,0.16 count=1 speed=1.9 angle=510.8deg spread=360deg color=66ffa3 sprite=ball
+note at=8.1395 form=stream from=0.5,0.1 count=1 speed=1.8 angle=109.34deg spread=5.73deg color=55e055 sprite=droplet
+note at=8.593 form=fan from=0.5,0.16 count=1 speed=2.2199 angle=0deg spread=76.93deg aim=player color=eb5959 sprite=plainball
+note at=8.6744 form=fan from=0.5,0.16 count=1 speed=2.2199 angle=0deg spread=76.93deg aim=player color=eb5959 sprite=plainball
+note at=8.9884 form=ring from=0.5,0.16 count=1 speed=1.637 angle=412deg spread=360deg color=55e055 sprite=bigball
+note at=9.093 form=stream from=0.5,0.1 count=1 speed=1.8 angle=109.34deg spread=5.73deg color=55e055 sprite=droplet
+note at=9.5698 form=ring from=0.5,0.16 count=1 speed=0.62 angle=0deg spread=360deg color=eb5959 sprite=bigball
+note at=9.6898 form=ring from=0.5,0.16 count=1 speed=1.15 angle=10.31deg spread=360deg color=eb5959 sprite=plainball
+note at=10.0465 form=stream from=0.5,0.1 count=1 speed=1.8 angle=106.74deg spread=5.73deg color=55e055 sprite=droplet
+note at=10.4884 form=fan from=0.5,0.16 count=5 speed=2.1801 angle=0deg spread=75.31deg aim=player color=eb5959 sprite=plainball
+note at=10.5233 form=ring from=0.5,0.16 count=1 speed=1.9 angle=663.23deg spread=360deg color=ff6666 sprite=ball
+note at=11 form=stream from=0.5,0.1 count=1 speed=1.8 angle=106.74deg spread=5.73deg color=55e055 sprite=droplet
+note at=11.4767 form=ring from=0.5,0.16 count=2 speed=0.62 angle=0deg spread=360deg color=eb5959 sprite=bigball
+note at=11.5967 form=ring from=0.5,0.16 count=1 speed=1.15 angle=10.31deg spread=360deg color=eb5959 sprite=plainball
+note at=11.9535 form=stream from=0.5,0.1 count=1 speed=1.8 angle=108.34deg spread=5.73deg color=55e055 sprite=droplet
+note at=12.093 form=fan from=0.5,0.16 count=5 speed=2.2046 angle=0deg spread=76.31deg aim=player color=eb5959 sprite=plainball
+note at=12.6395 form=grower from=0.5,0.16 count=7 speed=1.4455 angle=0deg spread=63.03deg aim=player color=eb5959 sprite=plainball curve=0.01
+note at=12.7674 form=grower from=0.5,0.16 count=1 speed=1.4455 angle=0deg spread=63.03deg aim=player color=eb5959 sprite=plainball curve=0.01
+note at=12.907 form=stream from=0.5,0.1 count=1 speed=1.8 angle=108.34deg spread=5.73deg color=55e055 sprite=droplet
+note at=13.3837 form=ring from=0.5,0.16 count=1 speed=0.62 angle=0deg spread=360deg color=eb5959 sprite=bigball
+note at=13.5037 form=ring from=0.5,0.16 count=1 speed=1.15 angle=10.31deg spread=360deg color=eb5959 sprite=plainball
+note at=13.8605 form=stream from=0.5,0.1 count=1 speed=1.8 angle=107.51deg spread=5.73deg color=55e055 sprite=droplet
+note at=14.1744 form=grower from=0.5,0.16 count=7 speed=1.4382 angle=0deg spread=63.03deg aim=player color=eb5959 sprite=plainball curve=0.01
+note at=14.5814 form=ring from=0.5,0.16 count=18 speed=1.615 angle=668.36deg spread=360deg color=55e055 sprite=bigball
+note at=14.7907 form=ring from=0.5,0.16 count=8 speed=1.9 angle=932.19deg spread=360deg color=66ffa3 sprite=ball
+note at=14.814 form=stream from=0.5,0.1 count=1 speed=1.8 angle=107.51deg spread=5.73deg color=55e055 sprite=droplet
+note at=15.2907 form=ring from=0.5,0.16 count=22 speed=0.62 angle=0deg spread=360deg color=eb5959 sprite=bigball
+note at=15.4107 form=ring from=0.5,0.16 count=13 speed=1.15 angle=10.31deg spread=360deg color=eb5959 sprite=plainball
+note at=15.7674 form=stream from=0.5,0.1 count=1 speed=1.8 angle=104.28deg spread=5.73deg color=55e055 sprite=droplet
+note at=16.7209 form=stream from=0.5,0.1 count=1 speed=1.8 angle=104.28deg spread=5.73deg color=55e055 sprite=droplet
+note at=17.0814 form=ring from=0.5,0.16 count=8 speed=1.9 angle=1076.56deg spread=360deg color=ff6666 sprite=ball
+note at=17.1512 form=ring from=0.5,0.16 count=17 speed=1.5763 angle=786.15deg spread=360deg color=55e055 sprite=bigball
+note at=17.1512 form=ring from=0.5,0.16 count=21 speed=0.62 angle=0deg spread=360deg color=eb5959 sprite=bigball
+note at=17.2712 form=ring from=0.5,0.16 count=12 speed=1.15 angle=10.31deg spread=360deg color=eb5959 sprite=plainball
+note at=17.3372 form=ring from=0.5,0.16 count=18 speed=1.6114 angle=794.68deg spread=360deg color=55e055 sprite=bigball
+note at=17.3372 form=ring from=0.5,0.16 count=22 speed=0.62 angle=0deg spread=360deg color=eb5959 sprite=bigball
+note at=17.4572 form=ring from=0.5,0.16 count=13 speed=1.15 angle=10.31deg spread=360deg color=eb5959 sprite=plainball
+note at=17.6744 form=stream from=0.5,0.1 count=1 speed=1.8 angle=107.21deg spread=5.73deg color=55e055 sprite=droplet
+note at=18.5116 form=grower from=0.5,0.16 count=7 speed=1.4356 angle=0deg spread=63.03deg aim=player color=eb5959 sprite=plainball curve=0.01
+note at=18.6279 form=stream from=0.5,0.1 count=1 speed=1.8 angle=107.21deg spread=5.73deg color=55e055 sprite=droplet
+note at=19.1047 form=ring from=0.5,0.16 count=22 speed=0.62 angle=0deg spread=360deg color=eb5959 sprite=bigball
+note at=19.2247 form=ring from=0.5,0.16 count=13 speed=1.15 angle=10.31deg spread=360deg color=eb5959 sprite=plainball
+note at=19.5814 form=stream from=0.5,0.1 count=1 speed=1.8 angle=110.45deg spread=5.73deg color=55e055 sprite=droplet
+note at=19.8721 form=fan from=0.5,0.16 count=5 speed=2.2368 angle=0deg spread=77.63deg aim=player color=eb5959 sprite=plainball
+note at=20.1977 form=grower from=0.5,0.16 count=7 speed=1.4639 angle=0deg spread=63.03deg aim=player color=eb5959 sprite=plainball curve=0.01
+note at=20.5349 form=stream from=0.5,0.1 count=1 speed=1.8 angle=110.45deg spread=5.73deg color=55e055 sprite=droplet
+note at=20.6628 form=fan from=0.5,0.16 count=5 speed=2.2368 angle=0deg spread=77.63deg aim=player color=eb5959 sprite=plainball
+note at=20.6977 form=fan from=0.5,0.16 count=5 speed=2.2368 angle=0deg spread=77.63deg aim=player color=eb5959 sprite=plainball
+note at=21.0116 form=ring from=0.5,0.16 count=23 speed=0.62 angle=0deg spread=360deg color=eb5959 sprite=bigball
+note at=21.1316 form=ring from=0.5,0.16 count=1 speed=1.15 angle=10.31deg spread=360deg color=eb5959 sprite=plainball
+note at=21.4884 form=stream from=0.5,0.1 count=1 speed=1.8 angle=109.49deg spread=5.73deg color=55e055 sprite=droplet
+note at=21.4884 form=ring from=0.5,0.16 count=1 speed=1.9 angle=1354.31deg spread=360deg color=66ffa3 sprite=ball
+note at=21.6861 form=grower from=0.5,0.16 count=7 speed=1.4555 angle=0deg spread=63.03deg aim=player color=eb5959 sprite=plainball curve=0.01
+note at=21.9767 form=ring from=0.5,0.16 count=18 speed=1.6388 angle=1007.34deg spread=360deg color=55e055 sprite=bigball
+note at=22.4419 form=stream from=0.5,0.1 count=1 speed=1.8 angle=109.49deg spread=5.73deg color=55e055 sprite=droplet
+note at=22.6163 form=ring from=0.5,0.16 count=1 speed=1.6388 angle=1036.65deg spread=360deg color=55e055 sprite=bigball
+note at=22.9186 form=ring from=0.5,0.16 count=1 speed=0.62 angle=0deg spread=360deg color=eb5959 sprite=bigball
+note at=23.0233 form=ring from=0.5,0.16 count=1 speed=1.5994 angle=1055.31deg spread=360deg color=55e055 sprite=bigball
+note at=23.0233 form=ring from=0.5,0.16 count=1 speed=0.62 angle=0deg spread=360deg color=eb5959 sprite=bigball
+note at=23.0386 form=ring from=0.5,0.16 count=1 speed=1.15 angle=10.31deg spread=360deg color=eb5959 sprite=plainball
+note at=23.0465 form=grower from=0.5,0.16 count=1 speed=1.4268 angle=0deg spread=63.03deg aim=player color=eb5959 sprite=plainball curve=0.01
+note at=23.0465 form=ring from=0.5,0.16 count=1 speed=0.62 angle=0deg spread=360deg color=eb5959 sprite=bigball
+note at=23.1433 form=ring from=0.5,0.16 count=1 speed=1.15 angle=10.31deg spread=360deg color=eb5959 sprite=plainball
+note at=23.1512 form=grower from=0.5,0.16 count=1 speed=1.4268 angle=0deg spread=63.03deg aim=player color=eb5959 sprite=plainball curve=0.01
+note at=23.1512 form=ring from=0.5,0.16 count=1 speed=0.62 angle=0deg spread=360deg color=eb5959 sprite=bigball
+note at=23.1665 form=ring from=0.5,0.16 count=1 speed=1.15 angle=10.31deg spread=360deg color=eb5959 sprite=plainball
+note at=23.2712 form=ring from=0.5,0.16 count=1 speed=1.15 angle=10.31deg spread=360deg color=eb5959 sprite=plainball
+note at=23.3954 form=stream from=0.5,0.1 count=1 speed=1.8 angle=106.2deg spread=5.73deg color=55e055 sprite=droplet
+note at=23.7558 form=fan from=0.5,0.16 count=5 speed=2.1719 angle=0deg spread=74.97deg aim=player color=eb5959 sprite=plainball
+note at=23.7907 form=fan from=0.5,0.16 count=5 speed=2.1719 angle=0deg spread=74.97deg aim=player color=eb5959 sprite=plainball
+note at=24.3488 form=stream from=0.5,0.1 count=1 speed=1.8 angle=106.2deg spread=5.73deg color=55e055 sprite=droplet
+note at=24.7326 form=ring from=0.5,0.16 count=8 speed=1.9 angle=1558.78deg spread=360deg color=ff6666 sprite=ball
+note at=24.8256 form=ring from=0.5,0.16 count=22 speed=0.62 angle=0deg spread=360deg color=eb5959 sprite=bigball
+note at=24.9456 form=ring from=0.5,0.16 count=12 speed=1.15 angle=10.31deg spread=360deg color=eb5959 sprite=plainball
+note at=25.3023 form=stream from=0.5,0.1 count=1 speed=1.8 angle=106.6deg spread=5.73deg color=55e055 sprite=droplet
+note at=25.6628 form=ring from=0.5,0.16 count=18 speed=1.6041 angle=1176.3deg spread=360deg color=55e055 sprite=bigball
+note at=26.2558 form=stream from=0.5,0.1 count=1 speed=1.8 angle=106.6deg spread=5.73deg color=55e055 sprite=droplet
+note at=26.6628 form=fan from=0.5,0.16 count=5 speed=2.1779 angle=0deg spread=75.22deg aim=player color=eb5959 sprite=plainball
+note at=26.6628 form=ring from=0.5,0.16 count=22 speed=0.62 angle=0deg spread=360deg color=eb5959 sprite=bigball
+note at=26.7326 form=ring from=0.5,0.16 count=22 speed=0.62 angle=0deg spread=360deg color=eb5959 sprite=bigball
+note at=26.7828 form=ring from=0.5,0.16 count=12 speed=1.15 angle=10.31deg spread=360deg color=eb5959 sprite=plainball
+note at=26.8526 form=ring from=0.5,0.16 count=12 speed=1.15 angle=10.31deg spread=360deg color=eb5959 sprite=plainball
+note at=26.9884 form=ring from=0.5,0.16 count=1 speed=1.6085 angle=1237.06deg spread=360deg color=55e055 sprite=bigball
+note at=28.1628 form=stream from=0.5,0.1 count=1 speed=1.8 angle=106.97deg spread=5.73deg color=55e055 sprite=droplet
+note at=28.1744 form=ring from=0.5,0.16 count=8 speed=1.9 angle=1775.7deg spread=360deg color=66ffa3 sprite=ball
+note at=28.6512 form=ring from=0.5,0.16 count=23 speed=0.62 angle=0deg spread=360deg color=eb5959 sprite=bigball
+note at=28.7712 form=ring from=0.5,0.16 count=13 speed=1.15 angle=10.31deg spread=360deg color=eb5959 sprite=plainball
+note at=29.1163 form=stream from=0.5,0.1 count=1 speed=1.8 angle=110.69deg spread=5.73deg color=55e055 sprite=droplet
+note at=29.3256 form=grower from=0.5,0.16 count=7 speed=1.466 angle=0deg spread=63.03deg aim=player color=eb5959 sprite=plainball curve=0.01
+note at=30.0698 form=stream from=0.5,0.1 count=1 speed=1.8 angle=110.69deg spread=5.73deg color=55e055 sprite=droplet
+note at=30.2907 form=ring from=0.5,0.16 count=19 speed=1.6532 angle=1388.42deg spread=360deg color=55e055 sprite=bigball
+note at=30.5581 form=ring from=0.5,0.18 count=20 speed=1.6 angle=1750.85deg spread=360deg color=6161ff sprite=crystal
+note at=30.5581 form=stream from=0.06,0.16 count=3 speed=4.939 angle=25.78deg spread=11.46deg color=5555e0 sprite=rice
+note at=30.5581 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=2276.11deg spread=90deg color=59eb59 sprite=rice
+note at=30.5581 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=2456.11deg spread=90deg color=59eb59 sprite=rice
+note at=30.6081 form=bloom from=0.5,0.18 count=1 speed=1.2 angle=875.43deg spread=360deg color=6161ff sprite=crystal curve=0.02
+note at=30.7907 form=stream from=0.94,0.16 count=1 speed=4.939 angle=154.22deg spread=11.46deg color=5555e0 sprite=rice
+note at=30.7907 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=2293.43deg spread=90deg color=59eb59 sprite=rice
+note at=30.7907 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=2473.43deg spread=90deg color=59eb59 sprite=rice
+note at=30.7965 form=spiral from=0.5,0.16 count=1 speed=2.3521 angle=5816.8deg spread=120deg color=5555e0 sprite=diamond
+note at=31.0233 form=stream from=0.06,0.16 count=1 speed=4.939 angle=25.78deg spread=11.46deg color=5555e0 sprite=rice
+note at=31.125 form=spiral from=0.5,0.16 count=1 speed=2.3521 angle=5875.79deg spread=120deg color=5555e0 sprite=diamond
+note at=31.2674 form=waver from=0.94,0.16 count=2 speed=3.7564 angle=148.49deg spread=20.05deg color=59eb59 sprite=droplet
+note at=31.452 form=spiral from=0.5,0.16 count=3 speed=2.3521 angle=5934.79deg spread=120deg color=5555e0 sprite=diamond
+note at=31.5233 form=ring from=0.5,0.16 count=21 speed=3.0521 angle=3431.68deg spread=360deg color=5555e0 sprite=rice
+note at=31.7442 form=ring from=0.5,0.16 count=1 speed=3.0521 angle=3455.74deg spread=360deg color=5555e0 sprite=rice
+note at=31.75 form=spiral from=0.5,0.16 count=1 speed=2.3521 angle=5993.78deg spread=120deg color=5555e0 sprite=diamond
+note at=31.9884 form=fan from=0.5,0.16 count=1 speed=4.1477 angle=0deg spread=27deg aim=player color=59eb59 sprite=rice
+note at=32.048 form=spiral from=0.5,0.16 count=1 speed=2.3521 angle=6052.77deg spread=120deg color=5555e0 sprite=diamond
+note at=32.1047 form=ring from=0.5,0.16 count=1 speed=3.0521 angle=3494.98deg spread=360deg color=5555e0 sprite=rice
+note at=32.1861 form=ring from=0.5,0.16 count=1 speed=1.9 angle=2028.54deg spread=360deg color=ff6666 sprite=ball
+note at=32.2209 form=stream from=0.06,0.16 count=1 speed=4.939 angle=25.78deg spread=11.46deg color=5555e0 sprite=rice
+note at=32.3372 form=fan from=0.5,0.16 count=1 speed=4.1477 angle=0deg spread=27deg aim=player color=59eb59 sprite=rice
+note at=32.3372 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=2408.62deg spread=90deg color=59eb59 sprite=rice
+note at=32.3372 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=2588.62deg spread=90deg color=59eb59 sprite=rice
+note at=32.375 form=spiral from=0.5,0.16 count=1 speed=2.3521 angle=6111.77deg spread=120deg color=5555e0 sprite=diamond
+note at=32.4651 form=ring from=0.5,0.16 count=1 speed=3.0521 angle=3534.22deg spread=360deg color=5555e0 sprite=rice
+note at=32.4651 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=2418.15deg spread=90deg color=59eb59 sprite=rice
+note at=32.4651 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=2598.15deg spread=90deg color=59eb59 sprite=rice
+note at=32.5581 form=waver from=0.94,0.16 count=1 speed=3.6887 angle=148.49deg spread=20.05deg color=59eb59 sprite=droplet
+note at=32.5581 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=2425.08deg spread=90deg color=59eb59 sprite=rice
+note at=32.5581 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=2605.08deg spread=90deg color=59eb59 sprite=rice
+note at=32.7035 form=spiral from=0.5,0.16 count=1 speed=2.2776 angle=6170.76deg spread=120deg color=5555e0 sprite=diamond
+note at=32.9419 form=fan from=0.5,0.16 count=1 speed=4.0665 angle=0deg spread=26.23deg aim=player color=59eb59 sprite=rice
+note at=33.0015 form=spiral from=0.5,0.16 count=3 speed=2.2776 angle=6229.76deg spread=120deg color=5555e0 sprite=diamond
+note at=33.2994 form=spiral from=0.5,0.16 count=3 speed=2.2776 angle=6288.75deg spread=120deg color=5555e0 sprite=diamond
+note at=33.4186 form=ring from=0.5,0.16 count=20 speed=2.9776 angle=3638.02deg spread=360deg color=5555e0 sprite=rice
+note at=33.625 form=spiral from=0.5,0.16 count=3 speed=2.2776 angle=6347.74deg spread=120deg color=5555e0 sprite=diamond
+note at=33.6512 form=fan from=0.5,0.16 count=8 speed=4.0665 angle=0deg spread=26.23deg aim=player color=59eb59 sprite=rice
+note at=33.7093 form=ring from=0.5,0.16 count=3 speed=2.9776 angle=3669.66deg spread=360deg color=5555e0 sprite=rice
+note at=33.8954 form=fan from=0.5,0.16 count=1 speed=4.0665 angle=0deg spread=26.23deg aim=player color=59eb59 sprite=rice
+note at=33.9549 form=spiral from=0.5,0.16 count=1 speed=2.2776 angle=6406.74deg spread=120deg color=5555e0 sprite=diamond
+note at=34.1279 form=ring from=0.5,0.16 count=1 speed=2.9776 angle=3715.23deg spread=360deg color=5555e0 sprite=rice
+note at=34.2529 form=spiral from=0.5,0.16 count=1 speed=2.2776 angle=6465.73deg spread=120deg color=5555e0 sprite=diamond
+note at=34.3721 form=ring from=0.5,0.16 count=1 speed=2.8775 angle=3741.81deg spread=360deg color=5555e0 sprite=rice
+note at=34.3721 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=2560.19deg spread=90deg color=59eb59 sprite=rice
+note at=34.3721 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=2740.19deg spread=90deg color=59eb59 sprite=rice
+note at=34.5509 form=spiral from=0.5,0.16 count=1 speed=2.1775 angle=6524.73deg spread=120deg color=5555e0 sprite=diamond
+note at=34.6395 form=ring from=0.5,0.16 count=1 speed=1.9 angle=2183.17deg spread=360deg color=66ffa3 sprite=ball
+note at=34.8488 form=fan from=0.5,0.16 count=7 speed=3.9572 angle=0deg spread=25.18deg aim=player color=59eb59 sprite=rice
+note at=34.8488 form=spiral from=0.5,0.16 count=3 speed=2.1775 angle=6583.72deg spread=120deg color=5555e0 sprite=diamond
+note at=35.2064 form=spiral from=0.5,0.16 count=3 speed=2.1775 angle=6642.71deg spread=120deg color=5555e0 sprite=diamond
+note at=35.3256 form=ring from=0.5,0.16 count=19 speed=2.8775 angle=3845.61deg spread=360deg color=5555e0 sprite=rice
+note at=35.3605 form=stream from=0.06,0.16 count=3 speed=4.7168 angle=25.78deg spread=11.46deg color=5555e0 sprite=rice
+note at=35.5044 form=spiral from=0.5,0.16 count=3 speed=2.1775 angle=6701.71deg spread=120deg color=5555e0 sprite=diamond
+note at=35.8023 form=fan from=0.5,0.16 count=7 speed=3.9572 angle=0deg spread=25.18deg aim=player color=59eb59 sprite=rice
+note at=35.8023 form=spiral from=0.5,0.16 count=3 speed=2.1775 angle=6760.7deg spread=120deg color=5555e0 sprite=diamond
+note at=36.1003 form=spiral from=0.5,0.16 count=3 speed=2.1775 angle=6819.7deg spread=120deg color=5555e0 sprite=diamond
+note at=36.2326 form=ring from=0.5,0.16 count=19 speed=2.8775 angle=3944.35deg spread=360deg color=5555e0 sprite=rice
+note at=36.2326 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=2698.76deg spread=90deg color=59eb59 sprite=rice
+note at=36.2326 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=2878.76deg spread=90deg color=59eb59 sprite=rice
+note at=36.2791 form=ring from=0.5,0.16 count=1 speed=2.8775 angle=3949.41deg spread=360deg color=5555e0 sprite=rice
+note at=36.2791 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=2702.23deg spread=90deg color=59eb59 sprite=rice
+note at=36.2791 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=2882.23deg spread=90deg color=59eb59 sprite=rice
+note at=36.4579 form=spiral from=0.5,0.16 count=1 speed=2.2673 angle=6878.69deg spread=120deg color=5555e0 sprite=diamond
+note at=36.5 form=ring from=0.5,0.16 count=1 speed=2.9673 angle=3973.46deg spread=360deg color=5555e0 sprite=rice
+note at=36.5 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=2718.68deg spread=90deg color=59eb59 sprite=rice
+note at=36.5 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=2898.69deg spread=90deg color=59eb59 sprite=rice
+note at=36.7558 form=fan from=0.5,0.16 count=8 speed=4.0553 angle=0deg spread=26.12deg aim=player color=59eb59 sprite=rice
+note at=36.7558 form=spiral from=0.5,0.16 count=3 speed=2.2673 angle=6937.68deg spread=120deg color=5555e0 sprite=diamond
+note at=37.0538 form=spiral from=0.5,0.16 count=3 speed=2.2673 angle=6996.68deg spread=120deg color=5555e0 sprite=diamond
+note at=37.2326 form=ring from=0.5,0.16 count=20 speed=2.9673 angle=4053.21deg spread=360deg color=5555e0 sprite=rice
+note at=37.3518 form=spiral from=0.5,0.16 count=3 speed=2.2673 angle=7055.67deg spread=120deg color=5555e0 sprite=diamond
+note at=37.4651 form=ring from=0.5,0.16 count=20 speed=2.9673 angle=4078.53deg spread=360deg color=5555e0 sprite=rice
+note at=37.7093 form=fan from=0.5,0.16 count=8 speed=4.0553 angle=0deg spread=26.12deg aim=player color=59eb59 sprite=rice
+note at=37.7093 form=spiral from=0.5,0.16 count=3 speed=2.2673 angle=7114.67deg spread=120deg color=5555e0 sprite=diamond
+note at=37.8256 form=fan from=0.5,0.16 count=8 speed=4.0553 angle=0deg spread=26.12deg aim=player color=59eb59 sprite=rice
+note at=37.9419 form=ring from=0.5,0.16 count=20 speed=2.9673 angle=4130.43deg spread=360deg color=5555e0 sprite=rice
+note at=37.9768 form=ring from=0.5,0.16 count=1 speed=2.9673 angle=4134.22deg spread=360deg color=5555e0 sprite=rice
+note at=37.9768 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=2828.68deg spread=90deg color=59eb59 sprite=rice
+note at=37.9768 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=3008.68deg spread=90deg color=59eb59 sprite=rice
+note at=38.0073 form=spiral from=0.5,0.16 count=1 speed=2.2673 angle=7173.66deg spread=120deg color=5555e0 sprite=diamond
+note at=38.1861 form=ring from=0.5,0.16 count=1 speed=2.9303 angle=4157.01deg spread=360deg color=5555e0 sprite=rice
+note at=38.1861 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=2844.27deg spread=90deg color=59eb59 sprite=rice
+note at=38.1861 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=3024.27deg spread=90deg color=59eb59 sprite=rice
+note at=38.3052 form=spiral from=0.5,0.16 count=1 speed=2.2303 angle=7232.65deg spread=120deg color=5555e0 sprite=diamond
+note at=38.3721 form=fan from=0.5,0.16 count=1 speed=4.0149 angle=0deg spread=25.73deg aim=player color=59eb59 sprite=rice
+note at=38.3721 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=2858.13deg spread=90deg color=59eb59 sprite=rice
+note at=38.3721 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=3038.13deg spread=90deg color=59eb59 sprite=rice
+note at=38.6032 form=spiral from=0.5,0.16 count=3 speed=2.2303 angle=7291.65deg spread=120deg color=5555e0 sprite=diamond
+note at=38.6628 form=fan from=0.5,0.16 count=8 speed=4.0149 angle=0deg spread=25.73deg aim=player color=59eb59 sprite=rice
+note at=38.9608 form=spiral from=0.5,0.16 count=3 speed=2.2303 angle=7350.64deg spread=120deg color=5555e0 sprite=diamond
+note at=39.1395 form=ring from=0.5,0.16 count=20 speed=2.9303 angle=4260.81deg spread=360deg color=5555e0 sprite=rice
+note at=39.2442 form=ring from=0.5,0.16 count=20 speed=2.9303 angle=4272.2deg spread=360deg color=5555e0 sprite=rice
+note at=39.2587 form=spiral from=0.5,0.16 count=3 speed=2.2303 angle=7409.64deg spread=120deg color=5555e0 sprite=diamond
+note at=39.3837 form=ring from=0.5,0.16 count=20 speed=2.9303 angle=4287.39deg spread=360deg color=5555e0 sprite=rice
+note at=39.5567 form=spiral from=0.5,0.16 count=3 speed=2.2303 angle=7468.63deg spread=120deg color=5555e0 sprite=diamond
+note at=39.6163 form=fan from=0.5,0.16 count=8 speed=4.0149 angle=0deg spread=25.73deg aim=player color=59eb59 sprite=rice
+note at=39.8547 form=spiral from=0.5,0.16 count=3 speed=2.2303 angle=7527.62deg spread=120deg color=5555e0 sprite=diamond
+note at=40.093 form=ring from=0.5,0.16 count=20 speed=2.9303 angle=4364.61deg spread=360deg color=5555e0 sprite=rice
+note at=40.093 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=2986.31deg spread=90deg color=59eb59 sprite=rice
+note at=40.093 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=3166.31deg spread=90deg color=59eb59 sprite=rice
+note at=40.2122 form=spiral from=0.5,0.16 count=3 speed=2.1931 angle=7586.62deg spread=120deg color=5555e0 sprite=diamond
+note at=40.5102 form=spiral from=0.5,0.16 count=3 speed=2.1931 angle=7645.61deg spread=120deg color=5555e0 sprite=diamond
+note at=40.5698 form=fan from=0.5,0.16 count=8 speed=3.9743 angle=0deg spread=25.35deg aim=player color=59eb59 sprite=rice
+note at=40.8081 form=spiral from=0.5,0.16 count=3 speed=2.1931 angle=7704.6deg spread=120deg color=5555e0 sprite=diamond
+note at=40.9884 form=fan from=0.5,0.16 count=8 speed=3.9743 angle=0deg spread=25.35deg aim=player color=59eb59 sprite=rice
+note at=41.0116 form=ring from=0.5,0.16 count=8 speed=1.9 angle=2584.77deg spread=360deg color=ff6666 sprite=ball
+note at=41.0465 form=ring from=0.5,0.16 count=19 speed=2.8931 angle=4468.4deg spread=360deg color=5555e0 sprite=rice
+note at=41.1061 form=spiral from=0.5,0.16 count=1 speed=2.1931 angle=7763.6deg spread=120deg color=5555e0 sprite=diamond
+note at=41.2791 form=ring from=0.5,0.16 count=19 speed=2.8931 angle=4493.72deg spread=360deg color=5555e0 sprite=rice
+note at=41.4637 form=spiral from=0.5,0.16 count=1 speed=2.1931 angle=7822.59deg spread=120deg color=5555e0 sprite=diamond
+note at=41.5233 form=fan from=0.5,0.16 count=8 speed=3.9743 angle=0deg spread=25.35deg aim=player color=59eb59 sprite=rice
+note at=41.7616 form=spiral from=0.5,0.16 count=3 speed=2.1931 angle=7881.59deg spread=120deg color=5555e0 sprite=diamond
+note at=41.7674 form=ring from=0.5,0.16 count=19 speed=2.8931 angle=4546.89deg spread=360deg color=5555e0 sprite=rice
+note at=41.7674 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=3111.03deg spread=90deg color=59eb59 sprite=rice
+note at=41.7674 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=3291.03deg spread=90deg color=59eb59 sprite=rice
+note at=41.907 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=3121.42deg spread=90deg color=59eb59 sprite=rice
+note at=41.907 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=3301.42deg spread=90deg color=59eb59 sprite=rice
+note at=42 form=ring from=0.5,0.16 count=19 speed=2.902 angle=4572.2deg spread=360deg color=5555e0 sprite=rice
+note at=42 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=3128.35deg spread=90deg color=59eb59 sprite=rice
+note at=42 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=3308.35deg spread=90deg color=59eb59 sprite=rice
+note at=42.0596 form=spiral from=0.5,0.16 count=1 speed=2.202 angle=7940.58deg spread=120deg color=5555e0 sprite=diamond
+note at=42.3576 form=spiral from=0.5,0.16 count=1 speed=2.202 angle=7999.57deg spread=120deg color=5555e0 sprite=diamond
+note at=42.3721 form=fan from=0.5,0.16 count=1 speed=3.984 angle=0deg spread=25.44deg aim=player color=59eb59 sprite=rice
+note at=42.4768 form=fan from=0.5,0.16 count=1 speed=3.984 angle=0deg spread=25.44deg aim=player color=59eb59 sprite=rice
+note at=42.6875 form=spiral from=0.5,0.16 count=3 speed=2.202 angle=8058.57deg spread=120deg color=5555e0 sprite=diamond
+note at=42.6977 form=fan from=0.5,0.16 count=1 speed=3.984 angle=0deg spread=25.44deg aim=player color=59eb59 sprite=rice
+note at=42.9535 form=ring from=0.5,0.16 count=19 speed=2.902 angle=4676deg spread=360deg color=5555e0 sprite=rice
+note at=43.0131 form=spiral from=0.5,0.16 count=1 speed=2.202 angle=8117.56deg spread=120deg color=5555e0 sprite=diamond
+note at=43.1977 form=ring from=0.5,0.16 count=19 speed=2.902 angle=4702.58deg spread=360deg color=5555e0 sprite=rice
+note at=43.3111 form=spiral from=0.5,0.16 count=3 speed=2.202 angle=8176.56deg spread=120deg color=5555e0 sprite=diamond
+note at=43.4302 form=fan from=0.5,0.16 count=8 speed=3.984 angle=0deg spread=25.44deg aim=player color=59eb59 sprite=rice
+note at=43.609 form=spiral from=0.5,0.16 count=3 speed=2.202 angle=8235.55deg spread=120deg color=5555e0 sprite=diamond
+note at=43.6512 form=ring from=0.5,0.16 count=19 speed=2.902 angle=4751.95deg spread=360deg color=5555e0 sprite=rice
+note at=43.907 form=ring from=0.5,0.16 count=20 speed=2.9983 angle=4779.8deg spread=360deg color=5555e0 sprite=rice
+note at=43.907 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=3270.39deg spread=90deg color=59eb59 sprite=rice
+note at=43.907 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=3450.39deg spread=90deg color=59eb59 sprite=rice
+note at=43.9375 form=spiral from=0.5,0.16 count=1 speed=2.2983 angle=8294.54deg spread=120deg color=5555e0 sprite=diamond
+note at=44.2645 form=spiral from=0.5,0.16 count=3 speed=2.2983 angle=8353.54deg spread=120deg color=5555e0 sprite=diamond
+note at=44.3837 form=fan from=0.5,0.16 count=8 speed=4.0891 angle=0deg spread=26.44deg aim=player color=59eb59 sprite=rice
+note at=44.5625 form=spiral from=0.5,0.16 count=3 speed=2.2983 angle=8412.53deg spread=120deg color=5555e0 sprite=diamond
+note at=44.6395 form=fan from=0.5,0.16 count=8 speed=4.0891 angle=0deg spread=26.44deg aim=player color=59eb59 sprite=rice
+note at=44.8605 form=ring from=0.5,0.16 count=20 speed=2.9983 angle=4883.6deg spread=360deg color=5555e0 sprite=rice
+note at=44.8605 form=spiral from=0.5,0.16 count=1 speed=2.2983 angle=8471.52deg spread=120deg color=5555e0 sprite=diamond
+note at=45.0581 form=ring from=0.5,0.16 count=1 speed=2.9983 angle=4905.12deg spread=360deg color=5555e0 sprite=rice
+note at=45.1047 form=ring from=0.5,0.16 count=20 speed=2.9983 angle=4910.18deg spread=360deg color=5555e0 sprite=rice
+note at=45.1875 form=spiral from=0.5,0.16 count=1 speed=2.2983 angle=8530.52deg spread=120deg color=5555e0 sprite=diamond
+note at=45.3372 form=fan from=0.5,0.16 count=1 speed=4.0891 angle=0deg spread=26.44deg aim=player color=59eb59 sprite=rice
+note at=45.516 form=spiral from=0.5,0.16 count=1 speed=2.2983 angle=8589.51deg spread=120deg color=5555e0 sprite=diamond
+note at=45.5814 form=ring from=0.5,0.16 count=1 speed=2.9983 angle=4962.08deg spread=360deg color=5555e0 sprite=rice
+note at=45.5814 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=3395.11deg spread=90deg color=59eb59 sprite=rice
+note at=45.5814 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=3575.11deg spread=90deg color=59eb59 sprite=rice
+note at=45.814 form=ring from=0.5,0.16 count=1 speed=2.9191 angle=4987.4deg spread=360deg color=5555e0 sprite=rice
+note at=45.814 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=3412.43deg spread=90deg color=59eb59 sprite=rice
+note at=45.814 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=3592.43deg spread=90deg color=59eb59 sprite=rice
+note at=45.814 form=spiral from=0.5,0.16 count=1 speed=2.2983 angle=8648.51deg spread=120deg color=5555e0 sprite=diamond
+note at=45.9768 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=3424.56deg spread=90deg color=59eb59 sprite=rice
+note at=45.9768 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=3604.56deg spread=90deg color=59eb59 sprite=rice
+note at=46.1119 form=spiral from=0.5,0.16 count=3 speed=2.2191 angle=8707.5deg spread=120deg color=5555e0 sprite=diamond
+note at=46.2907 form=fan from=0.5,0.16 count=8 speed=4.0026 angle=0deg spread=25.62deg aim=player color=59eb59 sprite=rice
+note at=46.4375 form=spiral from=0.5,0.16 count=3 speed=2.2191 angle=8766.49deg spread=120deg color=5555e0 sprite=diamond
+note at=46.7674 form=fan from=0.5,0.16 count=8 speed=4.0026 angle=0deg spread=25.62deg aim=player color=59eb59 sprite=rice
+note at=46.7674 form=spiral from=0.5,0.16 count=3 speed=2.2191 angle=8825.49deg spread=120deg color=5555e0 sprite=diamond
+note at=47.0116 form=ring from=0.5,0.16 count=20 speed=2.9191 angle=5117.78deg spread=360deg color=5555e0 sprite=rice
+note at=47.0654 form=spiral from=0.5,0.16 count=3 speed=2.2191 angle=8884.48deg spread=120deg color=5555e0 sprite=diamond
+note at=47.093 form=ring from=0.5,0.16 count=8 speed=1.9 angle=2968.06deg spread=360deg color=ff6666 sprite=ball
+note at=47.2442 form=fan from=0.5,0.16 count=8 speed=4.0026 angle=0deg spread=25.62deg aim=player color=59eb59 sprite=rice
+note at=47.3634 form=spiral from=0.5,0.16 count=3 speed=2.2191 angle=8943.48deg spread=120deg color=5555e0 sprite=diamond
+note at=47.6613 form=spiral from=0.5,0.16 count=3 speed=2.2191 angle=9002.47deg spread=120deg color=5555e0 sprite=diamond
+note at=47.7209 form=ring from=0.5,0.18 count=20 speed=1.6 angle=2734.21deg spread=360deg color=ff6161 sprite=crystal
+note at=47.7209 form=fan from=0.93,0.18 count=7 speed=3.2997 angle=148.49deg spread=65.88deg aim=player color=5959eb sprite=thickrice
+note at=47.7209 form=fan from=0.5,0.16 count=5 speed=3.0997 angle=0deg spread=31.51deg color=5959eb sprite=ball
+note at=47.7209 form=fan from=0.5,0.16 count=5 speed=3.0997 angle=180deg spread=31.51deg color=5959eb sprite=ball
+note at=47.7709 form=bloom from=0.5,0.18 count=6 speed=1.2 angle=1367.1deg spread=360deg color=ff6161 sprite=crystal curve=0.02
+note at=48.1977 form=stream from=0.95,0.19 count=1 speed=4.4797 angle=151.35deg spread=6.88deg color=e05555 sprite=rice
+note at=48.1977 form=stream from=0.05,0.19 count=1 speed=4.4797 angle=28.65deg spread=6.88deg color=e05555 sprite=rice
+note at=48.6744 form=stream from=0.05,0.24 count=1 speed=4.4797 angle=28.65deg spread=6.88deg color=e05555 sprite=rice
+note at=48.6744 form=stream from=0.95,0.24 count=1 speed=4.4797 angle=151.35deg spread=6.88deg color=e05555 sprite=rice
+note at=48.9186 form=stream from=0.95,0.14 count=1 speed=4.4797 angle=151.35deg spread=6.88deg color=e05555 sprite=rice
+note at=48.9186 form=stream from=0.05,0.14 count=1 speed=4.4797 angle=28.65deg spread=6.88deg color=e05555 sprite=rice
+note at=49.093 form=ring from=0.5,0.16 count=8 speed=1.9 angle=3094.11deg spread=360deg color=66ffa3 sprite=ball
+note at=49.1512 form=stream from=0.05,0.19 count=1 speed=4.4797 angle=28.65deg spread=6.88deg color=e05555 sprite=rice
+note at=49.1512 form=stream from=0.95,0.19 count=1 speed=4.4797 angle=151.35deg spread=6.88deg color=e05555 sprite=rice
+note at=49.6279 form=stream from=0.95,0.24 count=1 speed=4.394 angle=151.35deg spread=6.88deg color=e05555 sprite=rice
+note at=49.6279 form=stream from=0.05,0.24 count=1 speed=4.394 angle=28.65deg spread=6.88deg color=e05555 sprite=rice
+note at=49.6279 form=fan from=0.5,0.16 count=5 speed=3.0284 angle=0deg spread=31.51deg color=5959eb sprite=ball
+note at=49.6279 form=fan from=0.5,0.16 count=5 speed=3.0284 angle=180deg spread=31.51deg color=5959eb sprite=ball
+note at=49.8954 form=fan from=0.07,0.2 count=7 speed=2.8284 angle=31.51deg spread=28.65deg color=e05555 sprite=ball
+note at=49.8954 form=fan from=0.93,0.2 count=7 speed=2.8284 angle=148.49deg spread=28.65deg color=5959eb sprite=ball
+note at=50.1047 form=stream from=0.95,0.19 count=1 speed=4.394 angle=151.35deg spread=6.88deg color=e05555 sprite=rice
+note at=50.1047 form=stream from=0.05,0.19 count=1 speed=4.394 angle=28.65deg spread=6.88deg color=e05555 sprite=rice
+note at=50.5814 form=stream from=0.05,0.24 count=1 speed=4.394 angle=28.65deg spread=6.88deg color=e05555 sprite=rice
+note at=50.5814 form=stream from=0.95,0.24 count=1 speed=4.394 angle=151.35deg spread=6.88deg color=e05555 sprite=rice
+note at=50.8256 form=stream from=0.95,0.14 count=1 speed=4.394 angle=151.35deg spread=6.88deg color=e05555 sprite=rice
+note at=50.8256 form=stream from=0.05,0.14 count=1 speed=4.394 angle=28.65deg spread=6.88deg color=e05555 sprite=rice
+note at=51.0581 form=stream from=0.05,0.19 count=1 speed=4.394 angle=28.65deg spread=6.88deg color=e05555 sprite=rice
+note at=51.0581 form=stream from=0.95,0.19 count=1 speed=4.394 angle=151.35deg spread=6.88deg color=e05555 sprite=rice
+note at=51.5349 form=stream from=0.95,0.24 count=1 speed=4.437 angle=151.35deg spread=6.88deg color=e05555 sprite=rice
+note at=51.5349 form=stream from=0.05,0.24 count=1 speed=4.437 angle=28.65deg spread=6.88deg color=e05555 sprite=rice
+note at=51.5349 form=fan from=0.5,0.16 count=5 speed=3.0642 angle=0deg spread=31.51deg color=5959eb sprite=ball
+note at=51.5349 form=fan from=0.5,0.16 count=5 speed=3.0642 angle=180deg spread=31.51deg color=5959eb sprite=ball
+note at=52.0116 form=stream from=0.05,0.14 count=1 speed=4.437 angle=28.65deg spread=6.88deg color=e05555 sprite=rice
+note at=52.0116 form=stream from=0.95,0.14 count=1 speed=4.437 angle=151.35deg spread=6.88deg color=e05555 sprite=rice
+note at=52.5 form=stream from=0.95,0.19 count=1 speed=4.437 angle=151.35deg spread=6.88deg color=e05555 sprite=rice
+note at=52.5 form=stream from=0.05,0.19 count=1 speed=4.437 angle=28.65deg spread=6.88deg color=e05555 sprite=rice
+note at=52.6395 form=fan from=0.93,0.18 count=7 speed=3.2642 angle=148.49deg spread=64.86deg aim=player color=5959eb sprite=thickrice
+note at=52.7326 form=stream from=0.95,0.14 count=1 speed=4.437 angle=151.35deg spread=6.88deg color=e05555 sprite=rice
+note at=52.7326 form=stream from=0.05,0.14 count=1 speed=4.437 angle=28.65deg spread=6.88deg color=e05555 sprite=rice
+note at=52.9651 form=stream from=0.05,0.19 count=1 speed=4.437 angle=28.65deg spread=6.88deg color=e05555 sprite=rice
+note at=52.9651 form=stream from=0.95,0.19 count=1 speed=4.437 angle=151.35deg spread=6.88deg color=e05555 sprite=rice
+note at=53.3605 form=fan from=0.5,0.16 count=5 speed=3.0642 angle=0deg spread=31.51deg color=5959eb sprite=ball
+note at=53.3605 form=fan from=0.5,0.16 count=5 speed=3.0642 angle=180deg spread=31.51deg color=5959eb sprite=ball
+note at=53.4419 form=stream from=0.05,0.14 count=1 speed=4.4453 angle=28.65deg spread=6.88deg color=e05555 sprite=rice
+note at=53.4419 form=stream from=0.95,0.14 count=1 speed=4.4453 angle=151.35deg spread=6.88deg color=e05555 sprite=rice
+note at=53.4419 form=fan from=0.5,0.16 count=5 speed=3.0711 angle=0deg spread=31.51deg color=5959eb sprite=ball
+note at=53.4419 form=fan from=0.5,0.16 count=5 speed=3.0711 angle=180deg spread=31.51deg color=5959eb sprite=ball
+note at=53.9186 form=stream from=0.95,0.19 count=1 speed=4.4453 angle=151.35deg spread=6.88deg color=e05555 sprite=rice
+note at=53.9186 form=stream from=0.05,0.19 count=1 speed=4.4453 angle=28.65deg spread=6.88deg color=e05555 sprite=rice
+note at=54.3721 form=fan from=0.93,0.18 count=7 speed=3.2711 angle=148.49deg spread=65.06deg aim=player color=5959eb sprite=thickrice
+note at=54.3954 form=stream from=0.95,0.14 count=1 speed=4.4453 angle=151.35deg spread=6.88deg color=e05555 sprite=rice
+note at=54.3954 form=stream from=0.05,0.14 count=1 speed=4.4453 angle=28.65deg spread=6.88deg color=e05555 sprite=rice
+note at=54.4302 form=fan from=0.93,0.18 count=7 speed=3.2711 angle=148.49deg spread=65.06deg aim=player color=5959eb sprite=thickrice
+note at=54.5465 form=fan from=0.07,0.18 count=7 speed=3.2711 angle=31.51deg spread=65.06deg aim=player color=5959eb sprite=thickrice
+note at=54.6395 form=stream from=0.05,0.14 count=1 speed=4.4453 angle=28.65deg spread=6.88deg color=e05555 sprite=rice
+note at=54.6395 form=stream from=0.95,0.14 count=1 speed=4.4453 angle=151.35deg spread=6.88deg color=e05555 sprite=rice
+note at=54.8721 form=stream from=0.95,0.19 count=1 speed=4.4453 angle=151.35deg spread=6.88deg color=e05555 sprite=rice
+note at=54.8721 form=stream from=0.05,0.19 count=1 speed=4.4453 angle=28.65deg spread=6.88deg color=e05555 sprite=rice
+note at=55.1977 form=fan from=0.93,0.18 count=7 speed=3.2711 angle=148.49deg spread=65.06deg aim=player color=5959eb sprite=thickrice
+note at=55.1977 form=fan from=0.5,0.16 count=5 speed=3.0711 angle=0deg spread=31.51deg color=5959eb sprite=ball
+note at=55.1977 form=fan from=0.5,0.16 count=5 speed=3.0711 angle=180deg spread=31.51deg color=5959eb sprite=ball
+note at=55.2442 form=ring from=0.5,0.16 count=8 speed=1.9 angle=3481.79deg spread=360deg color=ff6666 sprite=ball
+note at=55.3488 form=stream from=0.95,0.14 count=1 speed=4.4046 angle=151.35deg spread=6.88deg color=e05555 sprite=rice
+note at=55.3488 form=stream from=0.05,0.14 count=1 speed=4.4046 angle=28.65deg spread=6.88deg color=e05555 sprite=rice
+note at=55.3488 form=fan from=0.5,0.16 count=5 speed=3.0371 angle=0deg spread=31.51deg color=5959eb sprite=ball
+note at=55.3488 form=fan from=0.5,0.16 count=5 speed=3.0371 angle=180deg spread=31.51deg color=5959eb sprite=ball
+note at=55.8256 form=stream from=0.05,0.19 count=1 speed=4.4046 angle=28.65deg spread=6.88deg color=e05555 sprite=rice
+note at=55.8256 form=stream from=0.95,0.19 count=1 speed=4.4046 angle=151.35deg spread=6.88deg color=e05555 sprite=rice
+note at=56.3023 form=stream from=0.95,0.24 count=1 speed=4.4046 angle=151.35deg spread=6.88deg color=e05555 sprite=rice
+note at=56.3023 form=stream from=0.05,0.24 count=1 speed=4.4046 angle=28.65deg spread=6.88deg color=e05555 sprite=rice
+note at=56.5465 form=stream from=0.05,0.14 count=1 speed=4.4046 angle=28.65deg spread=6.88deg color=e05555 sprite=rice
+note at=56.5465 form=stream from=0.95,0.14 count=1 speed=4.4046 angle=151.35deg spread=6.88deg color=e05555 sprite=rice
+note at=56.7791 form=stream from=0.95,0.19 count=1 speed=4.4046 angle=151.35deg spread=6.88deg color=e05555 sprite=rice
+note at=56.7791 form=stream from=0.05,0.19 count=1 speed=4.4046 angle=28.65deg spread=6.88deg color=e05555 sprite=rice
+note at=57.2558 form=stream from=0.05,0.24 count=1 speed=4.5271 angle=28.65deg spread=6.88deg color=e05555 sprite=rice
+note at=57.2558 form=stream from=0.95,0.24 count=1 speed=4.5271 angle=151.35deg spread=6.88deg color=e05555 sprite=rice
+note at=57.2558 form=fan from=0.5,0.16 count=5 speed=3.1392 angle=0deg spread=31.51deg color=5959eb sprite=ball
+note at=57.2558 form=fan from=0.5,0.16 count=5 speed=3.1392 angle=180deg spread=31.51deg color=5959eb sprite=ball
+note at=57.7326 form=stream from=0.95,0.14 count=1 speed=4.5271 angle=151.35deg spread=6.88deg color=e05555 sprite=rice
+note at=57.7326 form=stream from=0.05,0.14 count=1 speed=4.5271 angle=28.65deg spread=6.88deg color=e05555 sprite=rice
+note at=57.8721 form=fan from=0.93,0.18 count=7 speed=3.3392 angle=148.49deg spread=67.01deg aim=player color=5959eb sprite=thickrice
+note at=57.9302 form=fan from=0.07,0.2 count=7 speed=2.9392 angle=31.51deg spread=28.65deg color=e05555 sprite=ball
+note at=57.9302 form=fan from=0.93,0.2 count=7 speed=2.9392 angle=148.49deg spread=28.65deg color=5959eb sprite=ball
+note at=58.0349 form=fan from=0.93,0.18 count=7 speed=3.3392 angle=148.49deg spread=67.01deg aim=player color=5959eb sprite=thickrice
+note at=58.1047 form=fan from=0.07,0.2 count=7 speed=2.9392 angle=31.51deg spread=28.65deg color=e05555 sprite=ball
+note at=58.1047 form=fan from=0.93,0.2 count=7 speed=2.9392 angle=148.49deg spread=28.65deg color=5959eb sprite=ball
+note at=58.2209 form=stream from=0.05,0.24 count=1 speed=4.5271 angle=28.65deg spread=6.88deg color=e05555 sprite=rice
+note at=58.2209 form=stream from=0.95,0.24 count=1 speed=4.5271 angle=151.35deg spread=6.88deg color=e05555 sprite=rice
+note at=58.2558 form=fan from=0.07,0.18 count=7 speed=3.3392 angle=31.51deg spread=67.01deg aim=player color=5959eb sprite=thickrice
+note at=58.4302 form=fan from=0.93,0.18 count=7 speed=3.3392 angle=148.49deg spread=67.01deg aim=player color=5959eb sprite=thickrice
+note at=58.4535 form=stream from=0.95,0.24 count=1 speed=4.5271 angle=151.35deg spread=6.88deg color=e05555 sprite=rice
+note at=58.4535 form=stream from=0.05,0.24 count=1 speed=4.5271 angle=28.65deg spread=6.88deg color=e05555 sprite=rice
+note at=58.593 form=fan from=0.93,0.18 count=7 speed=3.3392 angle=148.49deg spread=67.01deg aim=player color=5959eb sprite=thickrice
+note at=58.6861 form=stream from=0.95,0.19 count=1 speed=4.5271 angle=151.35deg spread=6.88deg color=e05555 sprite=rice
+note at=58.6861 form=stream from=0.05,0.19 count=1 speed=4.5271 angle=28.65deg spread=6.88deg color=e05555 sprite=rice
+note at=58.9186 form=fan from=0.07,0.2 count=7 speed=2.9392 angle=31.51deg spread=28.65deg color=e05555 sprite=ball
+note at=58.9186 form=fan from=0.93,0.2 count=7 speed=2.9392 angle=148.49deg spread=28.65deg color=5959eb sprite=ball
+note at=59.1744 form=stream from=0.95,0.14 count=1 speed=4.4711 angle=151.35deg spread=6.88deg color=e05555 sprite=rice
+note at=59.1744 form=stream from=0.05,0.14 count=1 speed=4.4711 angle=28.65deg spread=6.88deg color=e05555 sprite=rice
+note at=59.1744 form=fan from=0.5,0.16 count=5 speed=3.0926 angle=0deg spread=31.51deg color=5959eb sprite=ball
+note at=59.1744 form=fan from=0.5,0.16 count=5 speed=3.0926 angle=180deg spread=31.51deg color=5959eb sprite=ball
+note at=59.6395 form=stream from=0.05,0.19 count=1 speed=4.4711 angle=28.65deg spread=6.88deg color=e05555 sprite=rice
+note at=59.6395 form=stream from=0.95,0.19 count=1 speed=4.4711 angle=151.35deg spread=6.88deg color=e05555 sprite=rice
+note at=60.1279 form=stream from=0.95,0.24 count=1 speed=4.4711 angle=151.35deg spread=6.88deg color=e05555 sprite=rice
+note at=60.1279 form=stream from=0.05,0.24 count=1 speed=4.4711 angle=28.65deg spread=6.88deg color=e05555 sprite=rice
+note at=60.2674 form=fan from=0.93,0.18 count=7 speed=3.2926 angle=148.49deg spread=65.68deg aim=player color=5959eb sprite=thickrice
+note at=60.3605 form=stream from=0.95,0.19 count=1 speed=4.4711 angle=151.35deg spread=6.88deg color=e05555 sprite=rice
+note at=60.3605 form=stream from=0.05,0.19 count=1 speed=4.4711 angle=28.65deg spread=6.88deg color=e05555 sprite=rice
+note at=60.593 form=stream from=0.05,0.24 count=1 speed=4.4711 angle=28.65deg spread=6.88deg color=e05555 sprite=rice
+note at=60.593 form=stream from=0.95,0.24 count=1 speed=4.4711 angle=151.35deg spread=6.88deg color=e05555 sprite=rice
+note at=60.7209 form=fan from=0.07,0.2 count=7 speed=2.8926 angle=31.51deg spread=28.65deg color=e05555 sprite=ball
+note at=60.7209 form=fan from=0.93,0.2 count=7 speed=2.8926 angle=148.49deg spread=28.65deg color=5959eb sprite=ball
+note at=60.8488 form=fan from=0.93,0.18 count=7 speed=3.2926 angle=148.49deg spread=65.68deg aim=player color=5959eb sprite=thickrice
+note at=60.8488 form=fan from=0.5,0.16 count=5 speed=3.0926 angle=0deg spread=31.51deg color=5959eb sprite=ball
+note at=60.8488 form=fan from=0.5,0.16 count=5 speed=3.0926 angle=180deg spread=31.51deg color=5959eb sprite=ball
+note at=61.0698 form=stream from=0.95,0.24 count=1 speed=4.4862 angle=151.35deg spread=6.88deg color=e05555 sprite=rice
+note at=61.0698 form=stream from=0.05,0.24 count=1 speed=4.4862 angle=28.65deg spread=6.88deg color=e05555 sprite=rice
+note at=61.0698 form=fan from=0.5,0.16 count=5 speed=3.1052 angle=0deg spread=31.51deg color=5959eb sprite=ball
+note at=61.0698 form=fan from=0.5,0.16 count=5 speed=3.1052 angle=180deg spread=31.51deg color=5959eb sprite=ball
+note at=61.2791 form=fan from=0.93,0.18 count=7 speed=3.3052 angle=148.49deg spread=66.04deg aim=player color=5959eb sprite=thickrice
+note at=61.2791 form=fan from=0.5,0.16 count=5 speed=3.1052 angle=0deg spread=31.51deg color=5959eb sprite=ball
+note at=61.2791 form=fan from=0.5,0.16 count=5 speed=3.1052 angle=180deg spread=31.51deg color=5959eb sprite=ball
+note at=61.3954 form=fan from=0.07,0.2 count=7 speed=2.9052 angle=31.51deg spread=28.65deg color=e05555 sprite=ball
+note at=61.3954 form=fan from=0.93,0.2 count=7 speed=2.9052 angle=148.49deg spread=28.65deg color=5959eb sprite=ball
+note at=61.5581 form=stream from=0.05,0.24 count=1 speed=4.4862 angle=28.65deg spread=6.88deg color=e05555 sprite=rice
+note at=61.5581 form=stream from=0.95,0.24 count=1 speed=4.4862 angle=151.35deg spread=6.88deg color=e05555 sprite=rice
+note at=61.7791 form=fan from=0.07,0.2 count=7 speed=2.9052 angle=31.51deg spread=28.65deg color=e05555 sprite=ball
+note at=61.7791 form=fan from=0.93,0.2 count=7 speed=2.9052 angle=148.49deg spread=28.65deg color=5959eb sprite=ball
+note at=62.0349 form=stream from=0.05,0.19 count=1 speed=4.4862 angle=28.65deg spread=6.88deg color=e05555 sprite=rice
+note at=62.0349 form=stream from=0.95,0.19 count=1 speed=4.4862 angle=151.35deg spread=6.88deg color=e05555 sprite=rice
+note at=62.2674 form=fan from=0.07,0.2 count=7 speed=2.9052 angle=31.51deg spread=28.65deg color=e05555 sprite=ball
+note at=62.2674 form=fan from=0.93,0.2 count=7 speed=2.9052 angle=148.49deg spread=28.65deg color=5959eb sprite=ball
+note at=62.5 form=stream from=0.95,0.19 count=1 speed=4.4862 angle=151.35deg spread=6.88deg color=e05555 sprite=rice
+note at=62.5 form=stream from=0.05,0.19 count=1 speed=4.4862 angle=28.65deg spread=6.88deg color=e05555 sprite=rice
+note at=62.6861 form=fan from=0.07,0.2 count=7 speed=2.9052 angle=31.51deg spread=28.65deg color=e05555 sprite=ball
+note at=62.6861 form=fan from=0.93,0.2 count=7 speed=2.9052 angle=148.49deg spread=28.65deg color=5959eb sprite=ball
+note at=62.8837 form=ring from=0.5,0.16 count=8 speed=1.9 angle=3963.27deg spread=360deg color=66ffa3 sprite=ball
+note at=62.9419 form=fan from=0.5,0.16 count=5 speed=3.1052 angle=0deg spread=31.51deg color=5959eb sprite=ball
+note at=62.9419 form=fan from=0.5,0.16 count=5 speed=3.1052 angle=180deg spread=31.51deg color=5959eb sprite=ball
+note at=63.4651 form=stream from=0.07,0.3972 count=1 speed=3.6179 angle=5.73deg spread=1.72deg color=e05555 sprite=rice
+note at=63.907 form=stream from=0.07,0.2146 count=1 speed=3.6179 angle=5.73deg spread=1.72deg color=e05555 sprite=rice
+note at=63.9419 form=stream from=0.07,0.3458 count=1 speed=3.6179 angle=5.73deg spread=1.72deg color=e05555 sprite=rice
+note at=64.4186 form=stream from=0.07,0.2241 count=1 speed=3.6179 angle=5.73deg spread=1.72deg color=e05555 sprite=rice
+note at=64.6512 form=stream from=0.07,0.2292 count=1 speed=3.6179 angle=5.73deg spread=1.72deg color=e05555 sprite=rice
+note at=64.8605 form=stream from=0.07,0.3571 count=1 speed=3.6179 angle=5.73deg spread=1.72deg color=e05555 sprite=rice
+note at=65.3605 form=stream from=0.07,0.4134 count=1 speed=3.5436 angle=5.73deg spread=1.72deg color=55e055 sprite=rice
+note at=65.8837 form=stream from=0.07,0.3571 count=1 speed=3.5436 angle=5.73deg spread=1.72deg color=55e055 sprite=rice
+note at=66.2907 form=stream from=0.07,0.5033 count=1 speed=3.5436 angle=5.73deg spread=1.72deg color=55e055 sprite=rice
+note at=66.3256 form=stream from=0.07,0.3458 count=1 speed=3.5436 angle=5.73deg spread=1.72deg color=55e055 sprite=rice
+note at=66.6628 form=ring from=0.5,0.16 count=8 speed=1.9 angle=4201.45deg spread=360deg color=ff6666 sprite=ball
+note at=66.8023 form=ring from=0.5,0.16 count=19 speed=2.9078 angle=7272.23deg spread=360deg color=55e055 sprite=rice
+note at=66.8023 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=4975.74deg spread=90deg color=eb5959 sprite=rice
+note at=66.8023 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=5155.74deg spread=90deg color=eb5959 sprite=rice
+note at=67.0887 form=spiral from=0.5,0.16 count=3 speed=2.2078 angle=12660.09deg spread=120deg color=55e055 sprite=diamond
+note at=67.2791 form=fan from=0.5,0.16 count=8 speed=3.9904 angle=0deg spread=25.5deg aim=player color=eb5959 sprite=rice
+note at=67.3866 form=spiral from=0.5,0.16 count=3 speed=2.2078 angle=12719.09deg spread=120deg color=55e055 sprite=diamond
+note at=67.5349 form=fan from=0.5,0.16 count=8 speed=3.9904 angle=0deg spread=25.5deg aim=player color=eb5959 sprite=rice
+note at=67.6846 form=spiral from=0.5,0.16 count=3 speed=2.2078 angle=12778.08deg spread=120deg color=55e055 sprite=diamond
+note at=67.7558 form=ring from=0.5,0.16 count=19 speed=2.9078 angle=7376.03deg spread=360deg color=55e055 sprite=rice
+note at=67.9826 form=spiral from=0.5,0.16 count=3 speed=2.2078 angle=12837.07deg spread=120deg color=55e055 sprite=diamond
+note at=67.9884 form=fan from=0.5,0.16 count=8 speed=3.9904 angle=0deg spread=25.5deg aim=player color=eb5959 sprite=rice
+note at=68.2326 form=fan from=0.5,0.16 count=8 speed=3.9904 angle=0deg spread=25.5deg aim=player color=eb5959 sprite=rice
+note at=68.3125 form=spiral from=0.5,0.16 count=3 speed=2.2078 angle=12896.07deg spread=120deg color=55e055 sprite=diamond
+note at=68.4651 form=ring from=0.5,0.16 count=19 speed=2.9078 angle=7453.25deg spread=360deg color=55e055 sprite=rice
+note at=68.4651 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=5099.59deg spread=90deg color=eb5959 sprite=rice
+note at=68.4651 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=5279.59deg spread=90deg color=eb5959 sprite=rice
+note at=68.6381 form=spiral from=0.5,0.16 count=3 speed=2.2078 angle=12955.06deg spread=120deg color=55e055 sprite=diamond
+note at=68.7093 form=ring from=0.5,0.16 count=19 speed=2.8685 angle=7479.83deg spread=360deg color=55e055 sprite=rice
+note at=68.7093 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=5117.78deg spread=90deg color=eb5959 sprite=rice
+note at=68.7093 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=5297.78deg spread=90deg color=eb5959 sprite=rice
+note at=68.936 form=spiral from=0.5,0.16 count=3 speed=2.1685 angle=13014.06deg spread=120deg color=55e055 sprite=diamond
+note at=69.186 form=fan from=0.5,0.16 count=7 speed=3.9475 angle=0deg spread=25.09deg aim=player color=eb5959 sprite=rice
+note at=69.234 form=spiral from=0.5,0.16 count=3 speed=2.1685 angle=13073.05deg spread=120deg color=55e055 sprite=diamond
+note at=69.5625 form=spiral from=0.5,0.16 count=3 speed=2.1685 angle=13132.04deg spread=120deg color=55e055 sprite=diamond
+note at=69.6628 form=ring from=0.5,0.16 count=19 speed=2.8685 angle=7583.63deg spread=360deg color=55e055 sprite=rice
+note at=69.8895 form=spiral from=0.5,0.16 count=3 speed=2.1685 angle=13191.04deg spread=120deg color=55e055 sprite=diamond
+note at=70.1395 form=fan from=0.5,0.16 count=7 speed=3.9475 angle=0deg spread=25.09deg aim=player color=eb5959 sprite=rice
+note at=70.1875 form=spiral from=0.5,0.16 count=3 speed=2.1685 angle=13250.03deg spread=120deg color=55e055 sprite=diamond
+note at=70.4855 form=spiral from=0.5,0.16 count=3 speed=2.1685 angle=13309.02deg spread=120deg color=55e055 sprite=diamond
+note at=70.6163 form=ring from=0.5,0.16 count=20 speed=2.9685 angle=7687.43deg spread=360deg color=55e055 sprite=rice
+note at=70.6163 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=5259.82deg spread=90deg color=eb5959 sprite=rice
+note at=70.6163 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=5439.82deg spread=90deg color=eb5959 sprite=rice
+note at=70.8125 form=spiral from=0.5,0.16 count=3 speed=2.2685 angle=13368.02deg spread=120deg color=55e055 sprite=diamond
+note at=70.8372 form=ring from=0.5,0.16 count=20 speed=2.9685 angle=7711.48deg spread=360deg color=55e055 sprite=rice
+note at=70.8372 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=5276.28deg spread=90deg color=eb5959 sprite=rice
+note at=70.8372 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=5456.28deg spread=90deg color=eb5959 sprite=rice
+note at=71.093 form=fan from=0.5,0.16 count=1 speed=4.0565 angle=0deg spread=26.13deg aim=player color=eb5959 sprite=rice
+note at=71.141 form=spiral from=0.5,0.16 count=1 speed=2.2685 angle=13427.01deg spread=120deg color=55e055 sprite=diamond
+note at=71.439 form=spiral from=0.5,0.16 count=1 speed=2.2685 angle=13486.01deg spread=120deg color=55e055 sprite=diamond
+note at=71.5349 form=fan from=0.5,0.16 count=1 speed=4.0565 angle=0deg spread=26.13deg aim=player color=eb5959 sprite=rice
+note at=71.5698 form=ring from=0.5,0.16 count=1 speed=2.9685 angle=7791.23deg spread=360deg color=55e055 sprite=rice
+note at=71.7369 form=spiral from=0.5,0.16 count=3 speed=2.2685 angle=13545deg spread=120deg color=55e055 sprite=diamond
+note at=71.8023 form=ring from=0.5,0.16 count=20 speed=2.9685 angle=7816.54deg spread=360deg color=55e055 sprite=rice
+note at=72.0465 form=fan from=0.5,0.16 count=8 speed=4.0565 angle=0deg spread=26.13deg aim=player color=eb5959 sprite=rice
+note at=72.0625 form=spiral from=0.5,0.16 count=3 speed=2.2685 angle=13603.99deg spread=120deg color=55e055 sprite=diamond
+note at=72.2907 form=ring from=0.5,0.16 count=20 speed=2.9685 angle=7869.71deg spread=360deg color=55e055 sprite=rice
+note at=72.2907 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=5384.54deg spread=90deg color=eb5959 sprite=rice
+note at=72.2907 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=5564.54deg spread=90deg color=eb5959 sprite=rice
+note at=72.314 form=ring from=0.5,0.16 count=20 speed=2.9685 angle=7872.24deg spread=360deg color=55e055 sprite=rice
+note at=72.314 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=5386.27deg spread=90deg color=eb5959 sprite=rice
+note at=72.314 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=5566.27deg spread=90deg color=eb5959 sprite=rice
+note at=72.3924 form=spiral from=0.5,0.16 count=1 speed=2.2685 angle=13662.99deg spread=120deg color=55e055 sprite=diamond
+note at=72.5233 form=ring from=0.5,0.16 count=2 speed=2.9438 angle=7895.02deg spread=360deg color=55e055 sprite=rice
+note at=72.5233 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=5401.86deg spread=90deg color=eb5959 sprite=rice
+note at=72.5233 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=5581.86deg spread=90deg color=eb5959 sprite=rice
+note at=72.6904 form=spiral from=0.5,0.16 count=3 speed=2.2438 angle=13721.98deg spread=120deg color=55e055 sprite=diamond
+note at=72.7093 form=fan from=0.5,0.16 count=8 speed=4.0296 angle=0deg spread=25.87deg aim=player color=eb5959 sprite=rice
+note at=72.7093 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=5415.72deg spread=90deg color=eb5959 sprite=rice
+note at=72.7093 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=5595.72deg spread=90deg color=eb5959 sprite=rice
+note at=72.9884 form=spiral from=0.5,0.16 count=3 speed=2.2438 angle=13780.98deg spread=120deg color=55e055 sprite=diamond
+note at=73 form=fan from=0.5,0.16 count=8 speed=4.0296 angle=0deg spread=25.87deg aim=player color=eb5959 sprite=rice
+note at=73.2863 form=spiral from=0.5,0.16 count=3 speed=2.2438 angle=13839.97deg spread=120deg color=55e055 sprite=diamond
+note at=73.4768 form=ring from=0.5,0.16 count=20 speed=2.9438 angle=7998.82deg spread=360deg color=55e055 sprite=rice
+note at=73.5814 form=ring from=0.5,0.16 count=20 speed=2.9438 angle=8010.22deg spread=360deg color=55e055 sprite=rice
+note at=73.6439 form=spiral from=0.5,0.16 count=1 speed=2.2438 angle=13898.96deg spread=120deg color=55e055 sprite=diamond
+note at=73.7209 form=ring from=0.5,0.16 count=1 speed=2.9438 angle=8025.41deg spread=360deg color=55e055 sprite=rice
+note at=73.8372 form=ring from=0.5,0.16 count=1 speed=2.9438 angle=8038.06deg spread=360deg color=55e055 sprite=rice
+note at=73.9419 form=spiral from=0.5,0.16 count=3 speed=2.2438 angle=13957.96deg spread=120deg color=55e055 sprite=diamond
+note at=73.9535 form=fan from=0.5,0.16 count=8 speed=4.0296 angle=0deg spread=25.87deg aim=player color=eb5959 sprite=rice
+note at=74.2398 form=spiral from=0.5,0.16 count=3 speed=2.2438 angle=14016.95deg spread=120deg color=55e055 sprite=diamond
+note at=74.4302 form=ring from=0.5,0.16 count=19 speed=2.8679 angle=8102.62deg spread=360deg color=55e055 sprite=rice
+note at=74.4302 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=5543.9deg spread=90deg color=eb5959 sprite=rice
+note at=74.4302 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=5723.9deg spread=90deg color=eb5959 sprite=rice
+note at=74.5378 form=spiral from=0.5,0.16 count=1 speed=2.1679 angle=14075.95deg spread=120deg color=55e055 sprite=diamond
+note at=74.8954 form=spiral from=0.5,0.16 count=3 speed=2.1679 angle=14134.94deg spread=120deg color=55e055 sprite=diamond
+note at=74.907 form=fan from=0.5,0.16 count=7 speed=3.9468 angle=0deg spread=25.08deg aim=player color=eb5959 sprite=rice
+note at=75.1933 form=spiral from=0.5,0.16 count=3 speed=2.1679 angle=14193.93deg spread=120deg color=55e055 sprite=diamond
+note at=75.3488 form=ring from=0.5,0.16 count=8 speed=1.9 angle=4748.89deg spread=360deg color=ff6666 sprite=ball
+note at=75.3837 form=ring from=0.5,0.16 count=19 speed=2.8679 angle=8206.42deg spread=360deg color=55e055 sprite=rice
+note at=75.4913 form=spiral from=0.5,0.16 count=3 speed=2.1679 angle=14252.93deg spread=120deg color=55e055 sprite=diamond
+note at=75.6279 form=ring from=0.5,0.16 count=19 speed=2.8679 angle=8233deg spread=360deg color=55e055 sprite=rice
+note at=75.7892 form=spiral from=0.5,0.16 count=1 speed=2.1679 angle=14311.92deg spread=120deg color=55e055 sprite=diamond
+note at=75.8605 form=fan from=0.5,0.16 count=7 speed=3.9468 angle=0deg spread=25.08deg aim=player color=eb5959 sprite=rice
+note at=76.1047 form=ring from=0.5,0.16 count=19 speed=2.8679 angle=8284.9deg spread=360deg color=55e055 sprite=rice
+note at=76.1047 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=5668.62deg spread=90deg color=eb5959 sprite=rice
+note at=76.1047 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=5848.62deg spread=90deg color=eb5959 sprite=rice
+note at=76.1468 form=spiral from=0.5,0.16 count=1 speed=2.1679 angle=14370.92deg spread=120deg color=55e055 sprite=diamond
+note at=76.3372 form=ring from=0.5,0.16 count=19 speed=2.8673 angle=8310.22deg spread=360deg color=55e055 sprite=rice
+note at=76.3372 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=5685.94deg spread=90deg color=eb5959 sprite=rice
+note at=76.3372 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=5865.94deg spread=90deg color=eb5959 sprite=rice
+note at=76.4448 form=spiral from=0.5,0.16 count=3 speed=2.1673 angle=14429.91deg spread=120deg color=55e055 sprite=diamond
+note at=76.7427 form=spiral from=0.5,0.16 count=3 speed=2.1673 angle=14488.9deg spread=120deg color=55e055 sprite=diamond
+note at=76.814 form=fan from=0.5,0.16 count=7 speed=3.9462 angle=0deg spread=25.08deg aim=player color=eb5959 sprite=rice
+note at=77.0407 form=spiral from=0.5,0.16 count=3 speed=2.1673 angle=14547.9deg spread=120deg color=55e055 sprite=diamond
+note at=77.2907 form=ring from=0.5,0.16 count=19 speed=2.8673 angle=8414.02deg spread=360deg color=55e055 sprite=rice
+note at=77.3983 form=spiral from=0.5,0.16 count=3 speed=2.1673 angle=14606.89deg spread=120deg color=55e055 sprite=diamond
+note at=77.5349 form=ring from=0.5,0.16 count=19 speed=2.8673 angle=8440.6deg spread=360deg color=55e055 sprite=rice
+note at=77.6962 form=spiral from=0.5,0.16 count=3 speed=2.1673 angle=14665.88deg spread=120deg color=55e055 sprite=diamond
+note at=77.7674 form=fan from=0.5,0.16 count=7 speed=3.9462 angle=0deg spread=25.08deg aim=player color=eb5959 sprite=rice
+note at=77.9942 form=spiral from=0.5,0.16 count=3 speed=2.1673 angle=14724.88deg spread=120deg color=55e055 sprite=diamond
+note at=78.2442 form=ring from=0.5,0.16 count=20 speed=2.9244 angle=8517.82deg spread=360deg color=55e055 sprite=rice
+note at=78.2442 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=5827.98deg spread=90deg color=eb5959 sprite=rice
+note at=78.2442 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=6007.98deg spread=90deg color=eb5959 sprite=rice
+note at=78.2921 form=spiral from=0.5,0.16 count=3 speed=2.2244 angle=14783.87deg spread=120deg color=55e055 sprite=diamond
+note at=78.6497 form=spiral from=0.5,0.16 count=3 speed=2.2244 angle=14842.87deg spread=120deg color=55e055 sprite=diamond
+note at=78.7209 form=fan from=0.5,0.16 count=8 speed=4.0084 angle=0deg spread=25.67deg aim=player color=eb5959 sprite=rice
+note at=78.9477 form=spiral from=0.5,0.16 count=3 speed=2.2244 angle=14901.86deg spread=120deg color=55e055 sprite=diamond
+note at=79.1977 form=ring from=0.5,0.16 count=20 speed=2.9244 angle=8621.62deg spread=360deg color=55e055 sprite=rice
+note at=79.2456 form=spiral from=0.5,0.16 count=3 speed=2.2244 angle=14960.86deg spread=120deg color=55e055 sprite=diamond
+note at=79.3954 form=ring from=0.5,0.16 count=20 speed=2.9244 angle=8643.14deg spread=360deg color=55e055 sprite=rice
+note at=79.4419 form=ring from=0.5,0.16 count=1 speed=2.9244 angle=8648.2deg spread=360deg color=55e055 sprite=rice
+note at=79.5436 form=spiral from=0.5,0.16 count=1 speed=2.2244 angle=15019.85deg spread=120deg color=55e055 sprite=diamond
+note at=79.6744 form=fan from=0.5,0.16 count=1 speed=4.0084 angle=0deg spread=25.67deg aim=player color=eb5959 sprite=rice
+note at=79.9012 form=spiral from=0.5,0.16 count=1 speed=2.2244 angle=15078.84deg spread=120deg color=55e055 sprite=diamond
+note at=79.9186 form=ring from=0.5,0.16 count=1 speed=2.9244 angle=8700.1deg spread=360deg color=55e055 sprite=rice
+note at=79.9186 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=5952.7deg spread=90deg color=eb5959 sprite=rice
+note at=79.9186 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=6132.7deg spread=90deg color=eb5959 sprite=rice
+note at=80.1512 form=ring from=0.5,0.16 count=1 speed=2.9943 angle=8725.41deg spread=360deg color=55e055 sprite=rice
+note at=80.1512 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=5970.02deg spread=90deg color=eb5959 sprite=rice
+note at=80.1512 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=6150.02deg spread=90deg color=eb5959 sprite=rice
+note at=80.1991 form=spiral from=0.5,0.16 count=1 speed=2.2943 angle=15137.84deg spread=120deg color=55e055 sprite=diamond
+note at=80.4971 form=spiral from=0.5,0.16 count=3 speed=2.2943 angle=15196.83deg spread=120deg color=55e055 sprite=diamond
+note at=80.6279 form=fan from=0.5,0.16 count=8 speed=4.0847 angle=0deg spread=26.4deg aim=player color=eb5959 sprite=rice
+note at=80.7951 form=spiral from=0.5,0.16 count=3 speed=2.2943 angle=15255.82deg spread=120deg color=55e055 sprite=diamond
+note at=81.1047 form=fan from=0.5,0.16 count=8 speed=4.0847 angle=0deg spread=26.4deg aim=player color=eb5959 sprite=rice
+note at=81.125 form=spiral from=0.5,0.16 count=3 speed=2.2943 angle=15314.82deg spread=120deg color=55e055 sprite=diamond
+note at=81.3488 form=ring from=0.5,0.16 count=20 speed=2.9943 angle=8855.8deg spread=360deg color=55e055 sprite=rice
+note at=81.3721 form=ring from=0.5,0.16 count=8 speed=1.9 angle=5128.51deg spread=360deg color=ff6666 sprite=ball
+note at=81.3837 form=fan from=0.5,0.16 count=8 speed=4.0847 angle=0deg spread=26.4deg aim=player color=eb5959 sprite=rice
+note at=81.4506 form=spiral from=0.5,0.16 count=3 speed=2.2943 angle=15373.81deg spread=120deg color=55e055 sprite=diamond
+note at=81.5814 form=fan from=0.5,0.16 count=8 speed=4.0847 angle=0deg spread=26.4deg aim=player color=eb5959 sprite=rice
+note at=81.6977 form=fan from=0.5,0.16 count=8 speed=4.0847 angle=0deg spread=26.4deg aim=player color=eb5959 sprite=rice
+note at=81.7485 form=spiral from=0.5,0.16 count=3 speed=2.2943 angle=15432.81deg spread=120deg color=55e055 sprite=diamond
+note at=81.8256 form=stream from=0.94,0.16 count=3 speed=4.8655 angle=154.22deg spread=11.46deg color=55e055 sprite=rice
+note at=81.8256 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=6094.74deg spread=90deg color=eb5959 sprite=rice
+note at=81.8256 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=6274.74deg spread=90deg color=eb5959 sprite=rice
+note at=81.9419 form=waver from=0.06,0.16 count=2 speed=3.7039 angle=31.51deg spread=20.05deg color=eb5959 sprite=droplet
+note at=81.9419 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=6103.4deg spread=90deg color=eb5959 sprite=rice
+note at=81.9419 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=6283.4deg spread=90deg color=eb5959 sprite=rice
+note at=82.0465 form=spiral from=0.5,0.16 count=3 speed=2.2246 angle=15491.8deg spread=120deg color=55e055 sprite=diamond
+note at=82.0581 form=ring from=0.5,0.16 count=20 speed=2.9246 angle=8933.01deg spread=360deg color=55e055 sprite=rice
+note at=82.0581 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=6112.06deg spread=90deg color=eb5959 sprite=rice
+note at=82.0581 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=6292.06deg spread=90deg color=eb5959 sprite=rice
+note at=82.375 form=spiral from=0.5,0.16 count=3 speed=2.2246 angle=15550.79deg spread=120deg color=55e055 sprite=diamond
+note at=82.5349 form=fan from=0.5,0.16 count=8 speed=4.0086 angle=0deg spread=25.67deg aim=player color=eb5959 sprite=rice
+note at=82.702 form=spiral from=0.5,0.16 count=3 speed=2.2246 angle=15609.79deg spread=120deg color=55e055 sprite=diamond
+note at=83 form=spiral from=0.5,0.16 count=3 speed=2.2246 angle=15668.78deg spread=120deg color=55e055 sprite=diamond
+note at=83.0116 form=ring from=0.5,0.16 count=20 speed=2.9246 angle=9036.81deg spread=360deg color=55e055 sprite=rice
+note at=83.2558 form=ring from=0.5,0.16 count=20 speed=2.9246 angle=9063.39deg spread=360deg color=55e055 sprite=rice
+note at=83.298 form=spiral from=0.5,0.16 count=3 speed=2.2246 angle=15727.78deg spread=120deg color=55e055 sprite=diamond
+note at=83.4884 form=fan from=0.5,0.16 count=8 speed=4.0086 angle=0deg spread=25.67deg aim=player color=eb5959 sprite=rice
+note at=83.625 form=spiral from=0.5,0.16 count=3 speed=2.2246 angle=15786.77deg spread=120deg color=55e055 sprite=diamond
+note at=83.7326 form=ring from=0.5,0.16 count=20 speed=2.9246 angle=9115.29deg spread=360deg color=55e055 sprite=rice
+note at=83.7326 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=6236.78deg spread=90deg color=eb5959 sprite=rice
+note at=83.7326 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=6416.78deg spread=90deg color=eb5959 sprite=rice
+note at=83.9535 form=spiral from=0.5,0.16 count=3 speed=2.2246 angle=15845.76deg spread=120deg color=55e055 sprite=diamond
+note at=83.9651 form=ring from=0.5,0.16 count=19 speed=2.8898 angle=9140.61deg spread=360deg color=55e055 sprite=rice
+note at=83.9651 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=6254.1deg spread=90deg color=eb5959 sprite=rice
+note at=83.9651 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=6434.1deg spread=90deg color=eb5959 sprite=rice
+note at=84.2515 form=spiral from=0.5,0.16 count=3 speed=2.1898 angle=15904.76deg spread=120deg color=55e055 sprite=diamond
+note at=84.4419 form=fan from=0.5,0.16 count=1 speed=3.9707 angle=0deg spread=25.31deg aim=player color=eb5959 sprite=rice
+note at=84.5494 form=spiral from=0.5,0.16 count=1 speed=2.1898 angle=15963.75deg spread=120deg color=55e055 sprite=diamond
+note at=84.875 form=spiral from=0.5,0.16 count=3 speed=2.1898 angle=16022.74deg spread=120deg color=55e055 sprite=diamond
+note at=84.9302 form=ring from=0.5,0.16 count=19 speed=2.8898 angle=9245.67deg spread=360deg color=55e055 sprite=rice
+note at=85.1628 form=ring from=0.5,0.16 count=1 speed=2.8898 angle=9270.99deg spread=360deg color=55e055 sprite=rice
+note at=85.2049 form=spiral from=0.5,0.16 count=3 speed=2.1898 angle=16081.74deg spread=120deg color=55e055 sprite=diamond
+note at=85.3954 form=fan from=0.5,0.16 count=8 speed=3.9707 angle=0deg spread=25.31deg aim=player color=eb5959 sprite=rice
+note at=85.5029 form=spiral from=0.5,0.16 count=3 speed=2.1898 angle=16140.73deg spread=120deg color=55e055 sprite=diamond
+note at=85.8009 form=spiral from=0.5,0.16 count=3 speed=2.1898 angle=16199.73deg spread=120deg color=55e055 sprite=diamond
+note at=85.8721 form=ring from=0.5,0.16 count=20 speed=2.9432 angle=9348.21deg spread=360deg color=55e055 sprite=rice
+note at=85.8721 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=6396.14deg spread=90deg color=eb5959 sprite=rice
+note at=85.8721 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=6576.14deg spread=90deg color=eb5959 sprite=rice
+note at=86.0988 form=spiral from=0.5,0.16 count=1 speed=2.2432 angle=16258.72deg spread=120deg color=55e055 sprite=diamond
+note at=86.3488 form=fan from=0.5,0.16 count=8 speed=4.0289 angle=0deg spread=25.87deg aim=player color=eb5959 sprite=rice
+note at=86.4564 form=spiral from=0.5,0.16 count=3 speed=2.2432 angle=16317.71deg spread=120deg color=55e055 sprite=diamond
+note at=86.7544 form=spiral from=0.5,0.16 count=3 speed=2.2432 angle=16376.71deg spread=120deg color=55e055 sprite=diamond
+note at=86.8256 form=ring from=0.5,0.16 count=20 speed=2.9432 angle=9452.01deg spread=360deg color=55e055 sprite=rice
+note at=86.9302 form=ring from=0.5,0.16 count=20 speed=2.9432 angle=9463.4deg spread=360deg color=55e055 sprite=rice
+note at=87.0523 form=spiral from=0.5,0.16 count=3 speed=2.2432 angle=16435.7deg spread=120deg color=55e055 sprite=diamond
+note at=87.0698 form=ring from=0.5,0.16 count=20 speed=2.9432 angle=9478.59deg spread=360deg color=55e055 sprite=rice
+note at=87.3023 form=fan from=0.5,0.16 count=8 speed=4.0289 angle=0deg spread=25.87deg aim=player color=eb5959 sprite=rice
+note at=87.3503 form=spiral from=0.5,0.16 count=3 speed=2.2432 angle=16494.7deg spread=120deg color=55e055 sprite=diamond
+note at=87.5465 form=ring from=0.5,0.16 count=20 speed=2.9432 angle=9530.49deg spread=360deg color=55e055 sprite=rice
+note at=87.5465 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=6520.86deg spread=90deg color=eb5959 sprite=rice
+note at=87.5465 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=6700.86deg spread=90deg color=eb5959 sprite=rice
+note at=87.7079 form=spiral from=0.5,0.16 count=3 speed=2.2432 angle=16553.69deg spread=120deg color=55e055 sprite=diamond
+note at=87.7907 form=ring from=0.5,0.16 count=21 speed=3.0315 angle=9557.07deg spread=360deg color=55e055 sprite=rice
+note at=87.7907 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=6539.05deg spread=90deg color=eb5959 sprite=rice
+note at=87.7907 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=6719.05deg spread=90deg color=eb5959 sprite=rice
+note at=88.0058 form=spiral from=0.5,0.16 count=3 speed=2.3315 angle=16612.68deg spread=120deg color=55e055 sprite=diamond
+note at=88.2558 form=fan from=0.5,0.16 count=8 speed=4.1252 angle=0deg spread=26.79deg aim=player color=eb5959 sprite=rice
+note at=88.3038 form=spiral from=0.5,0.16 count=3 speed=2.3315 angle=16671.68deg spread=120deg color=55e055 sprite=diamond
+note at=88.6017 form=spiral from=0.5,0.16 count=3 speed=2.3315 angle=16730.67deg spread=120deg color=55e055 sprite=diamond
+note at=88.7442 form=ring from=0.5,0.16 count=21 speed=3.0315 angle=9660.87deg spread=360deg color=55e055 sprite=rice
+note at=88.9593 form=spiral from=0.5,0.16 count=3 speed=2.3315 angle=16789.66deg spread=120deg color=55e055 sprite=diamond
+note at=88.9768 form=ring from=0.5,0.16 count=21 speed=3.0315 angle=9686.19deg spread=360deg color=55e055 sprite=rice
+note at=89.2093 form=fan from=0.5,0.16 count=8 speed=4.1252 angle=0deg spread=26.79deg aim=player color=eb5959 sprite=rice
+note at=89.2573 form=spiral from=0.5,0.16 count=3 speed=2.3315 angle=16848.66deg spread=120deg color=55e055 sprite=diamond
+note at=89.3372 form=ring from=0.5,0.16 count=21 speed=3.0315 angle=9725.43deg spread=360deg color=55e055 sprite=rice
+note at=89.4535 form=fan from=0.5,0.16 count=1 speed=4.1252 angle=0deg spread=26.79deg aim=player color=eb5959 sprite=rice
+note at=89.4535 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=6662.9deg spread=90deg color=eb5959 sprite=rice
+note at=89.4535 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=6842.9deg spread=90deg color=eb5959 sprite=rice
+note at=89.4884 form=ring from=0.5,0.16 count=1 speed=1.9 angle=5640.04deg spread=360deg color=e0ff66 sprite=ball
+note at=89.5552 form=spiral from=0.5,0.16 count=1 speed=2.3315 angle=16907.65deg spread=120deg color=55e055 sprite=diamond
+note at=89.5698 form=fan from=0.5,0.16 count=1 speed=4.1252 angle=0deg spread=26.79deg aim=player color=eb5959 sprite=rice
+note at=89.5698 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=6671.56deg spread=90deg color=eb5959 sprite=rice
+note at=89.5698 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=6851.56deg spread=90deg color=eb5959 sprite=rice
+note at=89.6977 form=ring from=0.5,0.16 count=1 speed=2.8704 angle=9764.67deg spread=360deg color=55e055 sprite=rice
+note at=89.6977 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=6681.09deg spread=90deg color=eb5959 sprite=rice
+note at=89.6977 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=6861.09deg spread=90deg color=eb5959 sprite=rice
+note at=89.8532 form=spiral from=0.5,0.16 count=1 speed=2.1704 angle=16966.65deg spread=120deg color=55e055 sprite=diamond
+note at=90.1628 form=fan from=0.5,0.16 count=7 speed=3.9495 angle=0deg spread=25.11deg aim=player color=eb5959 sprite=rice
+note at=90.2108 form=spiral from=0.5,0.16 count=3 speed=2.1704 angle=17025.64deg spread=120deg color=55e055 sprite=diamond
+note at=90.5087 form=spiral from=0.5,0.16 count=3 speed=2.1704 angle=17084.63deg spread=120deg color=55e055 sprite=diamond
+note at=90.6512 form=ring from=0.5,0.16 count=19 speed=2.8704 angle=9868.46deg spread=360deg color=55e055 sprite=rice
+note at=90.8067 form=spiral from=0.5,0.16 count=1 speed=2.1704 angle=17143.63deg spread=120deg color=55e055 sprite=diamond
+note at=90.8837 form=ring from=0.5,0.16 count=1 speed=2.8704 angle=9893.78deg spread=360deg color=55e055 sprite=rice
+note at=91.093 form=ring from=0.5,0.16 count=8 speed=1.9 angle=5741.17deg spread=360deg color=66ffa3 sprite=ball
+note at=91.1046 form=spiral from=0.5,0.16 count=3 speed=2.1704 angle=17202.62deg spread=120deg color=55e055 sprite=diamond
+note at=91.1163 form=fan from=0.5,0.16 count=7 speed=3.9495 angle=0deg spread=25.11deg aim=player color=eb5959 sprite=rice
+note at=91.3605 form=ring from=0.5,0.16 count=19 speed=2.8704 angle=9945.68deg spread=360deg color=55e055 sprite=rice
+note at=91.3605 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=6804.94deg spread=90deg color=eb5959 sprite=rice
+note at=91.3605 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=6984.94deg spread=90deg color=eb5959 sprite=rice
+note at=91.4622 form=spiral from=0.5,0.16 count=3 speed=2.1704 angle=17261.62deg spread=120deg color=55e055 sprite=diamond
+note at=91.6047 form=ring from=0.5,0.16 count=19 speed=2.8758 angle=9972.26deg spread=360deg color=55e055 sprite=rice
+note at=91.6047 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=6823.13deg spread=90deg color=eb5959 sprite=rice
+note at=91.6047 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=7003.13deg spread=90deg color=eb5959 sprite=rice
+note at=91.7602 form=spiral from=0.5,0.16 count=3 speed=2.1758 angle=17320.61deg spread=120deg color=55e055 sprite=diamond
+note at=92.0581 form=spiral from=0.5,0.16 count=3 speed=2.1758 angle=17379.6deg spread=120deg color=55e055 sprite=diamond
+note at=92.0814 form=fan from=0.5,0.16 count=7 speed=3.9554 angle=0deg spread=25.17deg aim=player color=eb5959 sprite=rice
+note at=92.3561 form=spiral from=0.5,0.16 count=3 speed=2.1758 angle=17438.6deg spread=120deg color=55e055 sprite=diamond
+note at=92.5581 form=ring from=0.5,0.16 count=19 speed=2.8758 angle=10076.06deg spread=360deg color=55e055 sprite=rice
+note at=92.7137 form=spiral from=0.5,0.16 count=3 speed=2.1758 angle=17497.59deg spread=120deg color=55e055 sprite=diamond
+note at=92.7907 form=ring from=0.5,0.16 count=19 speed=2.8758 angle=10101.38deg spread=360deg color=55e055 sprite=rice
+note at=93.0116 form=spiral from=0.5,0.16 count=3 speed=2.1758 angle=17556.59deg spread=120deg color=55e055 sprite=diamond
+note at=93.0233 form=stream from=0.94,0.16 count=3 speed=4.7147 angle=154.22deg spread=11.46deg color=55e055 sprite=rice
+note at=93.3096 form=spiral from=0.5,0.16 count=3 speed=2.1758 angle=17615.58deg spread=120deg color=55e055 sprite=diamond
+note at=93.5116 form=ring from=0.5,0.16 count=20 speed=2.9191 angle=10179.86deg spread=360deg color=55e055 sprite=rice
+note at=93.5116 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=6965.17deg spread=90deg color=eb5959 sprite=rice
+note at=93.5116 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=7145.17deg spread=90deg color=eb5959 sprite=rice
+note at=93.6076 form=spiral from=0.5,0.16 count=3 speed=2.2191 angle=17674.57deg spread=120deg color=55e055 sprite=diamond
+note at=93.9375 form=spiral from=0.5,0.16 count=3 speed=2.2191 angle=17733.57deg spread=120deg color=55e055 sprite=diamond
+note at=93.9884 form=fan from=0.5,0.16 count=8 speed=4.0026 angle=0deg spread=25.62deg aim=player color=eb5959 sprite=rice
+note at=94.1163 form=ring from=0.5,0.16 count=20 speed=2.9191 angle=10245.68deg spread=360deg color=55e055 sprite=rice
+note at=94.2631 form=spiral from=0.5,0.16 count=3 speed=2.2191 angle=17792.56deg spread=120deg color=55e055 sprite=diamond
+note at=94.4651 form=ring from=0.5,0.16 count=20 speed=2.9191 angle=10283.66deg spread=360deg color=55e055 sprite=rice
+note at=94.561 form=spiral from=0.5,0.16 count=3 speed=2.2191 angle=17851.56deg spread=120deg color=55e055 sprite=diamond
+note at=94.6977 form=ring from=0.5,0.16 count=20 speed=2.9191 angle=10308.98deg spread=360deg color=55e055 sprite=rice
+note at=94.859 form=spiral from=0.5,0.16 count=3 speed=2.2191 angle=17910.55deg spread=120deg color=55e055 sprite=diamond
+note at=94.9419 form=fan from=0.5,0.16 count=8 speed=4.0026 angle=0deg spread=25.62deg aim=player color=eb5959 sprite=rice
+note at=95.1744 form=ring from=0.5,0.16 count=20 speed=2.9191 angle=10360.88deg spread=360deg color=55e055 sprite=rice
+note at=95.1744 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=7089.02deg spread=90deg color=eb5959 sprite=rice
+note at=95.1744 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=7269.02deg spread=90deg color=eb5959 sprite=rice
+note at=95.1875 form=spiral from=0.5,0.16 count=1 speed=2.2191 angle=17969.54deg spread=120deg color=55e055 sprite=diamond
+note at=95.3488 form=ring from=0.5,0.16 count=1 speed=2.9191 angle=10379.86deg spread=360deg color=55e055 sprite=rice
+note at=95.3488 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=7102.01deg spread=90deg color=eb5959 sprite=rice
+note at=95.3488 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=7282.01deg spread=90deg color=eb5959 sprite=rice
+note at=95.4186 form=ring from=0.5,0.16 count=1 speed=2.8885 angle=10387.46deg spread=360deg color=55e055 sprite=rice
+note at=95.4186 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=7107.21deg spread=90deg color=eb5959 sprite=rice
+note at=95.4186 form=spiral from=0.5,0.16 count=1 speed=3.2 angle=7287.21deg spread=90deg color=eb5959 sprite=rice
+note at=95.5145 form=spiral from=0.5,0.16 count=1 speed=2.1885 angle=18028.54deg spread=120deg color=55e055 sprite=diamond
+note at=95.8125 form=spiral from=0.5,0.16 count=1 speed=2.1885 angle=18087.53deg spread=120deg color=55e055 sprite=diamond
+note at=95.8954 form=fan from=0.5,0.16 count=1 speed=3.9693 angle=0deg spread=25.3deg aim=player color=eb5959 sprite=rice
+note at=96.1105 form=spiral from=0.5,0.16 count=3 speed=2.1885 angle=18146.53deg spread=120deg color=55e055 sprite=diamond
+note at=96.3721 form=ring from=0.5,0.16 count=19 speed=2.8885 angle=10491.26deg spread=360deg color=55e055 sprite=rice
+note at=96.4375 form=spiral from=0.5,0.16 count=3 speed=2.1885 angle=18205.52deg spread=120deg color=55e055 sprite=diamond
+note at=96.6163 form=ring from=0.5,0.16 count=19 speed=2.8885 angle=10517.84deg spread=360deg color=55e055 sprite=rice
+note at=96.766 form=spiral from=0.5,0.16 count=3 speed=2.1885 angle=18264.51deg spread=120deg color=55e055 sprite=diamond
+note at=96.8488 form=fan from=0.5,0.16 count=8 speed=3.9693 angle=0deg spread=25.3deg aim=player color=eb5959 sprite=rice
+note at=97.064 form=spiral from=0.5,0.16 count=3 speed=2.1885 angle=18323.51deg spread=120deg color=55e055 sprite=diamond
+note at=97.3025 form=ring from=0.5,0.16 count=13 speed=2.3477 angle=10592.54deg spread=360deg color=55e055 sprite=rice
+note at=97.3025 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=7247.53deg spread=90deg color=eb5959 sprite=rice
+note at=97.3025 form=spiral from=0.5,0.16 count=4 speed=3.2 angle=7427.53deg spread=90deg color=eb5959 sprite=rice
+note at=97.7792 form=stream from=0.93,0.3827 count=1 speed=3.5793 angle=174.27deg spread=1.72deg color=55e055 sprite=rice
+note at=98.2791 form=stream from=0.93,0.3827 count=1 speed=3.5793 angle=174.27deg spread=1.72deg color=55e055 sprite=rice
+note at=98.7558 form=stream from=0.93,0.3693 count=1 speed=3.5793 angle=174.27deg spread=1.72deg color=55e055 sprite=rice
+note at=99.2326 form=stream from=0.93,0.3693 count=1 speed=3.5981 angle=174.27deg spread=1.72deg color=5555e0 sprite=rice
+note at=99.7093 form=stream from=0.93,0.3693 count=1 speed=3.5981 angle=174.27deg spread=1.72deg color=5555e0 sprite=rice
+note at=100.186 form=stream from=0.93,0.3693 count=1 speed=3.5981 angle=174.27deg spread=1.72deg color=5555e0 sprite=rice
+note at=100.5814 form=stream from=0.93,0.3693 count=1 speed=3.5981 angle=174.27deg spread=1.72deg color=5555e0 sprite=rice
+note at=100.6628 form=stream from=0.93,0.3693 count=1 speed=3.5981 angle=174.27deg spread=1.72deg color=5555e0 sprite=rice
+note at=101.1395 form=stream from=0.93,0.3693 count=1 speed=3.507 angle=174.27deg spread=1.72deg color=5555e0 sprite=rice
+note at=101.6163 form=stream from=0.93,0.3693 count=1 speed=3.507 angle=174.27deg spread=1.72deg color=5555e0 sprite=rice
+note at=101.8488 form=stream from=0.93,0.3693 count=1 speed=3.507 angle=174.27deg spread=1.72deg color=5555e0 sprite=rice

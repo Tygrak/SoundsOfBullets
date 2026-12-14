@@ -1,0 +1,495 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using Godot;
+using SoundOfBullets.Core;
+using SoundOfBullets.Game;
+
+namespace SoundOfBullets.Charts;
+
+/// <summary>The shape a single chart note produces when it fires.</summary>
+public enum NoteKind
+{
+    /// <summary>A full circle of bullets (Taisei's <c>move_asymptotic_simple</c> burst).</summary>
+    Ring = 0,
+
+    /// <summary>A cone of bullets, either aimed at the player or at a fixed angle.</summary>
+    Fan = 1,
+
+    /// <summary>A short burst along <see cref="ChartNote.Angle"/>, like a hi-hat stream.</summary>
+    Stream = 2,
+
+    /// <summary>Slow bullets that steer towards the player for a while.</summary>
+    Homing = 3,
+
+    /// <summary>Curling arms that draw a flower shape.</summary>
+    Bloom = 4,
+
+    /// <summary>Bullets spread evenly over a fan and slowly curving.</summary>
+    Spiral = 5,
+
+    /// <summary>A straight beam.</summary>
+    Laser = 6,
+
+    /// <summary>A beam that rotates as it fires.</summary>
+    Sweep = 7,
+
+    /// <summary>A beam that bends into an arc.</summary>
+    Curve = 8,
+
+    /// <summary>Bullets that burst into a small ring when they expire.</summary>
+    Splitter = 9,
+
+    /// <summary>Bullets that snake sideways while travelling.</summary>
+    Waver = 10,
+
+    /// <summary>Bullets that bounce off the playfield edges.</summary>
+    Bouncer = 11,
+
+    /// <summary>Bullets that grow while they fly.</summary>
+    Grower = 12,
+}
+
+/// <summary>
+/// One editable note of a chart: what to spawn, where from and when.
+///
+/// <para>All numeric fields are optional in the file format, so a note can be
+/// written by hand as little more than a time and a kind. Positions are
+/// normalised to the playfield (0..1 on both axes).</para>
+/// </summary>
+public sealed class ChartNote
+{
+    /// <summary>Time in seconds from the start of the track.</summary>
+    public float Time;
+
+    public NoteKind Kind = NoteKind.Ring;
+
+    /// <summary>Emitter position, normalised to the 480x560 playfield.</summary>
+    public float X = 0.5f;
+    public float Y = 0.18f;
+
+    /// <summary>Base direction in radians (0 = right, PI/2 = down).</summary>
+    public float Angle;
+
+    /// <summary>When true the pattern is aimed at the player at play time.</summary>
+    public bool AimPlayer;
+
+    /// <summary>When true the note spawns from the conductor boss instead of (X, Y).</summary>
+    public bool FromBoss;
+
+    /// <summary>
+    /// Radians added to the aim direction. Aimed-but-offset bullets deliberately pass
+    /// wide of a stationary player, so they have to be dodged by moving.
+    /// </summary>
+    public float AimOffset;
+
+    public int Count = 12;
+    public float Speed = 1.2f;
+    public float Spread = (float)Math.Tau;
+
+    public Color ColorValue = Palette.Pink;
+
+    /// <summary>Sprite name; see <see cref="BulletProto.ByName"/>.</summary>
+    public string Proto = "ball";
+
+    /// <summary>Per-frame velocity rotation (radians) for <see cref="NoteKind.Bloom"/>.</summary>
+    public float Curve;
+
+    /// <summary>Radians per frame a homing note may turn.</summary>
+    public float Turn = 0.035f;
+
+    /// <summary>Half-width of a laser beam.</summary>
+    public float Width = 9f;
+
+    /// <summary>Frames of warning (thin line) before a laser becomes dangerous.</summary>
+    public float Warn = 42f;
+
+    /// <summary>Frames a homing note keeps steering.</summary>
+    public float Life = 150f;
+
+    public ChartNote Clone() => (ChartNote)MemberwiseClone();
+
+    /// <summary>Id of the duration block that owns this note (empty for hand-placed notes).</summary>
+    public string Block = string.Empty;
+
+    public Cx Origin => new(X * Constants.ViewportW, Y * Constants.ViewportH);
+
+    public string KindName => Kind.ToString().ToLowerInvariant();
+
+    public static NoteKind ParseKind(string text) => text.ToLowerInvariant() switch
+    {
+        "fan" => NoteKind.Fan,
+        "stream" => NoteKind.Stream,
+        "homing" => NoteKind.Homing,
+        "bloom" => NoteKind.Bloom,
+        "spiral" => NoteKind.Spiral,
+        "laser" => NoteKind.Laser,
+        "sweep" => NoteKind.Sweep,
+        "curve" => NoteKind.Curve,
+        "splitter" => NoteKind.Splitter,
+        "waver" => NoteKind.Waver,
+        "bouncer" => NoteKind.Bouncer,
+        "grower" => NoteKind.Grower,
+        _ => NoteKind.Ring,
+    };
+}
+
+/// <summary>
+/// A duration block in a chart: a pattern placed on a lane between two times. The
+/// editor drags its start/end, and <see cref="ChartScript"/> expands it into notes.
+/// </summary>
+public sealed class ChartBlock
+{
+    public float Start;
+    public float End;
+
+    /// <summary>Name of the pattern that fills this block.</summary>
+    public string Pattern = string.Empty;
+
+    /// <summary>Timeline lane the block sits on (blocks on different lanes overlap).</summary>
+    public int Lane;
+
+    /// <summary>Stable id, used to replace the notes this block produced.</summary>
+    public string Id = string.Empty;
+}
+
+/// <summary>
+/// A chart: the editable danmaku timeline generated from a track's analysis.
+///
+/// <para>The file format is deliberately plain text so charts can be diffed,
+/// hand-edited and regenerated:</para>
+/// <code>
+/// # Sound of Bullets chart v1
+/// name=ld50-finalwithend
+/// song=res://TestData/ld50-finalwithend.mp3
+/// bpm=125.847
+/// offset=0.047
+/// beats=4
+/// notes=912
+/// #
+/// # t|x|y|kind|angle|aim|count|speed|spread|color|proto|curve|turn|life
+/// 0.523|0.52|0.18|ring|0.10|0|24|1.20|6.2832|#ff7fd2|ball|0.0000|0.0350|150
+/// </code>
+/// </summary>
+public sealed class Chart
+{
+    public const string FormatVersion = "1";
+    public const string Extension = ".chart";
+
+    public string Name = "untitled";
+    public string SongPath = string.Empty;
+    public float Bpm = 120f;
+    public float Offset;
+    public int BeatsPerBar = 4;
+    public string Generator = "automatic";
+
+    public readonly List<ChartNote> Notes = new();
+
+    /// <summary>Duration blocks, shown on the editor's lanes and expanded into notes.</summary>
+    public readonly List<ChartBlock> Blocks = new();
+
+    /// <summary>Pattern definitions (scripted or plain) referenced by blocks.</summary>
+    public readonly List<ChartScript.Pattern> Patterns = new();
+
+    /// <summary>The exact text the chart was loaded from, kept so an untouched chart
+    /// can be saved back without expanding its patterns into individual notes.</summary>
+    public string? SourceText;
+
+    /// <summary>Set when a note is changed in the editor, so Save writes the expanded form.</summary>
+    public bool Edited;
+
+    /// <summary>
+    /// Section boundaries from the analysis (time + the generator's pattern family).
+    /// Purely informational: the editor draws them and they are saved as comments so
+    /// a hand edit keeps the structure visible.
+    /// </summary>
+    public readonly List<(float Time, string Mood)> Sections = new();
+
+    /// <summary>Lyric lines (time + words) used when the chart was generated.</summary>
+    public readonly List<(float Time, string Text)> Lyrics = new();
+
+    public float Duration => Notes.Count > 0 ? Notes[^1].Time : 0f;
+
+    /// <summary>Beat length in seconds.</summary>
+    public float BeatSeconds => 60f / Math.Max(1f, Bpm);
+
+    /// <summary>Index of the first note at or after <paramref name="time"/>.</summary>
+    public int NoteIndexAfter(float time)
+    {
+        int lo = 0;
+        int hi = Notes.Count;
+
+        while (lo < hi)
+        {
+            int mid = (lo + hi) >> 1;
+
+            if (Notes[mid].Time < time)
+            {
+                lo = mid + 1;
+            }
+
+            else
+            {
+                hi = mid;
+            }
+        }
+
+        return lo;
+    }
+
+    /// <summary>
+    /// Stable sort by time. Stability matters: notes that share a timestamp (a kick
+    /// and a downbeat bloom, say) must keep their order across a save/load cycle.
+    /// </summary>
+    public void Sort()
+    {
+        if (Notes.Count < 2)
+        {
+            return;
+        }
+
+        ChartNote[] sorted = Notes.ToArray();
+        int[] order = new int[sorted.Length];
+
+        for (int i = 0; i < order.Length; i++)
+        {
+            order[i] = i;
+        }
+
+        Array.Sort(order, (a, b) =>
+        {
+            int byTime = sorted[a].Time.CompareTo(sorted[b].Time);
+            return byTime != 0 ? byTime : a.CompareTo(b);
+        });
+
+        for (int i = 0; i < order.Length; i++)
+        {
+            Notes[i] = sorted[order[i]];
+        }
+    }
+
+    /// <summary>Nearest note to a time, or -1 when the chart is empty.</summary>
+    public int NearestIndex(float time)
+    {
+        if (Notes.Count == 0)
+        {
+            return -1;
+        }
+
+        int index = NoteIndexAfter(time);
+
+        if (index >= Notes.Count)
+        {
+            return Notes.Count - 1;
+        }
+
+        if (index == 0)
+        {
+            return 0;
+        }
+
+        return time - Notes[index - 1].Time <= Notes[index].Time - time ? index - 1 : index;
+    }
+
+    /// <summary>Snaps a time to the beat grid when it is close, else leaves it alone.</summary>
+    public float Quantise(float time, float division = 0.25f)
+    {
+        float step = BeatSeconds * division;
+        float snapped = Offset + (float)Math.Round((time - Offset) / step) * step;
+        return Math.Abs(snapped - time) < step * 0.45f ? snapped : time;
+    }
+
+    // ---------------------------------------------------------------------
+    // Serialisation
+    // ---------------------------------------------------------------------
+
+    public string Serialise() => ChartText.Write(this);
+
+    /// <summary>Parses a chart file. Never throws: bad lines are skipped.</summary>
+    public static Chart Parse(string text, string fallbackName)
+    {
+        var chart = new Chart
+        {
+            Name = fallbackName,
+            SourceText = string.IsNullOrWhiteSpace(text) ? null : text,
+        };
+
+        if (ChartText.LooksLikeV2(text))
+        {
+            ChartText.Parse(text, chart);
+            return chart;
+        }
+
+        bool inNotes = false;
+        int lineNumber = 0;
+
+        foreach (string rawLine in text.Split('\n'))
+        {
+            lineNumber++;
+            string line = rawLine.TrimEnd('\r').Trim();
+
+            if (line.Length == 0 || line[0] == '#')
+            {
+                continue;
+            }
+
+            if (line.StartsWith("lyric=", StringComparison.Ordinal))
+            {
+                int bar = line.IndexOf('|');
+                string timeText = bar > 0 ? line[6..bar] : line[6..];
+                string words = bar > 0 ? line[(bar + 1)..] : string.Empty;
+
+                if (float.TryParse(timeText, NumberStyles.Float, CultureInfo.InvariantCulture,
+                        out float lyricTime))
+                {
+                    chart.Lyrics.Add((lyricTime, words));
+                }
+
+                continue;
+            }
+
+            if (line.StartsWith("section=", StringComparison.Ordinal))
+            {
+                int bar = line.IndexOf('|');
+                string timeText = bar > 0 ? line[8..bar] : line[8..];
+                string mood = bar > 0 ? line[(bar + 1)..] : "section";
+
+                if (float.TryParse(timeText, NumberStyles.Float, CultureInfo.InvariantCulture,
+                        out float sectionTime))
+                {
+                    chart.Sections.Add((sectionTime, mood));
+                }
+
+                continue;
+            }
+
+            if (!inNotes)
+            {
+                // Lenient: a hand-written file may omit the "notes=" header, so any
+                // pipe-separated line is treated as a note.
+                if (line.Contains('|'))
+                {
+                    ChartNote? loose = ParseNote(line);
+
+                    if (loose != null)
+                    {
+                        inNotes = true;
+                        chart.Notes.Add(loose);
+                        continue;
+                    }
+                }
+
+                int eq = line.IndexOf('=');
+
+                if (eq <= 0)
+                {
+                    continue;
+                }
+
+                string key = line[..eq].Trim();
+                string value = line[(eq + 1)..].Trim();
+
+                switch (key)
+                {
+                    case "name": chart.Name = value; break;
+                    case "song": chart.SongPath = value; break;
+                    case "bpm": chart.Bpm = ParseFloat(value, chart.Bpm); break;
+                    case "offset": chart.Offset = ParseFloat(value, chart.Offset); break;
+                    case "beats": chart.BeatsPerBar = (int)ParseFloat(value, chart.BeatsPerBar); break;
+                    case "generator": chart.Generator = value; break;
+
+                    case "section":
+                    {
+                        int bar = value.IndexOf('|');
+                        string timeText = bar > 0 ? value[..bar] : value;
+                        string mood = bar > 0 ? value[(bar + 1)..] : "section";
+
+                        if (float.TryParse(timeText, NumberStyles.Float, CultureInfo.InvariantCulture,
+                                out float sectionTime))
+                        {
+                            chart.Sections.Add((sectionTime, mood));
+                        }
+
+                        break;
+                    }
+                    case "notes":
+                        // The count is informational; the reader trusts the lines.
+                        inNotes = true;
+                        break;
+                }
+
+                continue;
+            }
+
+            ChartNote? note = ParseNote(line);
+
+            if (note == null)
+            {
+                GD.PrintErr($"Chart: skipping malformed note on line {lineNumber}");
+                continue;
+            }
+
+            chart.Notes.Add(note);
+        }
+
+        chart.Sort();
+        return chart;
+    }
+
+    private static ChartNote? ParseNote(string line)
+    {
+        string[] parts = line.Split('|');
+
+        if (parts.Length < 4)
+        {
+            return null;
+        }
+
+        var note = new ChartNote
+        {
+            Time = ParseFloat(parts[0], float.NaN),
+        };
+
+        if (float.IsNaN(note.Time))
+        {
+            return null;
+        }
+
+        note.X = ParseFloat(At(parts, 1), note.X);
+        note.Y = ParseFloat(At(parts, 2), note.Y);
+        note.Kind = ChartNote.ParseKind(At(parts, 3));
+        note.Angle = ParseFloat(At(parts, 4), note.Angle);
+        note.AimPlayer = At(parts, 5) is "1" or "true";
+        note.Count = (int)ParseFloat(At(parts, 6), note.Count);
+        note.Speed = ParseFloat(At(parts, 7), note.Speed);
+        note.Spread = ParseFloat(At(parts, 8), note.Spread);
+
+        string color = At(parts, 9);
+
+        if (color.Length >= 6)
+        {
+            // Charts are written without the leading '#', but accept both.
+            note.ColorValue = Color.FromHtml(color.StartsWith('#') ? color : "#" + color);
+        }
+
+        string proto = At(parts, 10);
+        note.Proto = proto.Length > 0 ? proto : note.Proto;
+
+        note.Curve = ParseFloat(At(parts, 11), note.Curve);
+        note.Turn = ParseFloat(At(parts, 12), note.Turn);
+        note.Life = ParseFloat(At(parts, 13), note.Life);
+        note.Width = ParseFloat(At(parts, 14), note.Width);
+        note.Warn = ParseFloat(At(parts, 15), note.Warn);
+
+        return note;
+    }
+
+    private static string At(string[] parts, int index) => index < parts.Length ? parts[index].Trim() : string.Empty;
+
+    private static float ParseFloat(string text, float fallback) =>
+        float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float value) ? value : fallback;
+
+    /// <summary>Invariant formatting: the game may run under a comma-decimal locale.</summary>
+    private static string F(float value) => value.ToString("0.####", CultureInfo.InvariantCulture);
+}

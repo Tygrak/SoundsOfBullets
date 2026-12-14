@@ -1,0 +1,461 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://Scripts/UI/OptionsPanel.cs" id="1_opts"]
+
+[node name="Options" type="Control"]
+anchors_preset = 0
+offset_right = 430.0
+offset_bottom = 520.0
+mouse_filter = 2
+script = ExtResource("1_opts")
+
+[node name="Title" type="Label" parent="."]
+offset_left = 6.0
+offset_top = 0.0
+offset_right = 306.0
+offset_bottom = 26.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 17
+text = "OPTIONS"
+
+[node name="VolCaption" type="Label" parent="."]
+offset_left = 6.0
+offset_top = 34.0
+offset_right = 206.0
+offset_bottom = 50.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.55, 0.62, 0.75, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 10
+text = "VOLUME"
+
+[node name="MasterLabel" type="Label" parent="."]
+offset_left = 6.0
+offset_top = 56.0
+offset_right = 116.0
+offset_bottom = 76.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "Master"
+
+[node name="MasterSlider" type="HSlider" parent="."]
+offset_left = 120.0
+offset_top = 54.0
+offset_right = 310.0
+offset_bottom = 74.0
+max_value = 1.0
+step = 0.01
+value = 0.85
+scrollable = false
+
+[node name="MasterValue" type="Label" parent="."]
+offset_left = 320.0
+offset_top = 56.0
+offset_right = 390.0
+offset_bottom = 76.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.7, 0.9, 0.95, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "85%"
+
+[node name="MusicLabel" type="Label" parent="."]
+offset_left = 6.0
+offset_top = 82.0
+offset_right = 116.0
+offset_bottom = 102.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "Music"
+
+[node name="MusicSlider" type="HSlider" parent="."]
+offset_left = 120.0
+offset_top = 80.0
+offset_right = 310.0
+offset_bottom = 100.0
+max_value = 1.0
+step = 0.01
+value = 0.85
+scrollable = false
+
+[node name="MusicValue" type="Label" parent="."]
+offset_left = 320.0
+offset_top = 82.0
+offset_right = 390.0
+offset_bottom = 102.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.7, 0.9, 0.95, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "85%"
+
+[node name="SfxLabel" type="Label" parent="."]
+offset_left = 6.0
+offset_top = 108.0
+offset_right = 116.0
+offset_bottom = 128.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "Effects"
+
+[node name="SfxSlider" type="HSlider" parent="."]
+offset_left = 120.0
+offset_top = 106.0
+offset_right = 310.0
+offset_bottom = 126.0
+max_value = 1.0
+step = 0.01
+value = 0.9
+scrollable = false
+
+[node name="SfxValue" type="Label" parent="."]
+offset_left = 320.0
+offset_top = 108.0
+offset_right = 390.0
+offset_bottom = 128.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.7, 0.9, 0.95, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "90%"
+
+[node name="ControlsCaption" type="Label" parent="."]
+offset_left = 6.0
+offset_top = 140.0
+offset_right = 306.0
+offset_bottom = 156.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.55, 0.62, 0.75, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 10
+text = "CONTROLS"
+
+[node name="Keys" type="Control" parent="."]
+offset_left = 0.0
+offset_top = 160.0
+offset_right = 430.0
+offset_bottom = 490.0
+mouse_filter = 2
+
+[node name="lbl_move_left" type="Label" parent="Keys"]
+offset_left = 16.0
+offset_top = 0.0
+offset_right = 236.0
+offset_bottom = 20.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "Move left"
+
+[node name="move_left" type="Button" parent="Keys"]
+offset_left = 244.0
+offset_top = -2.0
+offset_right = 404.0
+offset_bottom = 18.0
+focus_mode = 0
+theme_override_font_sizes/font_size = 11
+text = "-"
+
+[node name="lbl_move_right" type="Label" parent="Keys"]
+offset_left = 16.0
+offset_top = 23.0
+offset_right = 236.0
+offset_bottom = 43.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "Move right"
+
+[node name="move_right" type="Button" parent="Keys"]
+offset_left = 244.0
+offset_top = 21.0
+offset_right = 404.0
+offset_bottom = 41.0
+focus_mode = 0
+theme_override_font_sizes/font_size = 11
+text = "-"
+
+[node name="lbl_move_up" type="Label" parent="Keys"]
+offset_left = 16.0
+offset_top = 46.0
+offset_right = 236.0
+offset_bottom = 66.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "Move up"
+
+[node name="move_up" type="Button" parent="Keys"]
+offset_left = 244.0
+offset_top = 44.0
+offset_right = 404.0
+offset_bottom = 64.0
+focus_mode = 0
+theme_override_font_sizes/font_size = 11
+text = "-"
+
+[node name="lbl_move_down" type="Label" parent="Keys"]
+offset_left = 16.0
+offset_top = 69.0
+offset_right = 236.0
+offset_bottom = 89.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "Move down"
+
+[node name="move_down" type="Button" parent="Keys"]
+offset_left = 244.0
+offset_top = 67.0
+offset_right = 404.0
+offset_bottom = 87.0
+focus_mode = 0
+theme_override_font_sizes/font_size = 11
+text = "-"
+
+[node name="lbl_focus" type="Label" parent="Keys"]
+offset_left = 16.0
+offset_top = 92.0
+offset_right = 236.0
+offset_bottom = 112.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "Focus"
+
+[node name="focus" type="Button" parent="Keys"]
+offset_left = 244.0
+offset_top = 90.0
+offset_right = 404.0
+offset_bottom = 110.0
+focus_mode = 0
+theme_override_font_sizes/font_size = 11
+text = "-"
+
+[node name="lbl_shoot" type="Label" parent="Keys"]
+offset_left = 16.0
+offset_top = 115.0
+offset_right = 236.0
+offset_bottom = 135.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "Shoot"
+
+[node name="shoot" type="Button" parent="Keys"]
+offset_left = 244.0
+offset_top = 113.0
+offset_right = 404.0
+offset_bottom = 133.0
+focus_mode = 0
+theme_override_font_sizes/font_size = 11
+text = "-"
+
+[node name="lbl_bomb" type="Label" parent="Keys"]
+offset_left = 16.0
+offset_top = 138.0
+offset_right = 236.0
+offset_bottom = 158.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "Bomb"
+
+[node name="bomb" type="Button" parent="Keys"]
+offset_left = 244.0
+offset_top = 136.0
+offset_right = 404.0
+offset_bottom = 156.0
+focus_mode = 0
+theme_override_font_sizes/font_size = 11
+text = "-"
+
+[node name="lbl_pause" type="Label" parent="Keys"]
+offset_left = 16.0
+offset_top = 161.0
+offset_right = 236.0
+offset_bottom = 181.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "Pause"
+
+[node name="pause" type="Button" parent="Keys"]
+offset_left = 244.0
+offset_top = 159.0
+offset_right = 404.0
+offset_bottom = 179.0
+focus_mode = 0
+theme_override_font_sizes/font_size = 11
+text = "-"
+
+[node name="lbl_restart" type="Label" parent="Keys"]
+offset_left = 16.0
+offset_top = 184.0
+offset_right = 236.0
+offset_bottom = 204.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "Restart"
+
+[node name="restart" type="Button" parent="Keys"]
+offset_left = 244.0
+offset_top = 182.0
+offset_right = 404.0
+offset_bottom = 202.0
+focus_mode = 0
+theme_override_font_sizes/font_size = 11
+text = "-"
+
+[node name="lbl_song_next" type="Label" parent="Keys"]
+offset_left = 16.0
+offset_top = 207.0
+offset_right = 236.0
+offset_bottom = 227.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "Song next"
+
+[node name="song_next" type="Button" parent="Keys"]
+offset_left = 244.0
+offset_top = 205.0
+offset_right = 404.0
+offset_bottom = 225.0
+focus_mode = 0
+theme_override_font_sizes/font_size = 11
+text = "-"
+
+[node name="lbl_song_prev" type="Label" parent="Keys"]
+offset_left = 16.0
+offset_top = 230.0
+offset_right = 236.0
+offset_bottom = 250.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "Song prev"
+
+[node name="song_prev" type="Button" parent="Keys"]
+offset_left = 244.0
+offset_top = 228.0
+offset_right = 404.0
+offset_bottom = 248.0
+focus_mode = 0
+theme_override_font_sizes/font_size = 11
+text = "-"
+
+[node name="lbl_song_rescan" type="Label" parent="Keys"]
+offset_left = 16.0
+offset_top = 253.0
+offset_right = 236.0
+offset_bottom = 273.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "Rescan"
+
+[node name="song_rescan" type="Button" parent="Keys"]
+offset_left = 244.0
+offset_top = 251.0
+offset_right = 404.0
+offset_bottom = 271.0
+focus_mode = 0
+theme_override_font_sizes/font_size = 11
+text = "-"
+
+[node name="lbl_menu" type="Label" parent="Keys"]
+offset_left = 16.0
+offset_top = 276.0
+offset_right = 236.0
+offset_bottom = 296.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "Back to menu"
+
+[node name="menu" type="Button" parent="Keys"]
+offset_left = 244.0
+offset_top = 274.0
+offset_right = 404.0
+offset_bottom = 294.0
+focus_mode = 0
+theme_override_font_sizes/font_size = 11
+text = "-"
+
+[node name="lbl_lyrics" type="Label" parent="Keys"]
+offset_left = 16.0
+offset_top = 299.0
+offset_right = 236.0
+offset_bottom = 319.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "Fetch lyrics"
+
+[node name="lyrics" type="Button" parent="Keys"]
+offset_left = 244.0
+offset_top = 297.0
+offset_right = 404.0
+offset_bottom = 317.0
+focus_mode = 0
+theme_override_font_sizes/font_size = 11
+text = "-"
+
+[node name="Hint" type="Label" parent="."]
+offset_left = 6.0
+offset_top = 494.0
+offset_right = 426.0
+offset_bottom = 512.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.6, 0.68, 0.8, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 10
+text = "click a key, then press the new one (ESC cancels)"

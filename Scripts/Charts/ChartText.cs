@@ -1,0 +1,773 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using Godot;
+
+namespace SoundOfBullets.Charts;
+
+/// <summary>
+/// The human-readable chart text format (v2).
+///
+/// <para>A chart is a list of commands, one per line, with comments and blank lines
+/// ignored. Everything is optional and has a sensible default, so a hand-written
+/// chart can be as small as <c>at 60 ring count=24 speed=2</c>.</para>
+///
+/// <code>
+/// title   Kantina
+/// bpm     109.8
+/// offset  0.28
+///
+/// # reusable pattern
+/// pattern intro
+///   form=stream
+///   aim=player
+///   count=10
+///   gap=0.11
+///   speed=3.2
+///   sprite=rice
+///   color=#c8a2ff
+/// end
+///
+/// at 2.0 intro
+/// at 3.4 intro from=0.3,0.2
+///
+/// # one-off shapes
+/// at 10.0 ring count=20 speed=1.4
+/// at 10.5 fan aim=player count=9 spread=40deg
+///
+/// # individual bullets, or a group of them
+/// bullet at=12.5 from=0.5,0.15 aim=player speed=3.0
+/// group 14.0
+///   bullet from=0.30,0.15 angle=60deg speed=2.0
+///   bullet from=0.70,0.15 angle=120deg speed=2.0
+/// end
+///
+/// # eight shots, one per beat
+/// repeat 8 every 0.546 start 16.0
+///   bullet from=0.5,0.15 aim=player speed=3.2 spread=4deg
+/// end
+/// </code>
+///
+/// <para>Field reference: <c>form</c> (ring, fan, stream, homing, bloom, spiral,
+/// waver, bouncer, grower, splitter), <c>from=x,y</c>, <c>aim=player</c>,
+/// <c>count</c>, <c>speed</c> (px/frame), <c>angle</c> and <c>spread</c> (bare =
+/// radians, suffix <c>deg</c> accepted), <c>gap</c> (seconds between stream
+/// bullets), <c>sprite</c>, <c>color</c>, <c>curve</c>, <c>turn</c>, <c>life</c>.</para>
+/// </summary>
+public static class ChartText
+{
+    /// <summary>True when the text uses any of the v2 commands.</summary>
+    public static bool LooksLikeV2(string text)
+    {
+        foreach (string raw in text.Split('\n'))
+        {
+            string line = raw.Trim();
+
+            if (line.StartsWith("chart=2", StringComparison.Ordinal)
+                || line.StartsWith("pattern ", StringComparison.OrdinalIgnoreCase)
+                || line.StartsWith("at ", StringComparison.OrdinalIgnoreCase)
+                || line.StartsWith("note ", StringComparison.OrdinalIgnoreCase)
+                || line.StartsWith("bullet", StringComparison.OrdinalIgnoreCase)
+                || line.StartsWith("group ", StringComparison.OrdinalIgnoreCase)
+                || line.StartsWith("repeat ", StringComparison.OrdinalIgnoreCase)
+                || line.StartsWith("title", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // ---------------------------------------------------------------------
+    // Parsing
+    // ---------------------------------------------------------------------
+
+    public static void Parse(string text, Chart chart)
+    {
+        var patterns = new Dictionary<string, ChartScript.Pattern>(StringComparer.OrdinalIgnoreCase);
+        ChartScript.Pattern? openPattern = null;
+        int patternDepth = 0;
+        var baseStack = new Stack<List<float>>();
+        var bases = new List<float> { 0f };
+        int lineNumber = 0;
+
+        foreach (string raw in text.Split('\n'))
+        {
+            lineNumber++;
+            string line = raw.TrimEnd('\r').Trim();
+
+            if (line.Length == 0 || line[0] == '#')
+            {
+                continue;
+            }
+
+            if (line.Equals("end", StringComparison.OrdinalIgnoreCase))
+            {
+                if (openPattern != null)
+                {
+                    if (patternDepth > 0)
+                    {
+                        patternDepth--;
+                        openPattern.Lines.Add(line);
+                        continue;
+                    }
+
+                    patterns[openPattern.Name] = openPattern;
+                    chart.Patterns.Add(openPattern);
+                    openPattern = null;
+                }
+                else if (baseStack.Count > 0)
+                {
+                    bases = baseStack.Pop();
+                }
+
+                continue;
+            }
+
+            string[] tokens = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            string command = tokens[0].ToLowerInvariant();
+
+            // Everything inside a pattern block belongs to the pattern: statements for a
+            // scripted pattern, key=value fields for a plain one.
+            if (openPattern != null && command != "pattern")
+            {
+                openPattern.Lines.Add(line);
+
+                if (command is "repeat" or "group")
+                {
+                    patternDepth++;
+                }
+
+                if (command is not ("repeat" or "group" or "set" or "var" or "shoot" or "wait"))
+                {
+                    foreach (string token in tokens)
+                    {
+                        if (TryField(token, out string key, out string value))
+                        {
+                            openPattern.Fields[key] = value;
+                        }
+                    }
+                }
+
+                continue;
+            }
+
+            switch (command)
+            {
+                case "pattern":
+                {
+                    if (tokens.Length < 2)
+                    {
+                        Warn(lineNumber, "pattern needs a name");
+                        break;
+                    }
+
+                    openPattern = new ChartScript.Pattern { Name = tokens[1] };
+                    patternDepth = 0;
+                    break;
+                }
+
+                case "block":
+                {
+                    // block <start> <end> <pattern> [lane=n]
+                    if (tokens.Length < 4)
+                    {
+                        Warn(lineNumber, "block needs start, end and a pattern name");
+                        break;
+                    }
+
+                    var block = new ChartBlock
+                    {
+                        Start = ParseFloat(tokens[1], 0f),
+                        End = ParseFloat(tokens[2], 0f),
+                        Pattern = tokens[3],
+                        Id = $"b{chart.Blocks.Count}",
+                    };
+
+                    for (int i = 4; i < tokens.Length; i++)
+                    {
+                        if (TryField(tokens[i], out string key, out string value) && key == "lane")
+                        {
+                            block.Lane = Math.Clamp((int)ParseFloat(value, 0f), 0, 7);
+                        }
+                    }
+
+                    if (block.End < block.Start)
+                    {
+                        (block.Start, block.End) = (block.End, block.Start);
+                    }
+
+                    chart.Blocks.Add(block);
+                    break;
+                }
+
+                case "group":
+                {
+                    float at = tokens.Length > 1 ? ParseFloat(tokens[1], 0f) : 0f;
+                    baseStack.Push(bases);
+                    bases = Shift(bases, at);
+                    break;
+                }
+
+                case "repeat":
+                {
+                    // repeat <count> every <seconds> [start <time>]
+                    int count = tokens.Length > 1 ? (int)ParseFloat(tokens[1], 1f) : 1;
+                    float every = 0.5f;
+                    float start = 0f;
+
+                    for (int i = 2; i + 1 < tokens.Length; i++)
+                    {
+                        if (tokens[i].Equals("every", StringComparison.OrdinalIgnoreCase))
+                        {
+                            every = ParseFloat(tokens[i + 1], every);
+                            i++;
+                        }
+                        else if (tokens[i].Equals("start", StringComparison.OrdinalIgnoreCase))
+                        {
+                            start = ParseFloat(tokens[i + 1], start);
+                            i++;
+                        }
+                    }
+
+                    baseStack.Push(bases);
+                    var repeated = new List<float>(bases.Count * Math.Max(1, count));
+
+                    foreach (float basis in bases)
+                    {
+                        for (int i = 0; i < count; i++)
+                        {
+                            repeated.Add(basis + start + i * every);
+                        }
+                    }
+
+                    bases = repeated;
+                    break;
+                }
+
+                case "at":
+                {
+                    if (tokens.Length < 2)
+                    {
+                        Warn(lineNumber, "at needs a time");
+                        break;
+                    }
+
+                    float at = ParseFloat(tokens[1], 0f);
+                    var fields = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    string? patternName = null;
+
+                    for (int i = 2; i < tokens.Length; i++)
+                    {
+                        if (TryField(tokens[i], out string key, out string value))
+                        {
+                            fields[key] = value;
+                        }
+                        else if (patternName == null)
+                        {
+                            patternName = tokens[i];
+                        }
+                    }
+
+                    Emit(chart, patterns, patternName, fields, Shift(bases, at));
+                    break;
+                }
+
+                case "note":
+                case "bullet":                {
+                    var fields = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    float offset = 0f;
+
+                    for (int i = 1; i < tokens.Length; i++)
+                    {
+                        if (TryField(tokens[i], out string key, out string value))
+                        {
+                            if (key == "at" || key == "time")
+                            {
+                                offset = ParseFloat(value, 0f);
+                            }
+                            else
+                            {
+                                fields[key] = value;
+                            }
+                        }
+                        else if (i == 1 && float.TryParse(tokens[i], NumberStyles.Float,
+                                     CultureInfo.InvariantCulture, out float bare))
+                        {
+                            offset = bare;
+                        }
+                    }
+
+                    Emit(chart, patterns, null, fields, Shift(bases, offset), single: true);
+                    break;
+                }
+
+                case "section":
+                {
+                    // section <time> <name>   or   section=<time>|<name>
+                    if (tokens.Length >= 2 && tokens[1].Contains('|'))
+                    {
+                        AddSection(chart, tokens[1]);
+                    }
+                    else if (tokens.Length >= 2)
+                    {
+                        float time = ParseFloat(tokens[1], 0f);
+                        string name = tokens.Length > 2 ? string.Join(' ', tokens[2..]) : "section";
+                        chart.Sections.Add((time, name));
+                    }
+
+                    break;
+                }
+
+                case "lyric":
+                {
+                    // lyric <time> <words>
+                    if (tokens.Length >= 2 && tokens[1].Contains('|'))
+                    {
+                        AddLyric(chart, tokens[1]);
+                    }
+                    else if (tokens.Length >= 2)
+                    {
+                        float time = ParseFloat(tokens[1], 0f);
+                        string words = tokens.Length > 2 ? string.Join(' ', tokens[2..]) : string.Empty;
+                        chart.Lyrics.Add((time, words));
+                    }
+
+                    break;
+                }
+
+                default:
+                    ParseHeader(line, chart, lineNumber);
+                    break;
+            }
+        }
+
+        // The chart player walks notes in order with a cursor, so a hand-written file
+        // whose commands are grouped by section (not by time) has to be sorted here.
+        // Blocks expand into notes; compile before sorting so the play order is right.
+        ChartScript.Compile(chart);
+        chart.Sort();
+    }
+
+    private static void Emit(Chart chart, Dictionary<string, ChartScript.Pattern> patterns, string? patternName,
+        Dictionary<string, string> overrides, List<float> times, bool single = false)
+    {
+        var fields = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        if (patternName != null && patterns.TryGetValue(patternName, out ChartScript.Pattern? pattern))
+        {
+            foreach ((string key, string value) in pattern.Fields)
+            {
+                fields[key] = value;
+            }
+        }
+
+        foreach ((string key, string value) in overrides)
+        {
+            fields[key] = value;
+        }
+
+        ChartNote note = BuildNote(fields, out int streamCount, out float gap, single);
+
+        if (single && !fields.ContainsKey("count"))
+        {
+            streamCount = 1;
+        }
+
+        foreach (float baseTime in times)
+        {
+            if (gap > 0.0001f && streamCount > 1)
+            {
+                for (int i = 0; i < streamCount; i++)
+                {
+                    ChartNote bullet = note.Clone();
+                    bullet.Time = baseTime + i * gap;
+                    bullet.Count = 1;
+                    chart.Notes.Add(bullet);
+                }
+
+                continue;
+            }
+
+            ChartNote made = note.Clone();
+            made.Time = baseTime;
+            chart.Notes.Add(made);
+        }
+    }
+
+    public static ChartNote BuildNote(Dictionary<string, string> fields, out int streamCount, out float gap,
+        bool single = false)
+    {
+        var note = new ChartNote();
+        streamCount = 1;
+        gap = 0f;
+
+        if (fields.TryGetValue("form", out string? form))
+        {
+            note.Kind = ChartNote.ParseKind(form);
+
+            // A stream sprays along its aim by default; everything else is a shape.
+            if (note.Kind == NoteKind.Stream)
+            {
+                note.Spread = 0.08f;
+            }
+        }
+        else if (single)
+        {
+            // "bullet ..." is one bullet, not a default ring.
+            note.Kind = NoteKind.Stream;
+            note.Count = 1;
+            note.Spread = 0.08f;
+        }
+
+        if (fields.TryGetValue("from", out string? from))
+        {
+            if (from.Equals("boss", StringComparison.OrdinalIgnoreCase))
+            {
+                note.FromBoss = true;
+            }
+            else
+            {
+                string[] parts = from.Split(',');
+
+                if (parts.Length == 2)
+                {
+                    note.X = ParseFloat(parts[0], note.X);
+                    note.Y = ParseFloat(parts[1], note.Y);
+                }
+            }
+        }
+
+        if (fields.TryGetValue("x", out string? x))
+        {
+            note.X = ParseFloat(x, note.X);
+        }
+
+        if (fields.TryGetValue("y", out string? y))
+        {
+            note.Y = ParseFloat(y, note.Y);
+        }
+
+        if (fields.TryGetValue("angle", out string? angle))
+        {
+            note.Angle = ParseAngle(angle);
+        }
+
+        if (fields.TryGetValue("aim", out string? aim))
+        {
+            note.AimPlayer = aim.Equals("player", StringComparison.OrdinalIgnoreCase) || aim == "1";
+        }
+
+        if (fields.TryGetValue("offset", out string? offset))
+        {
+            note.AimOffset = ParseAngle(offset);
+        }
+
+        if (fields.TryGetValue("count", out string? count))
+        {
+            note.Count = Math.Clamp((int)ParseFloat(count, note.Count), 1, 128);
+            streamCount = note.Count;
+        }
+
+        if (fields.TryGetValue("speed", out string? speed))
+        {
+            note.Speed = ParseFloat(speed, note.Speed);
+        }
+
+        if (fields.TryGetValue("spread", out string? spread))
+        {
+            note.Spread = ParseAngle(spread);
+        }
+
+        if (fields.TryGetValue("gap", out string? gapText))
+        {
+            gap = Math.Max(0f, ParseFloat(gapText, 0f));
+        }
+
+        if (fields.TryGetValue("color", out string? color))
+        {
+            note.ColorValue = ParseColor(color, note.ColorValue);
+        }
+
+        if (fields.TryGetValue("sprite", out string? sprite))
+        {
+            note.Proto = sprite;
+        }
+
+        if (fields.TryGetValue("curve", out string? curve))
+        {
+            note.Curve = ParseFloat(curve, note.Curve);
+        }
+
+        if (fields.TryGetValue("turn", out string? turn))
+        {
+            note.Turn = ParseFloat(turn, note.Turn);
+        }
+
+        if (fields.TryGetValue("life", out string? life))
+        {
+            note.Life = ParseFloat(life, note.Life);
+        }
+
+        if (fields.TryGetValue("width", out string? width))
+        {
+            note.Width = ParseFloat(width, note.Width);
+        }
+
+        if (fields.TryGetValue("warn", out string? warn))
+        {
+            note.Warn = ParseFloat(warn, note.Warn);
+        }
+
+        note.Time = 0f;
+        return note;
+    }
+
+    private static List<float> Shift(List<float> bases, float amount)
+    {
+        var shifted = new List<float>(bases.Count);
+
+        foreach (float basis in bases)
+        {
+            shifted.Add(basis + amount);
+        }
+
+        return shifted;
+    }
+
+    private static void AddSection(Chart chart, string value)
+    {
+        string[] parts = value.Split('|');
+
+        if (float.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out float time))
+        {
+            chart.Sections.Add((time, parts.Length > 1 ? parts[1] : "section"));
+        }
+    }
+
+    private static void AddLyric(Chart chart, string value)
+    {
+        string[] parts = value.Split('|');
+
+        if (float.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out float time))
+        {
+            chart.Lyrics.Add((time, parts.Length > 1 ? parts[1] : string.Empty));
+        }
+    }
+
+    private static void ParseHeader(string line, Chart chart, int lineNumber)
+    {
+        int space = line.IndexOf(' ');
+        int eq = line.IndexOf('=');
+        string key;
+        string value;
+
+        if (eq > 0)
+        {
+            key = line[..eq].Trim();
+            value = line[(eq + 1)..].Trim();
+        }
+        else if (space > 0)
+        {
+            key = line[..space].Trim();
+            value = line[(space + 1)..].Trim();
+        }
+        else
+        {
+            Warn(lineNumber, $"ignored '{line}'");
+            return;
+        }
+
+        switch (key.ToLowerInvariant())
+        {
+            case "chart": break;
+            case "title":
+            case "name": chart.Name = value; break;
+            case "song": chart.SongPath = value; break;
+            case "bpm": chart.Bpm = ParseFloat(value, chart.Bpm); break;
+            case "offset": chart.Offset = ParseFloat(value, chart.Offset); break;
+            case "beats": chart.BeatsPerBar = (int)ParseFloat(value, chart.BeatsPerBar); break;
+            case "generator": chart.Generator = value; break;
+        }
+    }
+
+    private static bool TryField(string token, out string key, out string value)
+    {
+        int eq = token.IndexOf('=');
+
+        if (eq <= 0)
+        {
+            key = string.Empty;
+            value = string.Empty;
+            return false;
+        }
+
+        key = token[..eq].ToLowerInvariant();
+        value = token[(eq + 1)..];
+        return true;
+    }
+
+    private static float ParseFloat(string text, float fallback) =>
+        float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float value) ? value : fallback;
+
+    private static float ParseAngle(string text)
+    {
+        string trimmed = text.Trim();
+
+        if (trimmed.EndsWith("deg", StringComparison.OrdinalIgnoreCase))
+        {
+            return ParseFloat(trimmed[..^3], 0f) * MathF.PI / 180f;
+        }
+
+        if (trimmed.EndsWith("rad", StringComparison.OrdinalIgnoreCase))
+        {
+            return ParseFloat(trimmed[..^3], 0f);
+        }
+
+        return ParseFloat(trimmed, 0f);
+    }
+
+    private static Color ParseColor(string text, Color fallback)
+    {
+        try
+        {
+            return new Color(text);
+        }
+        catch (Exception)
+        {
+            return fallback;
+        }
+    }
+
+    private static void Warn(int line, string message) =>
+        GD.PrintErr($"Chart: line {line}: {message}");
+
+    // ---------------------------------------------------------------------
+    // Writing
+    // ---------------------------------------------------------------------
+
+    public static string Write(Chart chart)
+    {
+        var sb = new StringBuilder(chart.Notes.Count * 110 + 512);
+
+        sb.Append("# Sound of Bullets chart v2\n");
+        sb.Append("# Readable and hand-editable: run `dotnet build` then play, or open it in\n");
+        sb.Append("# the in-game editor (pause menu > Edit chart) and press Save to rewrite it.\n");
+        sb.Append("#\n");
+        sb.Append("# Commands:  at <time> <pattern> [fields]   |  note/bullet [at=<time>] [fields]\n");
+        sb.Append("#            group <time> ... end          |  repeat <n> every <s> [start <t>] ... end\n");
+        sb.Append("#            pattern <name> ... end        |  section <time> <name> | lyric <time> <text>\n");
+        sb.Append("# Fields:    form=ring|fan|stream|homing|bloom|spiral|waver|bouncer|grower\n");
+        sb.Append("#            from=x,y  aim=player  count=N  speed=px  angle=deg  spread=deg\n");
+        sb.Append("#            gap=seconds  sprite=name  color=#rrggbb  curve=  turn=  life=\n");
+        sb.Append("#\n");
+        sb.Append("title ").Append(chart.Name).Append('\n');
+        sb.Append("song ").Append(chart.SongPath).Append('\n');
+        sb.Append("bpm ").Append(F(chart.Bpm)).Append('\n');
+        sb.Append("offset ").Append(F(chart.Offset)).Append('\n');
+        sb.Append("beats ").Append(chart.BeatsPerBar.ToString(CultureInfo.InvariantCulture)).Append('\n');
+        sb.Append("generator ").Append(chart.Generator).Append('\n');
+
+        foreach ((float time, string mood) in chart.Sections)
+        {
+            sb.Append('\n').Append("section ").Append(F(time)).Append(' ').Append(mood).Append('\n');
+        }
+
+        foreach ((float time, string text) in chart.Lyrics)
+        {
+            sb.Append("lyric ").Append(F(time)).Append(' ').Append(text.Replace('\n', ' ')).Append('\n');
+        }
+
+        sb.Append('\n');
+
+        foreach (ChartScript.Pattern pattern in chart.Patterns)
+        {
+            sb.Append("pattern ").Append(pattern.Name).Append('\n');
+
+            if (pattern.IsScript)
+            {
+                foreach (string line in pattern.Lines)
+                {
+                    sb.Append("  ").Append(line).Append('\n');
+                }
+            }
+            else
+            {
+                foreach ((string key, string value) in pattern.Fields)
+                {
+                    sb.Append("  ").Append(key).Append('=').Append(value).Append('\n');
+                }
+            }
+
+            sb.Append("end\n\n");
+        }
+
+        foreach (ChartBlock block in chart.Blocks)
+        {
+            sb.Append("block ").Append(F(block.Start)).Append(' ').Append(F(block.End))
+              .Append(' ').Append(block.Pattern).Append(" lane=")
+              .Append(block.Lane.ToString(CultureInfo.InvariantCulture)).Append('\n');
+        }
+
+        sb.Append('\n');
+
+        foreach (ChartNote note in chart.Notes)
+        {
+            if (note.Block.Length > 0)
+            {
+                // Owned by a block: the script reproduces it.
+                continue;
+            }
+
+            sb.Append("note at=").Append(F(note.Time))
+              .Append(" form=").Append(note.KindName)
+              .Append(" from=").Append(note.FromBoss
+                  ? "boss"
+                  : F(note.X) + "," + F(note.Y))
+              .Append(" count=").Append(note.Count.ToString(CultureInfo.InvariantCulture))
+              .Append(" speed=").Append(F(note.Speed))
+              .Append(" angle=").Append(Deg(note.Angle))
+              .Append(" spread=").Append(Deg(note.Spread));
+
+            if (note.AimPlayer)
+            {
+                sb.Append(" aim=player");
+            }
+
+            if (Math.Abs(note.AimOffset) > 0.00001f)
+            {
+                sb.Append(" offset=").Append(Deg(note.AimOffset));
+            }
+
+            sb.Append(" color=").Append(note.ColorValue.ToHtml(false));
+            sb.Append(" sprite=").Append(note.Proto);
+
+            if (Math.Abs(note.Curve) > 0.00001f)
+            {
+                sb.Append(" curve=").Append(F(note.Curve));
+            }
+
+            if (note.Kind == NoteKind.Homing)
+            {
+                sb.Append(" turn=").Append(F(note.Turn)).Append(" life=").Append(F(note.Life));
+            }
+
+            if (note.Kind is NoteKind.Laser or NoteKind.Sweep or NoteKind.Curve)
+            {
+                sb.Append(" width=").Append(F(note.Width)).Append(" warn=").Append(F(note.Warn));
+            }
+
+            sb.Append('\n');
+        }
+
+        return sb.ToString();
+    }
+
+    private static string F(float value) =>
+        value.ToString("0.####", CultureInfo.InvariantCulture);
+
+    private static string Deg(float radians) =>
+        (radians * 180f / MathF.PI).ToString("0.##", CultureInfo.InvariantCulture) + "deg";
+}

@@ -1,0 +1,817 @@
+# Sound of Bullets
+
+A small danmaku (bullet-hell) vertical slice for **Godot 4.7.2 (.NET / C#)**.
+
+The bullet assets, the projectile movement model and the collision/grazing rules
+are ported from **Taisei** (https://github.com/taisei-project/taisei), an
+MIT-licensed Touhou fangame. Nothing is re-implemented "inspired by": the
+formulas, constants and the per-frame update order are taken from Taisei's
+source. See [THIRD_PARTY/README.md](THIRD_PARTY/README.md).
+
+Everything is C#; the scenes only hold the node tree, and the HUD, bullet pool,
+effects and starfield are built at runtime.
+
+---
+
+## Running
+
+Requires the .NET-enabled Godot build (the project targets .NET 8, which is what
+`GodotSharp` 4.7.2 ships):
+
+```powershell
+dotnet build
+& "C:\Users\Admin\Desktop\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64.exe" --path .
+```
+
+Or open `project.godot` with the Godot 4.7.2 .NET editor and press *Play*.
+
+The game starts on a **main menu** (`Scenes/Menu.tscn`, built from ordinary Godot
+nodes — an `ItemList` for the tracks, labels for the detail panel): pick a track
+with Up/Down or the mouse and press Enter to play it, or E to open it directly in
+the chart editor. F5 rescans the music folders, Esc quits. With no tracks on disk,
+Enter starts the built-in generated stage instead.
+
+When a track finishes the game does **not** loop or jump to the next song: it
+shows a results screen (`Scenes/Result.tscn`) with the score, damage, hits, graze
+and boss breaks, plus Replay / Next track / Menu.
+
+| Key | Action |
+| --- | --- |
+| Arrow keys | Move |
+| Shift | Focus (slow movement, visible hitbox) |
+| Z | Shot |
+| X | Bomb (expanding wave, 2s invulnerability) |
+| R (hold) | Restart the run; it also rewinds the track and rebuilds chart playback. A bar under the playfield fills while held |
+| M / N | Next / previous track |
+| L | Rescan the music folders |
+| Esc | Pause menu (Resume / Restart run / Edit chart / Back to menu / options) |
+| Y | Retry the lyrics lookup (they load automatically) |
+| F10 | Back to the main menu |
+
+Audio files can also be dragged and dropped onto the game window: they are copied
+into `user://TestData` and start playing.
+
+While focused the player also fires two homing ofuda that steer towards the
+nearest enemy with rate-limited turning (they keep their heading instead of
+stalling when there is nothing to home in on).
+
+## What is in the slice
+
+- One looping stage: five fairy waves (aimed fans, a spiral tank, curving
+  crystals, homing fleas), then a boss with three attack phases. Killing the
+  boss starts the next, faster loop.
+- 15 enemy bullet types and 2 player shot types, all from Taisei's atlas, drawn
+  with a port of Taisei's `sprite_bullet` shader (the textures are R/G/B masks,
+  not coloured art).
+- Grazing, death, respawn, bombs, lives, a boss health bar and wave banners.
+- **Damage-based score**: points come from the damage you deal (triple on the
+  boss) and every hit you take costs a share of them.
+- Bombs send out an expanding ring that sweeps enemy fire away and protects you
+  for two seconds.
+- Each track is split into **sections**, and every section gets its own pattern
+  family, so a chorus does not look like the verse.
+- Bullets that split, snake, bounce off the walls or grow as they fly.
+- **Lyrics**: timed `.lrc` files drive a vocal layer (a bloom on every sung line,
+  coloured by the line's sentiment). Press `Y` to fetch synced lyrics from LRCLIB.
+- Boss characters and sound effects from Taisei's atlas (four bosses, picked per
+  track).
+- Correct swept ellipse collision, so fast bullets never tunnel through the
+  player.
+- **Music mode:** any track in `TestData/` is decoded, analysed (tempo, beat grid,
+  drum onsets, loudness, brightness, key) and turned into an editable **chart** —
+  a timeline of danmaku notes that is played back and can be changed in an
+  in-game editor and saved to disk. Drop a new file into the folder while the
+  game runs and it starts playing. With no music the classic generated stage runs
+  instead.
+- Bullets are drawn with `MultiMeshInstance2D` batches, so ~14,000 projectiles
+  still cost only a few milliseconds per frame.
+
+## How the port works
+
+### Coordinate space
+
+The playfield is Taisei's 480x560 region placed at (40, 20) inside an 800x600
+window (`src/stage.h`). Because the game logic runs in playfield pixels, every
+speed, size and radius from Taisei's tables is used unchanged: a bullet with
+speed `2.0` covers exactly two playfield pixels per frame.
+
+`Scenes/Main.tscn` sets `World.position = (40, 20)`; the HUD lives on a
+`CanvasLayer` in window space at x >= 548.
+
+### Frame clock
+
+Taisei is a fixed-step game: movement tables are "pixels per frame" and every
+projectile is spawned with a birth frame. `GameRoot._PhysicsProcess` runs at
+60 Hz (`physics/common/physics_ticks_per_second = 60`) and increments an integer
+`Frame`, which is handed to the player, the bullet field and the stage script.
+This keeps the ported numbers meaningful instead of converting them to
+per-second values.
+
+Order per frame (mirrors Taisei's stage loop):
+
+1. `PlayerController.Update()` - input, movement, shooting.
+2. `EnemyField.Update()` - enemy movement/behaviour, off-screen culling.
+3. enemy-body collision check.
+4. `BulletField.Update()` - projectile movement, rotation, swept collision,
+   grazing, culling.
+5. `FxField.Update()`, `StageScript.Update()`, `Hud.Sync()`.
+
+### Movement (`Scripts/Core/MoveParams.cs`)
+
+A direct port of `src/move.c`. A whole trajectory is six numbers, and the
+per-frame update is exactly:
+
+```text
+pos       += velocity
+velocity   = acceleration + retention * velocity
+if attraction != 0:
+    to_target = attraction_point - pos
+    velocity += attraction * to_target            (exponent 1)
+```
+
+Taisei builds every pattern from a handful of factories, which are all here:
+
+| Taisei | `MoveParams` |
+| --- | --- |
+| `move_linear(v)` | `Linear(v)` |
+| `move_accelerated(v, a)` | `Accelerated(v, a)` |
+| `move_asymptotic(v0, v1, r)` | `Asymptotic(v0, v1, r)` |
+| `move_asymptotic_halflife(v0, v1, hl)` | `AsymptoticHalflife(v0, v1, hl)` |
+| `move_asymptotic_simple(v, boost)` | `AsymptoticSimple(v, boost)` |
+| `move_towards(v, target, attr)` | `Towards(v, target, attr)` |
+| `move_from_towards(origin, target, attr)` | `FromTowards(origin, target, attr)` |
+| `move_dampen(v, r)` | `Dampen(v, r)` |
+
+`retention` and `attraction` are real scalars in Taisei but are stored as
+complex numbers here, because `move.c` multiplies them with `cmplx` values
+(`Cx` in `Scripts/Core/Cx.cs` has a complex `*` operator to match). `Cx.One`
+is the complex identity `(1, 0)`; `Cx.Ones` is `(1, 1)` for component-wise
+constants.
+
+`Bullet.Rule` is the equivalent of Taisei's `ProjRule`: an optional per-frame
+callback that can rotate or steer the velocity before it is applied. The
+curving-crystal and homing patterns use it.
+
+### Projectiles (`Scripts/Game/BulletField.cs`)
+
+`BulletField` owns every projectile, following `src/projectile.c`:
+
+- `t = frame - birth`; a positive `timeout` destroys the bullet at `t >= timeout`.
+- Movement only runs for `t >= 0`; the sprite angle is
+  `arg(pos - prev_pos) + angle_delta`, or `angle += angle_delta` with the manual
+  angle flag.
+- Collision is computed **before** `prev_pos = pos`.
+
+Collision is a sweep: the player is a point, the bullet is an ellipse rotated to
+`bullet.angle + PI/2`, and the tested segment joins the player's motion and the
+bullet's motion:
+
+```text
+a = player_pos - player_velocity - bullet.prev_pos
+b = player_pos - bullet.pos
+```
+
+The ellipse test (`Scripts/Core/Geometry.cs`) is
+`lineseg_ellipse_intersect` from `src/util/geometry.c`: rotate into the
+ellipse's frame, scale Y by `axes.x / axes.y`, then do a segment-vs-circle test.
+When `axes.x == axes.y` it short-circuits to the circle test.
+
+Grazing uses the same ellipse with axes `sqrt(scale * size)` where
+`scale = 420 / (2 * graze_counter + 1)`, so the same bullet is harder to graze
+twice. A graze grants `10 + 10 * graze_counter` points, sets a 12-frame
+cooldown (`frame + 12`), and the counter decays one step per 90 frames, capped
+at 3 grazes per bullet.
+
+The graze spark is feedback, not a trail: `Assets/Fx/spark.png` is a 16 px four-point
+star drawn additively at 4-9 px for 12 frames, whited toward the bullet's colour, with
+at most 64 alive at once (`FxField.Graze`). An earlier version scaled the soft flare
+sprite up to 26 px for 18 frames, which in a dense chart smeared a visible cloud of
+blobs behind the player; scaling that same flare down instead made the sparks vanish.
+
+Off-screen culling is Taisei's viewport test with a margin of half the sprite's
+largest side.
+
+Clearing the field (a bomb, or the screen-clear that follows a death) can be
+requested while the projectile loop is running — a hit clears bullets from inside
+the loop. Those requests are queued and applied once the walk finishes, so the
+list a loop is iterating can never shrink underneath it.
+
+### Rendering
+
+Bullets live entirely in a plain list; the visuals are one `MultiMeshInstance2D`
+per (texture, colour) pair. Each frame the instance buffer is rewritten: a
+row-major 2×4 transform plus an RGBA colour, 12 floats per bullet. Instance alpha
+carries the 16-frame spawn fade-in, and all instances of a batch are one draw
+call. Bullets of a batch share the batch's `ShaderMaterial`.
+
+`Shaders/bullet.gdshader` ports `sprite_bullet.frag.glsl`. Taisei bullet
+textures are masks:
+
+- **R** - shadow / glow mask
+- **G** - body (edge) mask
+- **B** - core mask
+
+and the shader composes `alpha_compose(shadow, edge_color * G + core_color * B)`.
+The material parameters follow `projectile_shader_params()`: white core,
+shadow threshold 0.5, shadow strength 0.35, shadow brightness
+`lerp(1, 0.25, alpha)`, and edge colours shifted by ±0.08 in HSL hue.
+
+Player sprites are `reimu_00..10.png` drawn at Taisei's 8/17 scale. Enemies use
+the `enemy/fairy_*` frames plus a spinning `fairy_circle` aura, as Taisei draws
+its fairies.
+
+### Player (`Scripts/Game/PlayerController.cs`)
+
+From `src/player.c` and `src/plrmodes/reimu.c`:
+
+- spawn at `(240, 496)` = `(VIEWPORT_W / 2, VIEWPORT_H - 64)`;
+- speeds 5.625 px/frame unfocused, 2.5 px/frame focused;
+- the input direction is normalised, so diagonals are not faster;
+- the position is clamped to a 16 px border (`PLR_MIN_BORDER_DIST`);
+- `velocity = pos - last_pos` is handed to the bullet collision code;
+- a hit costs a life, grants `PLR_RECOVERY_TIME = 210` frames of invulnerability
+  and clears the bullets around the respawn point;
+- bombs clear every enemy bullet and add a short invulnerability window.
+
+The player has no hit *radius*: in Taisei the bullet's ellipse is tested against
+a point, and that is what makes the hitbox feel small and fair.
+
+The sprite always uses Taisei's "main" frames (4-7). Its sideways walk cycle
+(0-3) reads as a stiff shuffle at this scale, so the character keeps the floating
+pose while moving and only mirrors when going right.
+
+### Enemies and stage
+
+`EnemyField` reuses `MoveParams` for enemy motion, exactly like
+`src/enemy.c`/`enemy_classes.c`. `StageScript` is a frame-scheduled event list;
+each wave is a closure over the frame clock, so the choreography reads like
+Taisei's stage scripts:
+
+```csharp
+if (age == 80)
+    Patterns.Fan(g.Bullets, e.Pos, g.Player.Pos, 3, 0.55, 1.7, Palette.Red, BulletProto.Rice);
+```
+
+## Music-driven danmaku
+
+Put `.mp3`, `.ogg` or `.wav` files in `TestData/` (see
+[TestData/README.txt](TestData/README.txt)). They are also read from
+`user://TestData` — on Windows
+`%APPDATA%\Godot\app_userdata\Sound of Bullets\TestData` — which is watched at
+runtime, so dropping a track in while playing switches to it within a second or
+two; drag-and-drop onto the window does the same thing. Folders named `Ignored`
+are skipped.
+
+### Analysis pipeline (`Scripts/Audio`)
+
+1. **Decode** — `AudioStreamPlayback.MixAudio()` mixes the stream into memory,
+   so mp3/ogg/wav all produce PCM without a native decoder. The mixer runs at the
+   output rate (44.1 or 48 kHz); `AudioDecoder` resamples to 22.05 kHz with linear
+   interpolation using the exact fractional ratio. (Getting this wrong stretches
+   the track and skews the tempo by 8.8% on 48 kHz devices.)
+2. **STFT** — 1024-sample Hann windows, 256-sample hop: 46 ms window, 11.6 ms
+   hop, ~86 analysis frames per second.
+3. **Features per frame** — spectral flux (broadband onsets), flux restricted to
+   the kick (32-125 Hz), snare (160-460 Hz) and hi-hat (6-10.5 kHz) bands, RMS
+   loudness, spectral centroid (brightness) and a 12-bin chroma.
+4. **Onsets** — the flux curve is thresholded against a local mean, peaks are
+   picked with a refractory gap, and each onset is labelled kick/snare/hat by
+   which band *jumped relative to its own recent level*. Comparing raw band
+   energy always picks the hi-hat, because it is broadband and constant.
+5. **Tempo** — autocorrelation of the onset envelope over 70-200 BPM, a
+   log-Gaussian preference for ~118 BPM, then a comb-filter check against the
+   half and double tempo to fix octave errors. A phase search places the beat
+   grid; every beat is also emitted as an event so quiet bars still pulse.
+6. **Key** — Krumhansl-Schmuckler correlation of the average chroma against major
+   and minor profiles.
+7. **Per-bar intensity** — a blend of loudness, onset density and brightness,
+   scaled to the 90th percentile so one loud chorus does not flatten the rest.
+8. **Sections** — bars are described by eight standardised features (five band
+   energies, loudness, brightness, onset density). Novelty is the z-scored
+   distance between consecutive bars; the strongest peaks become boundaries
+   (roughly one per 18 s, at least four bars apart). Each section is then ranked
+   against the others on density, bass, mid, brightness and loudness, and labelled
+   with the pattern family that fits it best — never repeating the previous
+   section's family, so consecutive sections always look different.
+9. **Instrument entrances** — per-band envelopes are smoothed and compared with
+   their own quiet level; a band that comes back after 1.5 s of silence is
+   reported as an entrance, which becomes an accent ring in the chart.
+10. **Layer changes** — the complement of an entrance, for a new instrument that
+    starts *on top of* an already busy band (a piano over a guitar bed never goes
+    quiet, so an entrance test cannot see it). The analyser keeps 64 quarter-octave
+    bands (40 Hz upward) as per-frame log energies, averages them into 0.25 s
+    blocks, and reports a step where three adjacent bands rise at least 0.30 log
+    units against the previous 2 s *and stay there* for the next 3 s (2.5 s
+    cooldown). `SOB_ANALYZE=1` prints `ANALYSE layers:` with time, centre
+    frequency and strength. Detected changes add an accent ring (and a second shape
+    for strong ones) on top of the section's pattern.
+11. **Pitch** — per frame, the strongest spectral peak between 70 Hz and 1.2 kHz
+    becomes a MIDI note. Onsets carry it, and the chart uses it to place the
+    melodic chains of sparse passages (higher note = higher on the field).
+
+All of it runs incrementally (`Step()` per frame) behind a progress readout, so
+loading a four-minute track never drops a frame.
+
+Timestamps are **file** times, including any leading silence. `puke (106_ true
+speed).mp3`, for example, has 1.36 s of silence before the first sound, so a
+change heard "at 53.8 s into the music" sits at 55.2 s in file time.
+
+### From analysis to a chart (`Scripts/Charts`)
+
+The analysis does not drive the bullets directly. It authors a **chart**: an
+explicit, ordered list of notes (`ChartGenerator`), which a small interpreter
+(`ChartPlayer`) plays back. That indirection is the whole point — the generated
+result is data, so it can be saved, hand-edited, regenerated or changed in the
+editor.
+
+Every section is first assigned a **pattern family** from its character:
+
+| Family | What it looks like |
+| --- | --- |
+| `pulse` | rings on the kick, aimed fans on the snare, side streams on the hats |
+| `spiral` | rotating arm bursts, big slow blooms, single spiral ticks |
+| `weave` | everything enters from the left and right edges and crosses |
+| `wall` | few, heavy, slow large bullets; the hats stay mostly silent |
+| `needle` | fast thin rings, narrow aimed fans, rapid thin streams |
+
+**Sparse passages are not authored by a family at all.** Before the family switch,
+each moment is tested with `IsSparse`: loudness below 0.30, or fewer than 2 onsets
+per second in the surrounding ±1.5 s. A guitar intro, a breakdown, the gap before a
+drop all qualify, and there the chart becomes a **melodic chain**: one thin bullet
+per onset, from alternating sides per phrase (a new phrase starts after 0.6 s of
+silence), with the vertical position taken from the onset's dominant pitch
+(`MusicEvent.Midi`, 40–88 mapped into y 0.12–0.52). Successive notes therefore draw
+the melody as a line the player streams along; when the phrase stops, the chain
+stops, and the spiral filler, section flourishes and downbeat accents are all
+suppressed, so a pause really is empty.
+
+Inside a family, the drums still drive the shapes:
+
+| Musical feature | Note kind | Pattern |
+| --- | --- | --- |
+| Kick | `ring` / `spiral` | the family's main burst; count and speed scale with intensity |
+| Snare | `fan` / `bloom` | aimed cone, or a slow flower |
+| Hi-hat | `stream` | fast thin bursts, alternating sides in the edge families |
+| Melodic onset | `homing` | slow steering bullets (every third or fourth onset) |
+| Downbeat | family-specific | double rings, four-way fans, or counter-rotating spirals |
+| Instrument entrance / layer change | `ring` (+ `fan`) | a bright ring in the new band's colour; strong changes get a second shape |
+| Section change | `ring` + `bloom` | a flourish marking the transition |
+
+`SOB_ANALYZE=1` also prints how much of each track is authored this way
+(`CHART sparse=29.0s/284.5s chains=132 notes=2990`).
+
+A final pass caps the estimated number of bullets alive at once (~260), trimming
+or dropping notes that would overshoot, because slow heavy families stack up
+while fast families thin out.
+
+Every track gets a colour from its dominant pitch class and sprites from its
+brightness, so each song has a consistent visual identity. Playback is driven by
+`AudioStreamPlayer.GetPlaybackPosition()` (plus 20 ms of latency compensation),
+not a wall clock, so notes stay aligned with the audio even if the frame rate
+dips.
+
+The conductor is the boss of a music run. It is drawn with one of Taisei's boss
+characters — cirno, hina, kurumi or scuttle, chosen from a hash of the track name
+so songs look different. Its health bar is sized from the chart (`2500 + 25` per
+note), shooting it is the main score source, and emptying the bar pays a 50,000
+bonus and refills it instead of ending the song. A thin bar underneath shows how
+far into the track you are.
+
+Generation is deterministic (seeded), so regenerating the same track gives the
+same chart.
+
+### Chart files
+
+Charts are plain text and written to `<project>/Charts/<song>.chart` (with
+`user://Charts/` as a fallback when the project folder is read-only). The format is
+built for hand authoring: one command per line, named fields, comments, and a
+reusable-pattern block.
+
+```
+# Kantina - hand-authored chart (Sound of Bullets chart v2)
+title Kantina
+bpm 109.8
+offset 0.372
+beats 4
+
+section 79.000 chorus
+lyric 79.300 Resigned to sit behind the others, smile it's not so
+
+# Eight fast aimed shots: each one aims at the player where they are *now*,
+# so a steady sideways walk turns the chain into a stream.
+pattern stream8
+  form=stream
+  aim=player
+  count=8
+  gap=0.11
+  speed=3.2
+  spread=6deg
+  sprite=rice
+  color=#c8a2ff
+end
+
+# place a pattern (any field can be overridden per placement)
+at 2.372 stream8 from=0.34,0.20
+at 5.558 stream8 from=0.66,0.20
+at 12.0 stream8 count=12 gap=0.09 speed=3.6
+
+# one-off shapes and individual bullets
+at 45.0 ring count=12 speed=2.0 angle=0deg
+bullet at=46.5 from=0.5,0.15 aim=player speed=3.0 spread=4deg
+
+# simultaneous bullets
+group 50.0
+  bullet from=0.30,0.15 angle=60deg speed=2.0
+  bullet from=0.70,0.15 angle=120deg speed=2.0
+end
+
+# eight shots, one per beat
+repeat 8 every 0.546 start 60.0
+  bullet from=0.5,0.15 aim=player speed=3.2 spread=4deg
+end
+```
+
+Commands: `pattern <name> … end`, `at <time> <pattern|form> [fields]`,
+`note`/`bullet [at=<time>] [fields]`, `group <time> … end`,
+`repeat <n> every <s> [start <t>] … end`, `section <time> <name>`,
+`lyric <time> <text>`, plus the `title`/`bpm`/`offset`/`beats`/`song`/`generator`
+header.
+
+Fields: `form` (`ring`, `fan`, `stream`, `homing`, `bloom`, `spiral`, `waver`,
+`bouncer`, `grower`, `splitter`), `from=x,y` (normalised to 480x560), `aim=player`,
+`count`, `speed` (px/frame), `angle` and `spread` (bare radians, `deg` suffix
+accepted), `gap` (seconds between stream bullets), `sprite`, `color`, `curve`,
+`turn`, `life`, `width`, `warn`. Unknown fields are ignored, so files stay forward
+compatible; malformed lines are reported and skipped.
+
+A `stream` with `gap` expands at load time into one note per bullet, each aimed at
+the player at spawn: that is the "streaming" dodge — a fast chain aimed at you that
+a steady sideways move turns into a tidy trail.
+
+`Charts/Kantina.chart` is authored by hand this way (the generator that writes it
+lives in `tools/make_kantina_chart.py` so the musical decisions are visible). Its
+structure follows the **measured loudness curve** rather than the analyser's section
+labels: `SOB_ANALYZE=1` prints the whole-track level at 0.25 s (`ANALYSE
+loudquarter`), which for Kantina gives quiet blocks at 77.5–111.25 and
+163.5–203.25 plus the outro from 249.75, and loud blocks at 41–77.5, 111.25–163.5
+and 203.25–249.75. Loud blocks get fast aimed streams, fans and rings; quiet blocks
+get a calm texture instead — a slow (1.15 px/frame) 12-bullet `wave` ring every six
+beats, plus one aimed `droplet` per beat alternating ±16° so it drifts wide of a
+stationary player — which keeps roughly 25–30 slow bullets on screen without ever
+looking like the loud blocks. The 0–22 s intro is one aimed bullet per detected
+guitar attack (times taken from the analysis, coloured by pitch), which is why it
+lines up with the guitar instead of a beat grid. The “wait, wait, wait, wait don’t
+go!” lines (110.92, 126.20, 197.57, 215.72 s) each get four aimed volleys at
+±18° offset (`offset=deg`): they are aimed at the player but pass wide of a
+stationary one, so they have to be dodged by moving.
+
+Saving an untouched chart from the editor writes the file back verbatim; editing a
+note rewrites it as expanded `note` lines, because the pattern blocks no longer
+describe what is on disk.
+
+Older pipe-separated v1 files (`t|x|y|kind|…`) still load. Notes with the same
+timestamp keep their order (the sort is stable), and numbers are written with the
+invariant culture so charts are identical on every locale.
+
+A saved chart is loaded automatically next time that track plays; `Regenerate`
+rebuilds from the audio and `Reload` re-reads the file from disk.
+
+### Chart editor (`Scripts/Editor`)
+
+Open it from the **pause menu** (`Edit chart`). Everything is mouse driven:
+
+* **Timeline** along the bottom has two lanes. The lighter **ruler** on top holds
+  the beat/second labels and sections: click or drag it to move the play head.
+  The **note lane** below shows one colour-coded tick per note: a click on a tick
+  selects that note (and parks the play head on it), a click anywhere else scrubs.
+  A click never lands in a dead zone, even when a spent section puts a tick every
+  four pixels. Section names and lyric lines are marked; the mouse wheel (or the
+  `-`/`+` buttons) zooms the visible window.
+* **Play** (or Space) resumes the audio *and* the chart from the play head, so the
+  patterns previewed are the ones at that moment. While the editor is open the chart
+  keeps spawning and bullets keep flying, but the player is hidden and cannot be hit.
+  Pause freezes on the audio position; scrubbing during playback jumps the song and
+  keeps playing.
+* **Clicking a marker selects that one note** and the panel on the right shows only
+  its properties: `Kind`, `Sprite`, `Aim` and `Tint` are dropdowns; `Time`, `Count`,
+  `Speed`, `Spread`, `Angle`, `Pos X/Y`, `Curve`, `Life` and `Width` are spin boxes.
+  Nothing is selected when the editor opens.
+* **Gizmo**: the selected note is drawn on the playfield as a dot with a direction
+  arrow. Drag the dot to move it, drag the arrow to aim it.
+* Buttons: `Add note`, `Duplicate`, `Delete`, `To playhead`, `Save`, `Regenerate`,
+  `Back to game`. Space toggles playback, Esc leaves - no editing shortcuts.
+
+Saving writes to the project's `Charts/` folder, so the file can be opened in any
+text editor or committed next to the project.
+
+The analyzer is validated with a synthetic drum loop
+(`tools/make_synth_test.py` writes a 140 BPM wav with kick/snare/hat): it reports
+139.5 BPM and exactly 8 snares for a four-bar loop.
+
+## Lasers and exotic bullets
+
+Lasers are implemented as beams rather than projectiles (`Scripts/Game/LaserField.cs`):
+three phases (thin warning line, short swell, damaging beam, fade), their own draw
+pass and their own collision (distance from the player to the sampled beam), with
+curved beams sampled into a polyline.
+
+**The generator no longer places any.** Boss beams that sweep are extremely easy to
+make undodgeable — two sweeps entering from opposite edges close the gap between
+them, which is exactly what happened in *Kantina* — so auto-generation leaves them
+out entirely. The chart format and the editor still support `laser`, `sweep` and
+`curve` notes if you want to place one by hand, and a fairness pass
+(`LimitLasers`) enforces that only one beam is ever on screen at a time, caps its
+rotation to ±0.85 rad and gives wide beams a long warning.
+
+| Chart kind | Behaviour |
+| --- | --- |
+| `laser` | straight beam, fixed angle |
+| `sweep` | beam whose angle rotates while it fires (`speed` = rad/s) |
+| `curve` | beam bent into an arc (`curve` = radians per 100 px) |
+
+Notes carry `width` (beam half-width) and `warn` (frames of warning), so the same
+kind covers a thick slow boss beam and a thin fast one.
+
+Exotic projectiles are chart kinds too, implemented as per-bullet behaviour rules:
+
+| Kind | Behaviour |
+| --- | --- |
+| `splitter` | bursts into a small ring when its timer runs out |
+| `waver` | snakes sideways while travelling |
+| `bouncer` | reflects off the playfield walls |
+| `grower` | grows while it flies (a bigger hitbox over time) |
+
+The generator sprinkles the bullet variants into the families that suit them —
+growers in `wall`, wavers in `needle`, splitters in `pulse` — at roughly one in
+three to one in five occurrences, so they stay rare.
+
+## Lyrics and genre
+
+**Lyrics.** A `<song>.lrc` next to the track (project or user data) is loaded
+automatically, and the chart gains a vocal layer: every line starts with a bloom
+whose size follows the line's length, and its colour follows the line's sentiment —
+gold for positive lines, blue for negative ones (a small valence word list does the
+scoring). Strong lines also throw a ring. Lyric lines are saved with the chart
+(`lyric=12.0|the words`) and drawn on the editor timeline.
+
+**Fetching lyrics.** Lyrics are loaded automatically as part of the analysis: a
+sidecar is used if present, otherwise the track is looked up on
+[LRCLIB](https://lrclib.net) once per session and the result saved as a sidecar
+before the chart is generated — no button needed. `Y` re-runs the lookup (useful
+after editing a file name, or when a previous lookup missed). A failed lookup is
+remembered for the session so it does not retry on every regeneration. It is free and keyless, returns LRC (`[00:17.12]
+text`), and only wants a `User-Agent` and gentle rates — which is why the game only
+calls it on request.
+
+Matching is the interesting part, because file names are inconsistent
+(`yeule - inferno` is artist-title, `Slime - Gezebelle Gaburgably` is
+title-artist, `puke (106_ true speed)` has no artist at all):
+
+1. the name is split on `" - "` (underscores normalised, spaces collapsed);
+2. up to six candidate requests are tried in order — `/api/get` with the names both
+   ways round and the track's own duration, then `/api/search` with `track_name`,
+   `q="<title artist>"`, the title without its brackets, and finally the bare title;
+3. every returned record is scored and **verified**: the duration must be within
+   max(5 s, 5 %) of the decoded track, the names must agree in either order, and the
+   title must be an exact match rather than a containment one before it wins.
+   Otherwise it is rejected — a wrong lyric sheet is worse than none.
+
+The sidecar is written with `[ti:]` / `[ar:]` headers so you can see which record
+was chosen. `SOB_LYRICQUERY="<search>"` forces a specific search for files with
+misleading names.
+
+Measured on this project's tracks: `yeule - inferno`, `Slime - Gezebelle
+Gaburgably`, `puke (106_ true speed)` and `Kantina` all resolve to the correct
+record with synced lyrics; `TO SEE THE OTHER SIDE`, `what is your name_ - U & I`
+and `ld50-finalwithend` have no record on LRCLIB at all (verified with direct API
+queries), so those report "no lyrics for this track" and can be filled in with a
+hand-written `.lrc`.
+
+Research notes for the other options: *Genius* needs OAuth and does not return full
+lyrics; *Musixmatch* is paid; *lyrics.ovh* is keyless but has no timings;
+*MusicBrainz* (`/ws/2/recording?query=...&fmt=json&inc=genres`) is the best keyless
+genre source but allows one request per second and is non-commercial; *Deezer*'s
+public API has album-level genres under a restrictive ToS. LRCLIB was the only
+option that is free, keyless and time-synced, so that is the one wired in.
+
+**Genre.** Rather than depend on a network, the analyser guesses a genre from
+tempo, loudness, brightness and onset density (`ambient`, `pop`, `rock`,
+`electronic`, `metal`, `drum & bass`). It appears in the chart header and the
+console summary. Because a network genre would only be a nicer version of the same
+signal, the local guess is the default and the online lookups stay optional.
+
+## Scoring
+
+Score is damage first, and mistakes cost you:
+
+```
+score = 10 * damage dealt   +  kill bonuses  +  graze  -  hit penalties
+```
+
+* **Damage** is the main source. Every hit point dealt is 10 points, and damage to
+  a boss counts **triple**, so the conductor (music mode) and the stage boss
+  (classic mode) are what you want to be shooting.
+* **Hits** cost 15% of the points you have earned *at that moment*, with a 2,500
+  floor. An early mistake is cheap; a mistake late in a good run is not, and the
+  score can never go negative.
+* **Graze** pays 10-30 points per graze and **kills** pay 500 (20,000 for a boss).
+  They are deliberately small next to damage.
+* **Bombs** clear the screen in an expanding ring and deal 300 damage to anything
+  caught in it, so they are worth points too.
+* Emptying a boss bar pays 50,000 and refills it. It is otherwise just a flourish:
+  no screen clear and no sound.
+
+The HUD shows the breakdown: total score, `DMG` (damage points), `HITS` with the
+accumulated penalty, and graze.
+
+## Options
+
+**Esc** in game opens a pause menu with Resume / Restart run / Back to menu and the
+options panel. The main menu has an **Options** button (or `O`) that shows the same
+panel.
+
+- **Volume** sliders for Master, Music and Effects. These are separate audio buses
+  (`Music` and `Sfx` are created at startup if missing and send to `Master`), so the
+  music can be lowered without losing the bomb.
+- **Controls**: click a key to rebind it, press the new key, Esc cancels. Binding a
+  key that another action uses takes it away from that action (which falls back to
+  its default), so the input map stays unambiguous.
+
+Settings are written to `user://settings.cfg` as soon as they change:
+
+```
+[audio]
+master=0.85
+music=0.85
+sfx=0.9
+[keys]
+shoot=Z
+bomb=X
+...
+```
+
+## Performance
+
+Bullets are not scene nodes. Each (sprite, colour) pair owns one
+`MultiMeshInstance2D` whose instance buffer is rebuilt every frame — 12 floats
+per instance (a row-major 2×4 transform plus RGBA) — so the whole field is a
+handful of draw calls. Instance alpha carries the spawn fade-in.
+
+Measured with `SOB_STRESS` on this machine:
+
+| Bullets | Bullet update | Whole physics frame |
+| --- | --- | --- |
+| 3,000 | 0.6 ms | 0.8 ms |
+| 4,000 | 1.2 ms | 1.4 ms |
+| 12,000 | 2.4 ms | 2.6 ms |
+| 14,000 | 3.5 ms | 3.6 ms |
+
+Each batch also gets a generous custom AABB and canvas rect. Without them the
+renderer recomputes bounds from instance data only at upload time, and a batch can
+be culled for a frame while bullets are flying outside its stale box — which looks
+like bullets flickering out. Buffer growth uses `Array.Resize`, so instances
+already written in a frame survive a capacity increase.
+
+Projectiles whose velocity can never change bake their sprite rotation at spawn,
+skipping an `atan2` and two trig calls per bullet per frame; collisions first do a
+cheap distance reject, so only bullets near the player run the ellipse sweep; dead
+bullets are swap-removed from the list instead of shifting it.
+
+## Debug hooks
+
+Set these environment variables before launching (they are inert otherwise):
+
+| Variable | Effect |
+| --- | --- |
+| `SOB_GOD=1` | The player cannot be hit (for screenshots / pattern testing) |
+| `SOB_AUTOFIRE=1` | Shots are always fired |
+| `SOB_CAPTURE=<frame>` | Saves the window to `user://capture.png` on that frame |
+| `SOB_PERF=1` | Prints per-frame bullet/physics timings every 120 frames |
+| `SOB_STRESS=<n>` | Keeps `n` bullets alive, for performance measurement |
+| `SOB_SONG=<substring>` | Starts with the first track whose path matches |
+| `SOB_ANALYZE=1` | Prints the full music analysis (tempo, onsets, bars, key) |
+| `SOB_CHARTTEST=1` | Round-trips the generated chart through the file format and checks dispatch |
+| `SOB_EDITOR=1` | Opens the chart editor as soon as a chart is ready |
+| `SOB_EDITTEST=1` | Scripted editor run: injects key events and prints the result |
+| `SOB_SEEKTEST=1` | Scrubs, resumes, and checks the audio clock, the chart clock and the spawned bullets |
+| `SOB_CLICKTEST=1` | Clicks the timeline with real mouse events (ruler seek, tick select, tick drag) |
+| `SOB_BOT=1` | An automated dodger plays the chart instead of the keyboard |
+| `SOB_BOTREPORT=1` | Prints per-family seconds, notes, variants, hits, clearance, pressure, boxed % |
+| `SOB_BOTLEVEL=2` | Handicaps the bot (focus speed, 14-frame lookahead, re-decides every 5 frames) |
+| `SOB_MUTE=1` | Mutes the master bus (any test flag below does this automatically) |
+| `SOB_SOUND=1` | Forces audio back on during a test run |
+| `SOB_SKIPMENU=1` | Starts the first track straight away, skipping the menu |
+| `SOB_AUTOFIRE=1` / `SOB_FOCUS=1` | Hold shot / focus, for automated runs |
+| `SOB_BOMBFRAME=<frame>` | Fire a bomb at that frame (for capturing the wave) |
+| `SOB_CAPTURE=100,600` | Save several frames as `capture_<frame>.png` |
+| `SOB_CAPTUREAT=<seconds>` | Save one frame when the song reaches that time |
+| `SOB_OPENPAUSE=1` / `SOB_OPENOPTS=1` | Open the pause menu / options overlay |
+| `SOB_SETTINGSTEST=1` (write) / `=2` (read) | Exercise the settings file |
+| `SOB_LYRICSTEST=<query>` | Fetch lyrics at startup (`1` = use the track name) |
+| `SOB_LYRICQUERY=<search>` | Search lyrics with this text when `Y` is pressed |
+| `SOB_MENUPLAY=1` / `SOB_MENUEDIT=1` | Menu picks play / edit automatically |
+
+### Automated gameplay testing
+
+`SOB_BOT=1` hands the controls to a greedy dodger: each frame it tries 16 directions
+plus standing still, extrapolates the next half second of every enemy bullet along
+each path, and takes the direction with the most room (with a small bonus for
+staying near the lower middle and for not flip-flopping). It never dies — hits are
+counted and it recovers after 60 frames — and in bot mode the chart clock is driven
+by the frame clock rather than the audio device, so a whole 200 s track can be run
+headless in seconds.
+
+```powershell
+$env:SOB_SONG="puke"; $env:SOB_SKIPMENU="1"; $env:SOB_BOT="1"; $env:SOB_BOTREPORT="1"
+Godot_...console.exe --headless --path . --fixed-fps 60 --quit-after 12100
+```
+
+Every 20 s it prints one line per pattern family:
+
+| Column | Meaning |
+| --- | --- |
+| `secs` / `notes` | time spent in that family and how many chart notes it authored |
+| `variants` | distinct `kind/proto/count/speed` signatures — the literal variety |
+| `hits` | times the dodger was touched (0 = feasible, ≥1 = it found no path) |
+| `min` / `avg` | closest bullet distance in that family (pixels) |
+| `press` | bullets within 120 px, weighted by closeness |
+| `near%` | frames with a bullet inside 40 px |
+| `open%` | frames with nothing inside 150 px |
+| `boxed%` | frames where no direction offered 5 px of room |
+
+Rule of thumb: `boxed%` above a few percent or `hits > 0` means a family is too
+tight; `open%` near 100 means nothing is happening. `SOB_BOTLEVEL=2` handicaps the
+bot (focus speed, 14-frame lookahead, one decision every 5 frames) and is the
+better proxy for a casual player; level 1 is the feasibility check.
+
+### Testing without disturbing the desktop
+
+Any `SOB_*` test flag (`SOB_CAPTURE`, `SOB_STRESS`, `SOB_CHARTTEST`, `SOB_EDITTEST`,
+`SOB_ANALYZE`, `SOB_PERF`, `SOB_GOD`, `SOB_SKIPMENU`, `SOB_SONG`, `SOB_RESTARTFRAME`,
+`SOB_BOMBFRAME`, `SOB_LYRICSTEST`, …) mutes the master bus automatically — the list
+lives in `DebugFlags.TestFlags` so new hooks cannot silently start making noise — the
+decoder and analyser read the mixed stream, not the device, so the tests are
+unchanged. Playback position still advances, so chart playback stays in sync.
+
+Use `--headless` when no screenshot is needed (no window at all), and
+`--position` to park the window off-screen when one is:
+
+```powershell
+# no window, silent
+Godot_...console.exe --headless --path . --fixed-fps 60 --quit-after 900
+
+# renders (for SOB_CAPTURE) but sits outside the visible desktop, silent
+Godot_...console.exe --path . --position 4000,3000 --fixed-fps 60 --quit-after 1200
+```
+
+`--headless` uses a dummy audio device whose playback position never advances, so
+anything that depends on the song clock (chart playback, `SOB_SEEKTEST`, the editor's
+Play button) must be checked in a windowed `--position` run.
+
+The capture is useful for headless-ish visual checks:
+
+```powershell
+$env:SOB_GOD="1"; $env:SOB_AUTOFIRE="1"; $env:SOB_CAPTURE="2100"
+& "C:\Users\Admin\Desktop\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe" `
+    --path . --fixed-fps 60 --quit-after 2105
+```
+
+**Never stop Godot with `Get-Process *Godot* | Stop-Process`.** The editor is the
+same executable as the test binary, so that kills open editor windows. Use
+`tools\stop-test-godot.ps1` (`-DryRun` to preview): it only stops processes that
+are headless or parked at `--position 4200,3200` and never ones started with
+`--editor`. Test runs also finish on their own via `--quit-after`.
+
+## Layout
+
+```text
+Assets/Bullets/     enemy bullet masks + player shot sprites (Taisei atlas)
+Assets/Enemies/     fairy / bigfairy / hugefairy frames
+Assets/Fx/          fairy circles, flare particle
+Assets/Player/      reimu_00..10
+Scenes/Main.tscn    node tree only
+Scripts/Core/       Cx, MoveParams, Geometry, constants, debug flags, input setup
+Scripts/Audio/      decoder, resampler, FFT, song analysis, song library, music system,
+                    lyrics (LRC parsing, sentiment, LRCLIB fetch)
+Scripts/Charts/     chart model + file format, generator, player, storage
+Scripts/Editor/     in-game chart editor
+Scripts/Menu/       main menu and results screen
+Scripts/Game/       player, bullets, enemies, patterns, stage, fx, starfield, lasers
+Scripts/UI/         HUD
+TestData/           drop songs here (subfolders included; Ignored/ is only
+                    excluded from git, not from the game)
+Charts/             saved charts (plain text, one file per track)
+Scenes/Menu.tscn    main scene: track list (UI is in the scene)
+Scenes/Result.tscn  results screen
+Assets/Bosses/      four Taisei boss characters, 6 idle frames each
+Assets/Sfx/         Taisei sound effects (converted to Ogg Vorbis)
+tools/              synthetic drum-loop generator used to validate the analyzer
+Shaders/            bullet.gdshader (port of sprite_bullet)
+THIRD_PARTY/        Taisei license + asset provenance
+```
+
+## License
+
+The ported code and the Taisei assets are MIT licensed; the full Taisei license
+text is in `THIRD_PARTY/taisei-COPYING.txt`. See `THIRD_PARTY/README.md` for the
+per-file provenance.
