@@ -171,6 +171,7 @@ public sealed class MusicSystem
         };
 
         _player.Finished += OnPlaybackFinished;
+        ApplyChartVolume(null);
 
         foreach (string path in _library.Songs)
         {
@@ -312,6 +313,7 @@ public sealed class MusicSystem
         _decoder = null;
         _chart = null;
         _chartPath = null;
+        ApplyChartVolume(null);
         _songClock = 0f;
         SongFinished = false;
         _chartPlayer.Load(null, 0f);
@@ -687,6 +689,7 @@ public sealed class MusicSystem
         GD.Print($"MusicSystem: {_analysis.SongName}: {_analysis.Summary()}");
         GD.Print($"MusicSystem: decoded {_decoded.Duration:0.00}s from {_decoded.Samples.Length} samples " +
                  $"(mix rate {AudioServer.GetMixRate():0})");
+        GD.Print($"MusicSystem: loudness={_analysis.IntegratedLufs:0.00} LUFS peak={_analysis.Peak:0.000}");
 
         if (OS.GetEnvironment("SOB_ANALYZE") == "1")
         {
@@ -696,6 +699,7 @@ public sealed class MusicSystem
 
         Lyrics = LyricsLibrary.TryLoad(CurrentPath ?? string.Empty, _decoded.Duration);
         LoadOrGenerateChart();
+        ApplyChartVolume(_chart);
 
         // Lyrics are part of the analysis, not an action: load them as soon as the
         // track is ready. The fetch is skipped when a sidecar already exists or when
@@ -734,6 +738,7 @@ public sealed class MusicSystem
     private void BeginChartOnly(Chart chart)
     {
         _chart = chart;
+        ApplyChartVolume(chart);
         _chartPath = ChartStore.FindChartFile(chart.Name);
         _analysis = ChartOnlyAnalysis(chart);
         Lyrics = LyricsLibrary.TryLoad(CurrentPath ?? string.Empty, _decoded!.Duration);
@@ -1102,8 +1107,27 @@ public sealed class MusicSystem
 
         _chart = ChartGenerator.Generate(_analysis, CurrentPath ?? string.Empty, Lyrics);
         _chartPath = null;
+        ApplyChartVolume(_chart);
         _chartPlayer.Load(_chart, EditorClock ?? 0f);
     }
+
+    private float _lastLoggedVolume = float.NaN;
+
+    /// <summary>Applies the chart's per-track linear playback gain to the music player.</summary>
+    private void ApplyChartVolume(Chart? chart)
+    {
+        float gain = Math.Clamp(chart?.Volume ?? 1f, 0f, 4f);
+        _player.VolumeDb = gain <= 0.0001f ? -80f : (float)(20.0 * Math.Log10(gain));
+
+        if (float.IsNaN(_lastLoggedVolume) || Math.Abs(gain - _lastLoggedVolume) > 0.0005f)
+        {
+            _lastLoggedVolume = gain;
+            GD.Print($"MusicSystem: playback volume gain={gain:0.000} ({_player.VolumeDb:0.0} dB)");
+        }
+    }
+
+    /// <summary>Linear gain currently applied from the chart's volume header.</summary>
+    public float TrackVolumeGain => Math.Clamp(_chart?.Volume ?? 1f, 0f, 4f);
 
     /// <summary>Writes the current chart to disk and returns the path.</summary>
     public string SaveChart()
@@ -1151,6 +1175,7 @@ public sealed class MusicSystem
         _chart = loaded;
         _chartPath = path;
         _chartDirty = false;
+        ApplyChartVolume(_chart);
         _chartPlayer.Load(_chart, EditorClock ?? 0f);
         return true;
     }
@@ -1169,6 +1194,7 @@ public sealed class MusicSystem
         _chart = imported;
         _chartPath = null;
         _chartDirty = true;
+        ApplyChartVolume(_chart);
         _chartPlayer.Load(_chart, EditorClock ?? 0f);
         return true;
     }
@@ -1185,6 +1211,7 @@ public sealed class MusicSystem
 
         _chart = loaded;
         _chartPath = ChartStore.FindChartFile(SongName);
+        ApplyChartVolume(_chart);
         _chartPlayer.Load(_chart, EditorClock ?? 0f);
         return true;
     }

@@ -62,6 +62,12 @@ public sealed class SongAnalysis
     /// <summary>RMS loudness per analysis frame, 0..1.</summary>
     public required float[] Rms { get; init; }
 
+    /// <summary>Integrated K-weighted perceived loudness in LUFS (mono BS.1770-style).</summary>
+    public float IntegratedLufs { get; init; } = -70f;
+
+    /// <summary>Highest absolute decoded sample value, 0..1 (or higher if clipped).</summary>
+    public float Peak { get; init; } = 1f;
+
     /// <summary>Spectral centroid in Hz per analysis frame.</summary>
     public required float[] Centroid { get; init; }
 

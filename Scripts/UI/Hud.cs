@@ -7,7 +7,7 @@ using SoundOfBullets.Game;
 namespace SoundOfBullets.UI;
 
 /// <summary>
-/// Screen-space HUD: score / damage / hits / graze / lives on the right panel, a
+/// Screen-space HUD: score / damage / graze / lives on the right panel, a
 /// boss gauge (and song position in music mode) across the top of the playfield,
 /// and transient banners.
 ///
@@ -18,7 +18,6 @@ public partial class Hud : CanvasLayer
 {
     private Label _scoreValue = null!;
     private Label _damageValue = null!;
-    private Label _hitsValue = null!;
     private Label _grazeValue = null!;
     private Label _livesValue = null!;
     private Label _bombsValue = null!;
@@ -29,7 +28,6 @@ public partial class Hud : CanvasLayer
     private Label _songName = null!;
     private Label _songInfo = null!;
     private Label _songStatus = null!;
-    private Label _chartLine = null!;
 
     private ColorRect _bossBarBack = null!;
     private ColorRect _bossBarFill = null!;
@@ -49,7 +47,6 @@ public partial class Hud : CanvasLayer
     {
         _scoreValue = GetNode<Label>("ScoreValue");
         _damageValue = GetNode<Label>("DamageValue");
-        _hitsValue = GetNode<Label>("HitsValue");
         _grazeValue = GetNode<Label>("GrazeValue");
         _livesValue = GetNode<Label>("LivesValue");
         _bombsValue = GetNode<Label>("BombsValue");
@@ -60,7 +57,6 @@ public partial class Hud : CanvasLayer
         _songName = GetNode<Label>("SongName");
         _songInfo = GetNode<Label>("SongInfo");
         _songStatus = GetNode<Label>("SongStatus");
-        _chartLine = GetNode<Label>("ChartLine");
 
         _bossBarBack = GetNode<ColorRect>("BossBarBack");
         _bossBarFill = GetNode<ColorRect>("BossBarFill");
@@ -126,11 +122,6 @@ public partial class Hud : CanvasLayer
 
         _scoreValue.Text = game.Score.ToString("N0", n);
         _damageValue.Text = "DMG   " + game.DamagePoints.ToString("N0", n);
-        _hitsValue.Text = game.HitsTaken == 0
-            ? "HITS  0"
-            : "HITS  " + game.HitsTaken.ToString(n) + "  -" + game.HitPenaltyTotal.ToString("N0", n);
-        _hitsValue.AddThemeColorOverride("font_color",
-            game.HitsTaken == 0 ? new Color(0.7f, 0.8f, 0.9f) : new Color(1f, 0.45f, 0.5f));
         _grazeValue.Text = "GRAZE " + game.GrazeCount.ToString(n) + "  +" + game.GrazeScore.ToString("N0", n);
 
         _livesValue.Text = game.Player.Lives.ToString(n);
@@ -138,7 +129,7 @@ public partial class Hud : CanvasLayer
 
         if (game.IsDeathScreenOpen)
         {
-            _state.Text = "DOWN\nR restart  ENTER continue";
+            _state.Text = string.Empty;
         }
         else if (game.Player.GameOver)
         {
@@ -226,20 +217,12 @@ public partial class Hud : CanvasLayer
             _songName.Text = string.Empty;
             _songInfo.Text = string.Empty;
             _songStatus.Text = string.Empty;
-            _chartLine.Text = string.Empty;
             return;
         }
 
         _songName.Text = game.Music.State == MusicState.Unavailable
             ? "(classic stage)"
             : game.Music.SongName;
-
-        int lyricLines = game.Music.Lyrics?.Count ?? 0;
-
-        _chartLine.Text = game.Music.HasChart
-            ? $"chart {game.Music.Chart!.Notes.Count} notes" +
-              $"{(lyricLines > 0 ? $"  {lyricLines} lyric lines" : string.Empty)}  -  Esc > Edit chart"
-            : string.Empty;
 
         SongAnalysis? analysis = game.Music.Analysis;
 

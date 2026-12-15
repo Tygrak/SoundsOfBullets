@@ -26,6 +26,7 @@ public partial class MainMenu : Control
 
 	private SongLibrary _library = null!;
 	private readonly List<string> _songs = new();
+	private readonly Dictionary<string, (long Stamp, int Notes)> _chartNoteCache = new(StringComparer.OrdinalIgnoreCase);
 
 	private int _selected;
 	private float _statusAge = 99f;
@@ -167,12 +168,19 @@ public partial class MainMenu : Control
 			songName,
 			string.Empty,
 			userSong ? "from: user data folder" : "from: project TestData",
-			chartFile != null ? "chart: saved" : "chart: generated on load",
 		};
 
 		if (chartFile != null)
 		{
+			int? noteCount = ChartNoteCount(chartFile);
+			detail.Add(noteCount.HasValue
+				? $"chart: {noteCount.Value.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} notes"
+				: "chart: saved");
 			detail.Add("  " + System.IO.Path.GetFileName(chartFile));
+		}
+		else
+		{
+			detail.Add("chart: generated on load");
 		}
 
 		detail.Add(string.Empty);
@@ -182,6 +190,40 @@ public partial class MainMenu : Control
 		detail.Add("E      edit chart");
 
 		_detail.Text = string.Join("\n", detail);
+	}
+
+	private int? ChartNoteCount(string path)
+	{
+		try
+		{
+			var info = new System.IO.FileInfo(path);
+
+			if (!info.Exists)
+			{
+				return null;
+			}
+
+			long stamp = info.LastWriteTimeUtc.Ticks;
+
+			if (_chartNoteCache.TryGetValue(path, out (long Stamp, int Notes) cached) && cached.Stamp == stamp)
+			{
+				return cached.Notes;
+			}
+
+			Chart? chart = ChartStore.TryLoad(path);
+
+			if (chart == null || chart.Notes.Count == 0)
+			{
+				return null;
+			}
+
+			_chartNoteCache[path] = (stamp, chart.Notes.Count);
+			return chart.Notes.Count;
+		}
+		catch (Exception)
+		{
+			return null;
+		}
 	}
 
 	public override void _Process(double delta)
@@ -272,13 +314,6 @@ public partial class MainMenu : Control
 
 			case Key.O:
 				OpenOptions();
-				break;
-
-			case Key.F5:
-			case Key.L:
-				_library.Rescan();
-				Rebuild();
-				SetStatus("rescanned the music folders");
 				break;
 
 			case Key.Escape:

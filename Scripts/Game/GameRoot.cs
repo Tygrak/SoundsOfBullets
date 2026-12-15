@@ -376,37 +376,6 @@ public partial class GameRoot : Node2D
     }
 
     /// <summary>
-    /// Music hotkeys: M / N cycle tracks, L rescans the TestData folders. A rescan
-    /// picks up files dropped into the user data folder while the game runs.
-    /// </summary>
-    private void HandleMusicInput()
-    {
-        if (Input.IsActionJustPressed("song_next"))
-        {
-            Music.Next();
-
-            if (!Music.IsLoading)
-            {
-                ShowSongBanner();
-            }
-        }
-        else if (Input.IsActionJustPressed("song_prev"))
-        {
-            Music.Previous();
-
-            if (!Music.IsLoading)
-            {
-                ShowSongBanner();
-            }
-        }
-        else if (Input.IsActionJustPressed("song_rescan"))
-        {
-            Music.RescanLibrary();
-            Hud.ShowBanner($"TRACKS: {Music.Songs.Count}", Palette.Amber);
-        }
-    }
-
-    /// <summary>
     /// Keeps a conductor fairy on screen while music drives the stage. It is
     /// invulnerable: the player is meant to dodge the song, not shoot the DJ.
     /// </summary>
@@ -2003,14 +1972,6 @@ public partial class GameRoot : Node2D
                 status => GD.Print($"LYRICSTEST result: {status}"));
         }
 
-        if (Input.IsActionJustPressed("lyrics") && !Editor.Active)
-        {
-            // SOB_LYRICQUERY lets a badly named file be searched by hand.
-            string query = OS.GetEnvironment("SOB_LYRICQUERY");
-            Music.FetchLyrics(string.IsNullOrWhiteSpace(query) ? null : query,
-                status => Hud.ShowBanner(status.ToUpperInvariant(), Palette.Amber));
-        }
-
         if (Input.IsActionJustPressed("menu"))
         {
             ReturnToMenu();
@@ -2132,8 +2093,6 @@ public partial class GameRoot : Node2D
             // Test hook: fire a bomb at a fixed frame so the wave can be captured.
             InjectKey(Key.X);
         }
-
-        HandleMusicInput();
 
         Music.Player.Frame = Frame;
         Music.Update();
@@ -2476,8 +2435,7 @@ public partial class GameRoot : Node2D
         Music.SetPaused(true);
         Hud.HideBanner();
 
-        int penalty = (int)(Score * ContinuePenaltyFraction);
-        DeathMenu.ShowScreen(Score, penalty);
+        DeathMenu.ShowScreen();
     }
 
     private void HandleDeathInput()
@@ -2509,6 +2467,12 @@ public partial class GameRoot : Node2D
                 _restartHold = 0;
                 Hud.SetRestartHold(0f);
             }
+        }
+
+        if (Input.IsActionJustPressed("ui_cancel"))
+        {
+            ReturnToMenu();
+            return;
         }
 
         if (Input.IsActionJustPressed("ui_accept"))

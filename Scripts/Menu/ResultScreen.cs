@@ -6,15 +6,33 @@ using SoundOfBullets.Core;
 namespace SoundOfBullets.Menu;
 
 /// <summary>
-/// Results screen shown when a track finishes: score, damage, hits and a few
-/// buttons. All of the layout lives in <c>Scenes/Result.tscn</c>; this script only
-/// fills it in and wires the buttons.
+/// Results screen shown when a track finishes: a clean card with the score,
+/// score breakdown, run stats and replay/next/menu buttons. All layout lives in
+/// <c>Scenes/Result.tscn</c>; this script fills in the values and wires the buttons.
 /// </summary>
 public partial class ResultScreen : Control
 {
+    private static readonly Color Positive = new(0.47f, 0.93f, 0.86f, 1f);
+    private static readonly Color Gold = new(1f, 0.82f, 0.45f, 1f);
+    private static readonly Color Coral = new(1f, 0.45f, 0.52f, 1f);
+    private static readonly Color Muted = new(0.52f, 0.6f, 0.74f, 1f);
+    private static readonly Color Accent = new(0.37f, 0.94f, 0.85f, 1f);
+
     private Label _song = null!;
     private Label _score = null!;
-    private Label _stats = null!;
+    private Label _perfection = null!;
+    private Label _badgeText = null!;
+    private Label _damageValue = null!;
+    private Label _grazeValue = null!;
+    private Label _bonusValue = null!;
+    private Label _hitValue = null!;
+    private Label _continueValue = null!;
+    private Label _perfectionValue = null!;
+    private Label _totalValue = null!;
+    private Label _statBreaks = null!;
+    private Label _statDps = null!;
+    private Label _statBombs = null!;
+    private Label _statGraze = null!;
     private Label _hint = null!;
     private Button _replay = null!;
     private Button _next = null!;
@@ -25,13 +43,25 @@ public partial class ResultScreen : Control
 
     public override void _Ready()
     {
-        _song = GetNode<Label>("Song");
-        _score = GetNode<Label>("ScoreValue");
-        _stats = GetNode<Label>("Stats");
-        _hint = GetNode<Label>("Hint");
-        _replay = GetNode<Button>("Buttons/Replay");
-        _next = GetNode<Button>("Buttons/Next");
-        _menuButton = GetNode<Button>("Buttons/Menu");
+        _song = GetNode<Label>("Card/Song");
+        _score = GetNode<Label>("Card/ScoreValue");
+        _perfection = GetNode<Label>("Card/PerfectionLabel");
+        _badgeText = GetNode<Label>("Card/Badge/BadgeText");
+        _damageValue = GetNode<Label>("Card/DamageValue");
+        _grazeValue = GetNode<Label>("Card/GrazeValue");
+        _bonusValue = GetNode<Label>("Card/BonusValue");
+        _hitValue = GetNode<Label>("Card/HitValue");
+        _continueValue = GetNode<Label>("Card/ContinueValue");
+        _perfectionValue = GetNode<Label>("Card/PerfectionValue");
+        _totalValue = GetNode<Label>("Card/TotalValue");
+        _statBreaks = GetNode<Label>("Card/TileBreaks/Value");
+        _statDps = GetNode<Label>("Card/TileDps/Value");
+        _statBombs = GetNode<Label>("Card/TileBombs/Value");
+        _statGraze = GetNode<Label>("Card/TileGraze/Value");
+        _hint = GetNode<Label>("Card/Hint");
+        _replay = GetNode<Button>("Card/Buttons/Replay");
+        _next = GetNode<Button>("Card/Buttons/Next");
+        _menuButton = GetNode<Button>("Card/Buttons/Menu");
 
         RunResult? result = Session.LastResult;
 
@@ -43,6 +73,19 @@ public partial class ResultScreen : Control
         {
             _song.Text = "no run to show";
             _score.Text = "0";
+            _badgeText.Text = "NO RUN";
+            _perfection.Text = string.Empty;
+            _damageValue.Text = "+0";
+            _grazeValue.Text = "+0";
+            _bonusValue.Text = "+0";
+            _hitValue.Text = "0";
+            _continueValue.Text = "0";
+            _perfectionValue.Text = "0";
+            _totalValue.Text = "0";
+            _statBreaks.Text = "0";
+            _statDps.Text = "0";
+            _statBombs.Text = "0";
+            _statGraze.Text = "0";
             _next.Disabled = true;
             _replay.GrabFocus();
             return;
@@ -53,36 +96,63 @@ public partial class ResultScreen : Control
         _song.Text = result.Song;
         _score.Text = result.Score.ToString("N0", n);
 
-        string hitPenalty = result.HitPenalty > 0 ? "-" + result.HitPenalty.ToString("N0", n) : "0";
-        string continuePenalty = result.ContinuePenalty > 0 ? "-" + result.ContinuePenalty.ToString("N0", n) : "0";
-        string perfection = result.PerfectionBonus > 0 ? "+" + result.PerfectionBonus.ToString("N0", n) : "0";
-        string perfectNote = result.PerfectionBonus > 0
-            ? "  (0 bombs, 0 hits!)"
-            : (result.BombsUsed == 0 && result.Hits > 0
-                ? "  (no bombs, but took hits)"
-                : (result.BombsUsed > 0 && result.Hits == 0
-                    ? "  (no hits, but used bombs)"
-                    : "  (used " + result.BombsUsed.ToString(n) + " bomb(s), " + result.Hits.ToString(n) + " hit(s))"));
+        _damageValue.Text = "+" + result.DamagePoints.ToString("N0", n);
+        _grazeValue.Text = "+" + result.Graze.ToString("N0", n);
+        _bonusValue.Text = "+" + result.Bonus.ToString("N0", n);
+        _damageValue.AddThemeColorOverride("font_color", Positive);
+        _grazeValue.AddThemeColorOverride("font_color", Positive);
+        _bonusValue.AddThemeColorOverride("font_color", Positive);
 
-        _stats.Text =
-            "SCORE BREAKDOWN\n" +
-            "  damage dealt    +" + result.DamagePoints.ToString("N0", n) + "\n" +
-            "  graze           +" + result.Graze.ToString("N0", n) +
-            "   (" + result.GrazeCount.ToString(n) + " grazes)\n" +
-            "  kills / breaks  +" + result.Bonus.ToString("N0", n) + "\n" +
-            "  hit penalties   " + hitPenalty +
-            "   (damage taken: " + result.Hits.ToString(n) + " hit" + (result.Hits == 1 ? "" : "s") + ")\n" +
-            "  continue fees   " + continuePenalty +
-            "   (" + result.Continues.ToString(n) + " continue" + (result.Continues == 1 ? "" : "s") + ")\n" +
-            "  perfect bonus   " + perfection + perfectNote + "\n" +
-            "  --------------------------------------------\n" +
-            "  FINAL SCORE     " + result.Score.ToString("N0", n) + "\n" +
-            "  " + result.Breaks.ToString(n) + " breaks    " + result.DamagePerSecond.ToString("N0", n) + " damage/s";
+        if (result.HitPenalty > 0)
+        {
+            _hitValue.Text = "-" + result.HitPenalty.ToString("N0", n);
+            _hitValue.AddThemeColorOverride("font_color", Coral);
+        }
+        else
+        {
+            _hitValue.Text = "0";
+            _hitValue.AddThemeColorOverride("font_color", Muted);
+        }
+
+        if (result.ContinuePenalty > 0)
+        {
+            _continueValue.Text = "-" + result.ContinuePenalty.ToString("N0", n);
+            _continueValue.AddThemeColorOverride("font_color", Coral);
+        }
+        else
+        {
+            _continueValue.Text = "0";
+            _continueValue.AddThemeColorOverride("font_color", Muted);
+        }
+
+        if (result.PerfectionBonus > 0)
+        {
+            _perfectionValue.Text = "+" + result.PerfectionBonus.ToString("N0", n);
+            _perfectionValue.AddThemeColorOverride("font_color", Gold);
+            _perfection.Text = "PERFECT BONUS EARNED";
+            _badgeText.Text = "PERFECT RUN";
+            _badgeText.AddThemeColorOverride("font_color", Gold);
+        }
+        else
+        {
+            _perfectionValue.Text = "0";
+            _perfectionValue.AddThemeColorOverride("font_color", Muted);
+            _perfection.Text = string.Empty;
+            _badgeText.Text = result.Continues > 0 ? "CONTINUED" : "RUN COMPLETE";
+            _badgeText.AddThemeColorOverride("font_color", result.Continues > 0 ? Gold : Accent);
+        }
+
+        _totalValue.Text = result.Score.ToString("N0", n);
+
+        _statBreaks.Text = result.Breaks.ToString(n);
+        _statDps.Text = result.DamagePerSecond.ToString("N0", n);
+        _statBombs.Text = result.BombsUsed.ToString(n);
+        _statGraze.Text = result.GrazeCount.ToString("N0", n);
 
         _library = new SongLibrary();
         _next.Disabled = _library.Count < 2;
 
-        _hint.Text = "ENTER  play the focused button     ESC  menu";
+        _hint.Text = "ENTER  select     ESC  menu";
         _replay.GrabFocus();
     }
 

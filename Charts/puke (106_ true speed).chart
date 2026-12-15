@@ -1,0 +1,1119 @@
+# puke (106% true speed) - smiling broadly - hand-authored chart
+#
+# Section-specific geometric danmaku: NO aimed/homing/waver shots and NO
+# curved/looping bloom bullets. 360-degree rings are kept as section
+# accents (calm ripples, kick pulses, final climax, closing chord), not as
+# the backdrop for every section. Layered with sweeping fans, corner
+# lattices, counter-rotating spiral pinwheels, petal flowers and live
+# kick/snare/hat bursts synced to the 117.27 BPM grid.
+#
+# volume 0.480: K-weighted loudness is about -9.97 LUFS for this track vs
+# -15.79 LUFS for Kantina; 0.48 lands it at roughly -16.3 LUFS, just under
+# Kantina, without clipping.
+#
+# Lanes: 0-3 = main patterns / drums, 4 = lyric accents.
+#
+#   2.70- 12.00  intro        calm rain columns + slow drifting wave fans
+#  12.00- 16.40  pickup       gentle crossing droplets + slow 3-arm hint
+#  16.40- 33.22  chorus 1     fan curtains + corner card lattice + fan tide
+#  33.22- 49.50  solo 1       counter-rotating spiral pinwheels + crystal petals
+#  49.50- 66.30  verse 2      calm columns, slow weave, soft ripples and fans
+#  66.30- 82.40  build 2      rotating streams + fans + late corner torrent
+#  82.40- 97.50  solo 2       5+3-arm spiral pinwheels + rice petals + hot drums
+#  97.50-114.40  chorus 2b    faster fan/card family from chorus 1
+# 114.40-120.30  verse 3      short calm: falling columns + soft wave fans
+# 120.30-129.00  teeth roll   rapid fang fans, corner sprays, snare bursts
+# 129.00-146.00  chorus 3     rotating fan umbrella + wide wall + spokes
+# 146.00-163.00  chorus 3b    wing fans + stars + drums; floor spiral surge
+# 162.70-179.50  final hook   crystal rings + ball petals + fans + hot drums
+# 179.50-188.00  outro        sparse slow droplets + one drifting wave fan
+# 188.00-195.00  fade         slow sparse droplets only
+# 195.00-200.90  last pulse   sparse drops + slow drift + small closing chord
+
+title puke (106% true speed)
+song res://TestData/Ignored/puke (106_ true speed).mp3
+bpm 117.27
+offset 0.035
+beats 4
+volume 0.480
+generator hand-authored
+
+section 1.300 intro
+section 12.000 pickup
+section 16.400 chorus_1
+section 33.220 chorus_1b
+section 49.500 verse_2
+section 66.300 build_2
+section 82.400 chorus_2
+section 97.500 chorus_2b
+section 114.400 verse_3
+section 120.300 teeth_roll
+section 129.000 chorus_3
+section 146.000 chorus_3b
+section 154.470 floor_build
+section 162.700 final_hook
+section 179.500 outro
+section 188.000 fade
+section 195.000 last_pulse
+lyric 2.810 Overcast, setting sun
+lyric 6.630 The city smells
+lyric 8.990 And I'm so sick of myself
+lyric 16.530 I was puking in the bathroom
+lyric 18.470 In a moment of glory
+lyric 20.750 Fuck, this is what it's like to feel alive
+lyric 24.300 So yeah, I guess I drank too much
+lyric 28.240 Just when I started having fun
+lyric 50.230 Thinking of all the times I laughed until I cried
+lyric 58.250 I hardly remember what was so funny at the time
+lyric 66.430 I'm sorry I didn't catch that
+lyric 69.430 I was kind of lost in thought
+lyric 74.540 Things forgotten through the static (thanks for guiding through?)
+lyric 97.510 I was puking in the bathroom
+lyric 99.440 In a moment of beauty
+lyric 101.550 Fuck, this is what it's like to feel alive
+lyric 105.180 So yeah, I guess I drank too much
+lyric 109.200 Just when I started having fun
+lyric 115.090 I'll be the first to admit this really isn't my scene
+lyric 123.140 Talking to strangers is like pulling fucking teeth
+lyric 129.440 You find me puking in the bathroom
+lyric 131.690 In a moment of purest bliss
+lyric 134.800 Surrounded by hued porcelain
+lyric 138.890 At least you call this back on track
+lyric 142.850 As you try to hold my hair back
+lyric 154.470 I'm wasted on the floor
+lyric 158.130 I'm pretty sure this is what my body's for
+lyric 162.710 (Overcast, setting sun
+lyric 165.430 The city smells
+lyric 167.200 And I'm so sick of myself)
+lyric 170.250 (You find me puking in the bathroom
+lyric 172.340 In a moment of purest bliss
+lyric 174.980 Surrounded by hued porcelain
+lyric 177.100 At least you call this back on track
+lyric 177.570 As you try to hold my hair back)
+
+drums 0.035:O 0.547:O 1.058:O 1.372:S 1.570:O 2.058:S 2.709:H 2.709:S 3.093:S 3.372:S 3.407:S 3.616:K 3.802:H 4.023:S 4.442:S 4.465:H 4.674:H 4.953:O 5.093:K 5.163:H 5.663:K 6.081:S 6.477:S 6.686:H 7.209:K 7.709:K 8.186:S 8.186:S 8.523:S 8.744:H 8.744:H 8.884:O 9.244:O 9.756:O 9.930:S 10.116:K 10.209:S 10.779:H 11.291:O 11.512:H 11.581:S 11.802:O 12.419:K 12.826:K 13.209:H 13.337:K 13.849:K 14.360:K 14.884:S 14.953:S 15.372:K 15.860:S 15.988:H 16.140:K 16.244:H 16.384:K 16.419:H 16.477:H 16.651:H 16.767:H 16.907:K 17.360:S 17.616:K 17.767:H 17.988:S 18.128:K 18.244:K 18.419:H 18.419:S 18.628:K 18.663:S 18.884:K 19.128:K 19.163:S 19.384:S 19.419:H 19.640:K 19.767:S 20.023:S 20.140:K 20.430:S 20.651:S 20.779:S 20.814:O 20.907:K 21.163:K 21.407:S 21.442:S 21.535:S 21.663:K 21.721:H 21.791:S 21.919:K 22.174:K 22.302:S 22.419:O 22.581:O 22.674:K 22.965:K 23.186:K 23.314:K 23.430:S 23.686:S 23.814:K 23.942:S 24.081:S 24.198:K 24.326:K 24.453:H 24.593:O 24.698:K 24.791:H 24.988:K 25.465:S 25.616:K 25.849:K 25.965:K 26.221:K 26.477:S 26.733:K 26.977:K 27.047:O 27.244:K 27.395:S 27.535:S 27.744:K 28.012:S 28.035:H 28.128:S 28.244:K 28.372:S 28.500:K 28.628:S 28.663:O 28.756:S 28.791:O 29.012:K 29.267:K 29.442:H 29.512:S 29.779:K 30.023:S 30.058:H 30.279:K 30.407:K 30.523:S 30.651:K 30.791:K 30.907:K 31.035:K 31.291:K 31.407:K 31.535:S 31.791:K 31.930:H 32.035:K 32.174:S 32.291:H 32.419:S 32.547:H 32.628:H 32.721:H 32.860:S 33.081:K 33.291:K 33.570:S 33.802:K 33.965:H 34.070:K 34.326:K 34.453:O 34.581:S 34.837:K 35.337:K 35.593:S 35.837:K 36.000:H 36.372:K 36.640:H 36.860:S 36.977:S 37.116:K 37.384:K 37.616:S 37.872:K 38.000:S 38.140:K 38.419:K 38.651:S 38.663:H 38.884:K 39.128:H 39.279:O 39.419:K 39.581:O 39.640:S 39.779:O 39.884:H 40.151:K 40.279:S 40.395:S 40.663:K 40.779:S 40.907:H 41.023:H 41.186:K 41.419:S 41.465:K 41.663:S 41.698:K 41.919:S 41.953:S 42.081:O 42.174:K 42.430:K 42.721:S 42.930:K 43.186:H 43.430:K 43.698:S 43.826:K 43.953:S 44.244:K 44.453:K 44.581:K 44.756:S 44.756:S 44.953:S 45.081:S 45.221:K 45.465:K 45.721:S 45.849:O 45.977:K 46.221:K 46.477:K 46.721:K 46.988:K 47.279:K 47.279:O 47.488:K 47.628:O 47.767:K 47.895:S 48.000:S 48.128:S 48.163:S 48.256:K 48.407:O 48.500:H 48.640:K 48.802:K 48.884:H 48.930:O 49.023:S 49.209:O 49.395:K 49.616:S 49.767:H 50.279:O 50.779:H 51.116:O 51.419:K 51.791:S 51.977:H 52.081:S 52.221:K 52.721:H 53.326:O 53.849:K 54.093:S 54.267:K 54.477:S 54.663:O 55.081:S 55.384:K 55.849:K 56.407:K 56.895:H 57.337:H 57.407:H 57.895:H 58.360:K 58.872:S 59.442:H 59.919:O 60.151:K 60.407:S 60.500:H 60.767:H 60.907:S 61.279:H 61.465:S 61.686:K 61.930:O 62.430:O 62.558:H 62.686:O 62.942:S 63.105:H 63.233:S 63.291:O 63.488:K 63.872:S 63.930:K 64.221:H 64.512:S 64.581:S 64.744:K 64.884:S 65.012:S 65.012:S 65.128:S 65.221:K 65.302:S 65.523:K 65.756:H 65.884:K 66.023:S 66.267:S 66.384:S 66.488:K 66.651:O 66.791:K 66.826:S 66.884:O 67.035:S 67.128:O 67.279:H 67.547:H 67.779:S 68.035:K 68.291:H 68.291:S 68.535:H 68.628:O 68.802:H 69.058:K 69.058:S 69.314:S 69.407:O 69.558:K 69.767:K 70.058:K 70.058:S 70.279:H 70.581:K 70.686:H 70.814:K 71.058:S 71.314:S 71.547:H 71.826:K 71.942:H 72.093:K 72.349:K 72.605:H 72.698:O 72.849:S 73.116:H 73.116:H 73.337:K 73.488:H 73.616:K 73.860:S 74.116:S 74.384:K 74.628:H 74.628:S 74.884:K 75.140:S 75.395:K 75.628:K 75.895:S 76.140:K 76.233:O 76.395:S 76.663:K 76.744:O 76.907:H 77.151:S 77.395:S 77.663:K 77.872:O 78.035:O 78.174:S 78.430:K 78.523:O 78.674:H 78.767:S 78.942:K 79.023:S 79.186:H 79.442:K 79.442:S 79.698:K 79.953:K 80.198:S 80.453:K 80.686:S 80.953:K 81.093:K 81.209:H 81.209:S 81.291:S 81.453:S 81.581:S 81.733:K 81.895:K 82.047:O 82.233:H 82.233:S 82.337:O 82.453:K 82.477:S 82.605:S 82.709:S 82.814:O 82.953:K 83.023:S 83.221:H 83.407:O 83.453:S 83.744:K 84.000:K 84.000:O 84.093:O 84.244:H 84.244:S 84.384:O 84.477:K 84.709:H 84.837:O 85.000:H 85.000:K 85.116:S 85.267:S 85.523:S 85.605:S 85.767:K 86.023:S 86.279:S 86.360:K 86.500:S 86.674:S 86.733:H 86.884:O 87.000:K 87.093:O 87.244:S 87.465:S 87.512:K 87.640:S 87.791:H 88.058:K 88.140:O 88.302:H 88.384:O 88.523:K 88.767:H 89.012:S 89.267:K 89.523:K 89.651:S 89.779:K 90.012:S 90.326:S 90.558:S 90.593:S 90.663:O 90.837:K 90.930:O 91.093:K 91.337:H 91.337:S 91.593:S 91.802:K 92.035:S 92.302:H 92.558:S 92.860:K 93.105:K 93.360:H 93.570:K 93.605:O 93.744:H 93.744:S 93.826:K 94.174:K 94.337:K 94.628:K 94.837:H 95.093:K 95.349:S 95.384:H 95.616:S 95.849:K 96.221:K 96.360:S 96.640:S 96.756:H 96.860:K 96.988:S 97.140:H 97.198:S 97.256:S 97.407:K 97.640:S 97.744:H 97.791:H 97.930:K 98.384:S 98.477:O 98.640:K 98.767:S 99.023:S 99.151:K 99.407:S 99.651:K 99.907:K 100.163:K 100.419:S 100.558:O 100.674:K 100.791:S 101.174:K 101.430:S 101.674:S 101.709:K 101.802:S 101.837:O 101.930:K 102.186:K 102.267:H 102.442:S 102.698:K 102.744:H 102.942:K 103.198:K 103.454:S 103.709:K 103.849:O 103.988:K 104.209:K 104.465:S 104.826:K 104.965:S 105.105:S 105.349:K 105.477:S 105.605:O 105.733:K 105.977:K 106.023:O 106.488:S 106.523:K 107.000:K 107.151:S 107.256:S 107.500:S 107.547:H 107.756:K 108.012:K 108.267:K 108.395:K 108.512:S 108.779:K 109.023:S 109.151:S 109.267:K 109.535:K 109.651:S 109.686:O 109.779:S 110.035:K 110.291:K 110.465:H 110.547:S 110.802:K 110.907:K 111.058:S 111.302:K 111.430:K 111.558:S 111.686:K 111.802:S 112.058:K 112.314:K 112.442:K 112.570:S 112.826:K 113.000:S 113.070:K 113.209:H 113.314:H 113.419:O 113.581:H 113.791:H 114.128:H 114.709:S 115.116:O 115.593:O 115.733:H 116.140:K 116.686:K 117.198:K 117.465:H 117.709:K 117.977:H 118.140:O 118.732:O 119.244:O 119.640:S 120.163:S 120.779:K 121.233:S 121.279:S 121.337:S 121.488:S 121.523:K 121.581:S 121.640:S 121.698:S 121.733:S 121.791:S 121.826:H 121.826:K 121.919:K 122.035:S 122.198:H 122.779:K 123.140:H 123.256:K 123.686:H 123.826:H 123.895:H 123.977:S 124.360:K 124.872:K 125.023:K 125.279:K 125.779:S 126.244:K 126.407:K 126.919:K 127.140:H 127.302:K 127.500:H 127.570:O 127.977:H 128.256:K 128.453:K 128.779:H 129.035:K 129.314:K 129.314:O 129.581:S 129.779:S 129.895:K 130.058:O 130.291:H 130.500:K 130.802:S 131.047:K 131.186:S 131.430:S 131.558:K 131.686:K 131.814:S 132.070:K 132.314:K 132.570:K 132.849:S 133.081:K 133.209:S 133.477:O 133.581:K 133.663:S 133.837:H 134.093:S 134.128:K 134.349:K 134.442:H 134.593:K 134.849:S 135.105:K 135.361:K 135.488:S 135.605:K 135.640:S 135.861:S 136.116:K 136.209:S 136.372:K 136.616:S 136.756:K 136.919:S 137.128:S 137.256:K 137.384:S 137.512:H 137.640:K 137.767:K 137.884:S 138.163:K 138.395:K 138.651:K 138.895:S 139.151:K 139.291:O 139.407:K 139.663:K 139.907:S 139.954:H 140.174:K 140.302:K 140.419:K 140.674:K 140.919:S 140.977:H 141.186:K 141.430:S 141.686:K 141.942:K 142.093:H 142.151:K 142.186:S 142.442:K 142.640:S 142.779:K 142.954:S 143.221:K 143.314:S 143.465:S 143.500:H 143.651:H 143.709:K 143.837:K 143.965:S 144.093:K 144.349:K 144.477:K 144.593:S 144.721:K 144.849:K 144.977:S 145.105:S 145.233:K 145.477:K 145.872:S 145.988:H 146.070:H 146.163:H 146.360:O 146.500:K 146.767:S 147.000:S 147.384:K 147.512:K 147.767:K 147.895:O 148.000:K 148.267:K 148.407:O 148.779:K 149.023:S 149.279:K 149.419:S 149.791:K 149.977:O 150.291:S 150.454:O 150.547:K 151.058:S 151.326:K 151.558:K 151.814:K 152.070:S 152.314:K 152.419:O 152.570:K 152.733:S 152.826:K 152.977:O 153.023:O 153.093:S 153.581:K 153.733:O 153.837:S 154.128:O 154.221:H 154.349:K 154.465:K 154.593:K 154.733:K 155.105:S 155.151:S 155.372:S 155.512:O 156.116:S 156.372:K 156.593:K 156.884:K 157.128:S 157.256:K 157.384:S 157.640:K 157.884:K 158.023:K 158.151:S 158.395:S 158.523:S 158.651:K 158.907:K 159.151:S 159.407:K 159.663:K 159.698:S 159.919:K 160.163:K 160.430:K 160.674:K 160.930:S 161.081:S 161.198:K 161.442:K 161.605:S 161.698:K 161.849:S 161.954:H 162.209:K 162.372:S 162.477:O 162.721:H 162.954:K 163.000:H 163.116:O 163.209:S 163.244:O 163.349:O 163.384:S 163.488:K 163.593:O 163.628:O 163.709:S 163.756:K 163.872:O 164.000:O 164.174:O 164.267:H 164.372:O 164.512:H 164.640:S 164.756:H 164.861:H 165.000:H 165.128:O 165.233:S 165.395:H 165.488:K 165.616:K 165.756:H 166.000:K 166.244:H 166.384:O 166.512:S 166.640:O 166.756:K 166.791:O 167.035:K 167.174:O 167.279:O 167.535:K 167.663:K 167.767:S 168.023:K 168.267:K 168.326:S 168.419:H 168.779:K 168.919:K 169.174:H 169.302:K 169.419:S 169.535:H 169.674:K 169.791:S 169.919:S 170.058:O 170.163:H 170.302:K 170.465:H 170.698:S 170.814:K 171.093:H 171.337:K 171.465:H 171.593:H 171.698:K 171.733:O 171.814:S 171.849:O 171.954:O 172.093:H 172.233:S 172.361:K 172.454:S 172.581:K 172.628:H 172.756:H 172.826:K 172.861:H 173.105:H 173.256:O 173.337:O 173.500:H 173.616:K 173.756:O 173.849:S 173.977:H 174.116:K 174.209:H 174.361:S 174.488:O 174.651:O 174.744:H 174.884:S 175.140:H 175.279:H 175.384:K 175.454:H 175.616:K 175.651:S 175.872:S 175.907:O 176.116:O 176.302:K 176.640:K 176.767:O 176.884:S 177.081:O 177.279:H 177.395:S 177.640:K 177.907:K 177.942:S 178.058:O 178.279:K 178.419:O 178.593:K 178.907:K 178.954:K 179.104:O 179.616:K 180.174:O 180.639:K 181.198:O 181.663:K 182.198:H 182.651:S 182.744:K 183.209:S 183.709:O 184.221:K 184.732:K 185.012:S 185.361:S 185.756:K 186.047:H 186.326:S 186.419:H 186.767:S 187.070:H 187.291:O 187.802:O 188.314:O 188.651:S 188.825:K 189.337:O 189.488:S 189.849:K 190.058:S 190.360:O 190.721:S 190.988:S 191.465:S 191.674:S 191.942:S 192.361:S 192.837:S 193.430:K 193.942:K 194.453:K 194.988:K 195.163:H 195.198:S 195.477:K 195.988:K 196.500:O 197.011:K 197.523:K 198.035:K 198.546:O 199.058:O 199.570:K 200.081:K 200.593:K
+
+boss 33.220 move 0.350,0.160 speed=2.20
+boss 49.500 move 0.500,0.150 speed=2.40
+boss 66.300 move 0.640,0.140 speed=2.20
+boss 82.400 patrol
+boss 114.400 move 0.350,0.140 speed=2.40
+boss 129.000 patrol
+boss 146.000 move 0.640,0.140 speed=2.20
+boss 154.470 move 0.500,0.120 speed=2.60
+boss 162.700 patrol
+boss 179.500 move 0.500,0.170 speed=2.00
+boss 195.000 stay
+
+pattern intro_drizzle
+  start:
+    wave = 0
+  default:
+    shot({random_x(4, 96), -3}, 0, speed=random(0.55, 0.95), sprite=droplet, color=#9fd0ff)
+    if ((wave % 2) == 0) {
+      shot({random_x(8, 92), -3}, 0, speed=random(0.5, 0.85), sprite=droplet, color=#b7e3ff)
+    }
+    wave += 1
+    sleep 0.5116
+end
+
+pattern intro_columns
+  start:
+    wave = 0
+  default:
+    shot({20, -3}, 5, speed=0.95 + (wave % 2) * 0.15, sprite=droplet, color=#b7e3ff)
+    shot({50, -3}, -4, speed=0.85 + (wave % 2) * 0.15, sprite=droplet, color=#9fd0ff)
+    shot({80, -3}, 4, speed=0.9 + (wave % 2) * 0.15, sprite=droplet, color=#b7e3ff)
+    wave += 1
+    sleep 1.023
+end
+
+pattern intro_drift
+  start:
+    side = 1
+    wave = 0
+  default:
+    if ((wave % 2) == 0) {
+      color = #c8a2ff
+    } else {
+      color = #9ad7ff
+    }
+    shot(boss, side * 10, form=fan, count=7, spread=110, speed=1.15, sprite=wave)
+    side = -side
+    wave += 1
+    sleep 1.023
+end
+
+pattern word_drop
+  start:
+    shot({28, -3}, 0, speed=0.95, sprite=crystal, color=#c8a2ff)
+    shot({50, -3}, 0, speed=0.9, sprite=droplet, color=#b7e3ff)
+    shot({72, -3}, 0, speed=0.95, sprite=crystal, color=#c8a2ff)
+end
+
+pattern word_soft
+  start:
+    shot(boss, 0, form=fan, count=9, spread=110, speed=1.5, sprite=wave, color=#8be9fd)
+    shot(boss, 0, form=ring, count=10, speed=1.25, sprite=droplet, color=#b7e3ff)
+end
+
+pattern word_fanfare
+  start:
+    shot(boss, 0, form=fan, count=13, spread=100, speed=3.2, sprite=rice, color=#ffe04a)
+    shot(boss, 22, form=fan, count=9, spread=56, speed=2.8, sprite=crystal, color=#ffffff)
+    shot(boss, -22, form=fan, count=9, spread=56, speed=2.8, sprite=crystal, color=#ffffff)
+end
+
+pattern pickup_cascade
+  start:
+    wave = 0
+  default:
+    if ((wave % 2) == 0) {
+      color = #9ad7ff
+    } else {
+      color = #c8a2ff
+    }
+    shot({4, -3}, -14, form=fan, count=3, spread=18, speed=1.75, sprite=droplet)
+    shot({96, -3}, 14, form=fan, count=3, spread=18, speed=1.75, sprite=droplet)
+    wave += 1
+    sleep 0.5116
+end
+
+pattern pickup_spin
+  start:
+    a = 0
+  default:
+    shot(boss, a, speed=1.35, sprite=crystal, color=#c8a2ff)
+    shot(boss, a + 120, speed=1.35, sprite=crystal, color=#c8a2ff)
+    shot(boss, a + 240, speed=1.35, sprite=crystal, color=#c8a2ff)
+    a += 13
+    sleep 0.5116
+end
+
+pattern fanwall_chorus
+  start:
+    side = 1
+    wave = 0
+  default:
+    if ((wave % 2) == 0) {
+      color = #8be9fd
+    } else {
+      color = #ffb86c
+    }
+    shot(boss, side * 12, form=fan, count=15, spread=150, speed=2.85 + (wave % 2) * 0.2, sprite=crystal)
+    side = -side
+    wave += 1
+    sleep 0.2558
+end
+
+pattern corner_cross_chorus
+  start:
+    side = 1
+    wave = 0
+  default:
+    if ((wave % 2) == 0) {
+      color = #ff7fd2
+    } else {
+      color = #ffffff
+    }
+    shot({3, -2}, -26 + side * 3, form=fan, count=7, spread=22, speed=2.9 + (wave % 2) * 0.25, sprite=card)
+    shot({97, -2}, 26 - side * 3, form=fan, count=7, spread=22, speed=2.9 + (wave % 2) * 0.25, sprite=card)
+    side = -side
+    wave += 1
+    sleep 0.5116
+end
+
+pattern fan_tide_chorus
+  start:
+    side = 1
+    wave = 0
+  default:
+    if ((wave % 2) == 0) {
+      color = #ffe04a
+      n = 13
+      sp = 110
+    } else {
+      color = #c8a2ff
+      n = 11
+      sp = 64
+    }
+    shot(boss, side * 10, form=fan, count=n, spread=sp, speed=2.5, sprite=rice)
+    side = -side
+    wave += 1
+    sleep 0.5116
+end
+
+pattern drum_fans
+  start:
+    side = 1
+    kc = 0
+    hc = 0
+  kick:
+    kc += 1
+    shot(boss, ((kc % 3) - 1) * 12, form=fan, count=11, spread=84, speed=3.0 + (kc % 2) * 0.2, sprite=rice, color=#ffe04a)
+  snare:
+    shot(boss, side * 22, form=fan, count=13, spread=150, speed=3.05, sprite=crystal, color=#ffffff)
+    side = -side
+  hat:
+    hc += 1
+    shot({random_x(8, 92), -3}, 0, speed=2.6 + (hc % 2) * 0.3, sprite=droplet, color=#b7e3ff)
+end
+
+pattern solo1_spiral
+  start:
+    a = 0
+    b = 180
+  default:
+    shot(boss, a, speed=2.4, sprite=rice, color=#ff7fd2)
+    shot(boss, a + 90, speed=2.4, sprite=rice, color=#ff7fd2)
+    shot(boss, a + 180, speed=2.4, sprite=rice, color=#ff7fd2)
+    shot(boss, a + 270, speed=2.4, sprite=rice, color=#ff7fd2)
+    a += 7.5
+    sleep 0.1279
+  default2:
+    shot(boss, b, speed=2.0, sprite=crystal, color=#8be9fd)
+    shot(boss, b + 90, speed=2.0, sprite=crystal, color=#8be9fd)
+    shot(boss, b + 180, speed=2.0, sprite=crystal, color=#8be9fd)
+    shot(boss, b + 270, speed=2.0, sprite=crystal, color=#8be9fd)
+    b -= 6
+    sleep 0.1279
+end
+
+pattern solo1_petals
+  start:
+    spin = 0
+    wave = 0
+  default:
+    if ((wave % 2) == 0) {
+      color = #ff7fd2
+    } else {
+      color = #8be9fd
+    }
+    for (i = 0; i < 26; i += 1) {
+      theta = spin + i * 13.846
+      spd = 1.6 + 1.1 * abs(sin(theta * pi / 180 * 2.5))
+      shot(boss, theta, speed=spd, sprite=crystal)
+    }
+    spin += 27
+    wave += 1
+    sleep 0.5116
+end
+
+pattern solo1_streamers
+  start:
+    a = 0
+  default:
+    shot(boss, a, speed=2.9, sprite=diamond, color=#ffe04a)
+    shot(boss, a + 60, speed=2.4, sprite=diamond, color=#ffe04a)
+    shot(boss, a + 120, speed=2.9, sprite=diamond, color=#ffe04a)
+    shot(boss, a + 180, speed=2.4, sprite=diamond, color=#ffe04a)
+    shot(boss, a + 240, speed=2.9, sprite=diamond, color=#ffe04a)
+    shot(boss, a + 300, speed=2.4, sprite=diamond, color=#ffe04a)
+    a -= 11
+    sleep 0.2558
+end
+
+pattern drum_solo_a
+  start:
+    side = 1
+    kc = 0
+    hc = 0
+    oc = 0
+  kick:
+    kc += 1
+    shot(boss, kc * 19, speed=3.1, sprite=rice, color=#ff7fd2)
+    shot(boss, kc * 19 + 90, speed=3.1, sprite=rice, color=#ff7fd2)
+    shot(boss, kc * 19 + 180, speed=3.1, sprite=rice, color=#ff7fd2)
+    shot(boss, kc * 19 + 270, speed=3.1, sprite=rice, color=#ff7fd2)
+  snare:
+    shot(boss, side * 20, form=fan, count=13, spread=140, speed=3.0, sprite=crystal, color=#ffffff)
+    side = -side
+  hat:
+    hc += 1
+    shot({random_x(4, 96), -3}, 0, speed=2.8, sprite=droplet, color=#b7e3ff)
+  other:
+    oc += 29
+    shot(boss, oc, form=fan, count=7, spread=90, speed=2.7, sprite=diamond, color=#ffe04a)
+end
+
+pattern calm_columns
+  start:
+    wave = 0
+  default:
+    shot({14, -3}, 5, speed=1.05 + (wave % 2) * 0.15, sprite=droplet, color=#9fd0ff)
+    shot({38, -3}, -4, speed=1.0 + (wave % 2) * 0.15, sprite=droplet, color=#b7e3ff)
+    shot({62, -3}, 4, speed=1.1 + (wave % 2) * 0.15, sprite=droplet, color=#9fd0ff)
+    shot({86, -3}, -5, speed=1.0 + (wave % 2) * 0.15, sprite=droplet, color=#b7e3ff)
+    wave += 1
+    sleep 0.5116
+end
+
+pattern calm_weave
+  start:
+    a = 20
+    b = 30
+  default:
+    shot(boss, a, speed=1.45, sprite=crystal, color=#8be9fd)
+    shot(boss, a + 120, speed=1.45, sprite=crystal, color=#8be9fd)
+    shot(boss, a + 240, speed=1.45, sprite=crystal, color=#8be9fd)
+    a += 9
+    sleep 0.2558
+  default2:
+    shot(boss, b, speed=1.2, sprite=droplet, color=#ffb86c)
+    shot(boss, b + 120, speed=1.2, sprite=droplet, color=#ffb86c)
+    shot(boss, b + 240, speed=1.2, sprite=droplet, color=#ffb86c)
+    b -= 6
+    sleep 0.2558
+end
+
+pattern calm_bubbles
+  start:
+    wave = 0
+    phase = 0
+  default:
+    if ((wave % 2) == 0) {
+      color = #ffb86c
+    } else {
+      color = #8be9fd
+    }
+    shot(boss, phase, form=ring, count=16, speed=1.15 + (wave % 2) * 0.2, sprite=wave)
+    phase += 8
+    wave += 1
+    sleep 1.023
+end
+
+pattern drums_calm
+  start:
+    side = 1
+    kc = 0
+  kick:
+    kc += 1
+    shot(boss, ((kc % 3) - 1) * 10, form=fan, count=7, spread=90, speed=2.0, sprite=wave, color=#ffb86c)
+  snare:
+    shot(boss, side * 12, form=fan, count=7, spread=100, speed=2.2, sprite=droplet, color=#ffffff)
+    side = -side
+end
+
+pattern build_spiral
+  start:
+    a = 0
+    b = 90
+  default:
+    shot(boss, a, speed=2.15, sprite=rice, color=#8be9fd)
+    shot(boss, a + 72, speed=2.15, sprite=rice, color=#8be9fd)
+    shot(boss, a + 144, speed=2.15, sprite=rice, color=#8be9fd)
+    shot(boss, a + 216, speed=2.15, sprite=rice, color=#8be9fd)
+    shot(boss, a + 288, speed=2.15, sprite=rice, color=#8be9fd)
+    a += 9
+    sleep 0.2558
+  default2:
+    shot(boss, b, speed=1.9, sprite=crystal, color=#ffb86c)
+    shot(boss, b + 90, speed=1.9, sprite=crystal, color=#ffb86c)
+    shot(boss, b + 180, speed=1.9, sprite=crystal, color=#ffb86c)
+    shot(boss, b + 270, speed=1.9, sprite=crystal, color=#ffb86c)
+    b -= 7
+    sleep 0.2558
+end
+
+pattern build_fans
+  start:
+    side = 1
+    wave = 0
+  default:
+    if ((wave % 2) == 0) {
+      color = #8be9fd
+      n = 13
+    } else {
+      color = #ffb86c
+      n = 15
+    }
+    shot(boss, side * 14, form=fan, count=n, spread=150, speed=2.6 + (wave % 3) * 0.15, sprite=rice)
+    side = -side
+    wave += 1
+    sleep 0.2558
+end
+
+pattern build_drums
+  start:
+    side = 1
+    kc = 0
+  kick:
+    kc += 1
+    shot(boss, ((kc % 3) - 1) * 12, form=fan, count=11, spread=90, speed=2.6, sprite=rice, color=#ffe04a)
+  snare:
+    shot(boss, side * 22, form=fan, count=13, spread=150, speed=2.9, sprite=crystal, color=#ffffff)
+    side = -side
+  hat:
+    shot({random_x(8, 92), -3}, 0, speed=2.5, sprite=droplet, color=#b7e3ff)
+end
+
+pattern build_cascade
+  start:
+    side = 1
+    wave = 0
+  default:
+    if ((wave % 2) == 0) {
+      color = #9ad7ff
+    } else {
+      color = #c8a2ff
+    }
+    shot({4, -3}, -18 + side * 2, form=fan, count=4, spread=18, speed=2.3, sprite=droplet)
+    shot({96, -3}, 18 - side * 2, form=fan, count=4, spread=18, speed=2.3, sprite=droplet)
+    side = -side
+    wave += 1
+    sleep 0.5116
+end
+
+pattern build_torrent
+  start:
+    wave = 0
+  default:
+    if ((wave % 2) == 0) {
+      color = #ffe04a
+    } else {
+      color = #c8a2ff
+    }
+    shot({4, -3}, -20, form=fan, count=6, spread=22, speed=3.05, sprite=card)
+    shot({96, -3}, 20, form=fan, count=6, spread=22, speed=3.05, sprite=card)
+    wave += 1
+    sleep 0.2558
+end
+
+pattern solo2_spiral
+  start:
+    a = 0
+    b = 30
+  default:
+    shot(boss, a, speed=2.55, sprite=diamond, color=#c8a2ff)
+    shot(boss, a + 72, speed=2.55, sprite=diamond, color=#c8a2ff)
+    shot(boss, a + 144, speed=2.55, sprite=diamond, color=#c8a2ff)
+    shot(boss, a + 216, speed=2.55, sprite=diamond, color=#c8a2ff)
+    shot(boss, a + 288, speed=2.55, sprite=diamond, color=#c8a2ff)
+    a += 8.5
+    sleep 0.1279
+  default2:
+    shot(boss, b, speed=2.05, sprite=crystal, color=#ffe04a)
+    shot(boss, b + 120, speed=2.05, sprite=crystal, color=#ffe04a)
+    shot(boss, b + 240, speed=2.05, sprite=crystal, color=#ffe04a)
+    b -= 9
+    sleep 0.1279
+end
+
+pattern solo2_petals
+  start:
+    spin = 0
+    wave = 0
+  default:
+    if ((wave % 2) == 0) {
+      color = #ffe04a
+    } else {
+      color = #c8a2ff
+    }
+    for (i = 0; i < 30; i += 1) {
+      theta = spin + i * 12
+      spd = 1.65 + 1.15 * abs(sin(theta * pi / 180 * 4))
+      shot(boss, theta, speed=spd, sprite=rice)
+    }
+    spin -= 23
+    wave += 1
+    sleep 0.5116
+end
+
+pattern solo2_streamers
+  start:
+    a = 0
+  default:
+    shot(boss, a, speed=2.9, sprite=diamond, color=#ffffff)
+    shot(boss, a + 72, speed=2.4, sprite=diamond, color=#ffffff)
+    shot(boss, a + 144, speed=2.9, sprite=diamond, color=#ffffff)
+    shot(boss, a + 216, speed=2.4, sprite=diamond, color=#ffffff)
+    shot(boss, a + 288, speed=2.9, sprite=diamond, color=#ffffff)
+    a += 13
+    sleep 0.2558
+end
+
+pattern drum_solo_b
+  start:
+    side = 1
+    kc = 0
+    hc = 0
+    oc = 0
+  kick:
+    kc += 1
+    shot(boss, kc * 17, speed=3.2, sprite=diamond, color=#ffe04a)
+    shot(boss, kc * 17 + 72, speed=3.2, sprite=diamond, color=#ffe04a)
+    shot(boss, kc * 17 + 144, speed=3.2, sprite=diamond, color=#ffe04a)
+    shot(boss, kc * 17 + 216, speed=3.2, sprite=diamond, color=#ffe04a)
+    shot(boss, kc * 17 + 288, speed=3.2, sprite=diamond, color=#ffe04a)
+  snare:
+    shot(boss, side * 20, form=fan, count=15, spread=150, speed=3.1, sprite=crystal, color=#ffffff)
+    side = -side
+  hat:
+    hc += 1
+    shot({random_x(4, 96), -3}, 0, speed=2.9, sprite=droplet, color=#b7e3ff)
+  other:
+    oc += 31
+    shot(boss, oc, form=fan, count=9, spread=100, speed=2.8, sprite=diamond, color=#ffe04a)
+end
+
+pattern fanwall_chorus_b
+  start:
+    side = 1
+    wave = 0
+  default:
+    if ((wave % 2) == 0) {
+      color = #ffe04a
+    } else {
+      color = #c8a2ff
+    }
+    shot(boss, side * 14, form=fan, count=17, spread=160, speed=3.0 + (wave % 2) * 0.2, sprite=rice)
+    side = -side
+    wave += 1
+    sleep 0.2558
+end
+
+pattern corner_cross_chorus_b
+  start:
+    side = 1
+    wave = 0
+  default:
+    if ((wave % 2) == 0) {
+      color = #8be9fd
+    } else {
+      color = #ff7fd2
+    }
+    shot({3, -2}, -24 + side * 3, form=fan, count=6, spread=22, speed=3.1 + (wave % 2) * 0.15, sprite=crystal)
+    shot({97, -2}, 24 - side * 3, form=fan, count=6, spread=22, speed=3.1 + (wave % 2) * 0.15, sprite=crystal)
+    side = -side
+    wave += 1
+    sleep 0.2558
+end
+
+pattern fan_tide_chorus_b
+  start:
+    side = 1
+    wave = 0
+  default:
+    if ((wave % 2) == 0) {
+      color = #ff7fd2
+      n = 15
+      sp = 150
+    } else {
+      color = #9ad7ff
+      n = 9
+      sp = 50
+    }
+    shot(boss, side * 12, form=fan, count=n, spread=sp, speed=3.0, sprite=diamond)
+    side = -side
+    wave += 1
+    sleep 0.5116
+end
+
+pattern drum_fans_b
+  start:
+    side = 1
+    kc = 0
+    hc = 0
+  kick:
+    kc += 1
+    shot(boss, ((kc % 3) - 1) * 12, form=fan, count=14, spread=100, speed=3.1, sprite=rice, color=#ffe04a)
+  snare:
+    shot(boss, side * 22, form=fan, count=15, spread=160, speed=3.2, sprite=crystal, color=#ffffff)
+    side = -side
+  hat:
+    hc += 1
+    shot({random_x(8, 92), -3}, 0, speed=2.8 + (hc % 2) * 0.3, sprite=droplet, color=#b7e3ff)
+end
+
+pattern verse3_falloff
+  start:
+    wave = 0
+  default:
+    shot({18, -3}, 4, speed=1.15 + (wave % 2) * 0.15, sprite=droplet, color=#9fd0ff)
+    shot({42, -3}, -4, speed=1.1 + (wave % 2) * 0.15, sprite=droplet, color=#b7e3ff)
+    shot({58, -3}, 4, speed=1.15 + (wave % 2) * 0.15, sprite=droplet, color=#9fd0ff)
+    shot({82, -3}, -4, speed=1.1 + (wave % 2) * 0.15, sprite=droplet, color=#b7e3ff)
+    wave += 1
+    sleep 0.5116
+end
+
+pattern verse3_soft_fan
+  start:
+    side = 1
+    wave = 0
+  default:
+    if ((wave % 2) == 0) {
+      color = #8be9fd
+    } else {
+      color = #c8a2ff
+    }
+    shot(boss, side * 8, form=fan, count=9, spread=120, speed=1.35, sprite=wave)
+    side = -side
+    wave += 1
+    sleep 0.5116
+end
+
+pattern verse3_drums
+  start:
+    side = 1
+  kick:
+    shot(boss, 0, form=fan, count=8, spread=90, speed=1.9, sprite=wave, color=#ffb86c)
+  snare:
+    shot(boss, side * 10, form=fan, count=7, spread=100, speed=2.1, sprite=droplet, color=#ffffff)
+    side = -side
+end
+
+pattern teeth_spray
+  start:
+    side = 1
+    wave = 0
+  default:
+    if ((wave % 2) == 0) {
+      color = #c8a2ff
+    } else {
+      color = #ffffff
+    }
+    shot(boss, side * 12, form=fan, count=9, spread=48, speed=3.2 + (wave % 2) * 0.15, sprite=diamond)
+    side = -side
+    wave += 1
+    sleep 0.1279
+end
+
+pattern teeth_cross
+  start:
+    side = 1
+  default:
+    if (side > 0) {
+      shot({5, -2}, -14, form=fan, count=7, spread=20, speed=3.35, sprite=rice, color=#ffe04a)
+    } else {
+      shot({95, -2}, 14, form=fan, count=7, spread=20, speed=3.35, sprite=rice, color=#ffe04a)
+    }
+    side = -side
+    sleep 0.1279
+end
+
+pattern teeth_drums
+  start:
+    side = 1
+    kc = 0
+  kick:
+    kc += 1
+    shot(boss, ((kc % 3) - 1) * 12, form=fan, count=11, spread=70, speed=3.1, sprite=diamond, color=#8be9fd)
+  snare:
+    shot(boss, side * 16, form=fan, count=11, spread=110, speed=3.3, sprite=rice, color=#ffffff)
+    side = -side
+  hat:
+    shot({random_x(4, 96), -3}, 0, speed=3.0, sprite=droplet, color=#b7e3ff)
+end
+
+pattern teeth_rain
+  default:
+    shot({random_x(2, 98), -3}, 0, speed=random(2.4, 3.2), sprite=rice, color=#ffe04a)
+    shot({random_x(2, 98), -3}, 0, speed=random(2.2, 3.0), sprite=droplet, color=#b7e3ff)
+    sleep 0.2558
+  hat:
+    shot({random_x(0, 100), -3}, 0, speed=3.1, sprite=rice, color=#ffffff)
+end
+
+pattern chorus3_umbrella
+  start:
+    a = 0
+    b = 45
+  default:
+    shot(boss, a, form=fan, count=5, spread=28, speed=2.85, sprite=crystal, color=#ffe04a)
+    shot(boss, a + 90, form=fan, count=5, spread=28, speed=2.85, sprite=crystal, color=#ffe04a)
+    shot(boss, a + 180, form=fan, count=5, spread=28, speed=2.85, sprite=crystal, color=#ffe04a)
+    shot(boss, a + 270, form=fan, count=5, spread=28, speed=2.85, sprite=crystal, color=#ffe04a)
+    a += 4
+    sleep 0.2558
+  default2:
+    shot(boss, b, form=fan, count=4, spread=24, speed=2.45, sprite=diamond, color=#c8a2ff)
+    shot(boss, b + 120, form=fan, count=4, spread=24, speed=2.45, sprite=diamond, color=#c8a2ff)
+    shot(boss, b + 240, form=fan, count=4, spread=24, speed=2.45, sprite=diamond, color=#c8a2ff)
+    b -= 5
+    sleep 0.2558
+end
+
+pattern chorus3_fanwall
+  start:
+    side = 1
+    wave = 0
+  default:
+    if ((wave % 2) == 0) {
+      color = #ffb86c
+    } else {
+      color = #ff7fd2
+    }
+    shot(boss, side * 16, form=fan, count=19, spread=165, speed=2.9 + (wave % 2) * 0.2, sprite=crystal)
+    side = -side
+    wave += 1
+    sleep 0.2558
+end
+
+pattern chorus3_drums
+  start:
+    side = 1
+    kc = 0
+    hc = 0
+  kick:
+    kc += 1
+    shot(boss, kc * 15, form=ring, count=14, speed=2.15, sprite=crystal, color=#ffe04a)
+  snare:
+    shot(boss, side * 22, form=fan, count=15, spread=140, speed=3.0, sprite=rice, color=#ffffff)
+    side = -side
+  hat:
+    hc += 1
+    shot({random_x(6, 94), -3}, -8 + (hc % 2) * 16, speed=2.7, sprite=droplet, color=#b7e3ff)
+end
+
+pattern chorus3_spokes
+  start:
+    a = 0
+  default:
+    shot(boss, a, speed=2.9, sprite=rice, color=#8be9fd)
+    shot(boss, a + 45, speed=2.9, sprite=rice, color=#8be9fd)
+    shot(boss, a + 90, speed=2.9, sprite=rice, color=#8be9fd)
+    shot(boss, a + 135, speed=2.9, sprite=rice, color=#8be9fd)
+    shot(boss, a + 180, speed=2.9, sprite=rice, color=#8be9fd)
+    shot(boss, a + 225, speed=2.9, sprite=rice, color=#8be9fd)
+    shot(boss, a + 270, speed=2.9, sprite=rice, color=#8be9fd)
+    shot(boss, a + 315, speed=2.9, sprite=rice, color=#8be9fd)
+    a += 6
+    sleep 0.2558
+end
+
+pattern chorus3b_wings
+  start:
+    wave = 0
+  default:
+    if ((wave % 2) == 0) {
+      color = #ff7fd2
+      ang = 54
+      spd = 2.85
+    } else {
+      color = #c8a2ff
+      ang = 42
+      spd = 3.0
+    }
+    shot(boss, ang, form=fan, count=9, spread=58, speed=spd, sprite=crystal)
+    shot(boss, -ang, form=fan, count=9, spread=58, speed=spd, sprite=crystal)
+    wave += 1
+    sleep 0.2558
+end
+
+pattern chorus3b_stars
+  start:
+    a = 0
+    b = 36
+  default:
+    shot(boss, a, speed=2.9, sprite=diamond, color=#8be9fd)
+    shot(boss, a + 72, speed=2.9, sprite=diamond, color=#8be9fd)
+    shot(boss, a + 144, speed=2.9, sprite=diamond, color=#8be9fd)
+    shot(boss, a + 216, speed=2.9, sprite=diamond, color=#8be9fd)
+    shot(boss, a + 288, speed=2.9, sprite=diamond, color=#8be9fd)
+    a += 10
+    sleep 0.2558
+  default2:
+    shot(boss, b, speed=2.3, sprite=rice, color=#ffb86c)
+    shot(boss, b + 90, speed=2.3, sprite=rice, color=#ffb86c)
+    shot(boss, b + 180, speed=2.3, sprite=rice, color=#ffb86c)
+    shot(boss, b + 270, speed=2.3, sprite=rice, color=#ffb86c)
+    b -= 8
+    sleep 0.2558
+end
+
+pattern chorus3b_drums
+  start:
+    side = 1
+    kc = 0
+    hc = 0
+  kick:
+    kc += 1
+    shot(boss, kc * 15, form=ring, count=15, speed=2.2, sprite=crystal, color=#8be9fd)
+  snare:
+    shot(boss, side * 24, form=fan, count=17, spread=150, speed=3.15, sprite=rice, color=#ffffff)
+    side = -side
+  hat:
+    hc += 1
+    shot({random_x(6, 94), -3}, -10 + (hc % 2) * 20, speed=2.9, sprite=droplet, color=#b7e3ff)
+end
+
+pattern chorus3b_cascade
+  start:
+    wave = 0
+  default:
+    if ((wave % 2) == 0) {
+      color = #ffe04a
+    } else {
+      color = #ffffff
+    }
+    shot({4, -3}, -18, form=fan, count=5, spread=20, speed=3.05, sprite=card)
+    shot({96, -3}, 18, form=fan, count=5, spread=20, speed=3.05, sprite=card)
+    wave += 1
+    sleep 0.2558
+end
+
+pattern floor_spiral
+  start:
+    a = 0
+    b = 180
+  default:
+    shot(boss, a, speed=2.9, sprite=rice, color=#8be9fd)
+    shot(boss, a + 90, speed=2.9, sprite=rice, color=#8be9fd)
+    shot(boss, a + 180, speed=2.9, sprite=rice, color=#8be9fd)
+    shot(boss, a + 270, speed=2.9, sprite=rice, color=#8be9fd)
+    a += 7
+    sleep 0.1279
+  default2:
+    shot(boss, b, speed=2.4, sprite=crystal, color=#ff7fd2)
+    shot(boss, b + 120, speed=2.4, sprite=crystal, color=#ff7fd2)
+    shot(boss, b + 240, speed=2.4, sprite=crystal, color=#ff7fd2)
+    b -= 6
+    sleep 0.1279
+end
+
+pattern final_rings
+  start:
+    wave = 0
+    phase = 0
+  default:
+    if ((wave % 2) == 0) {
+      color = #ffe04a
+    } else {
+      color = #ff7fd2
+    }
+    shot(boss, phase, form=ring, count=22, speed=2.35 + (wave % 2) * 0.35, sprite=crystal)
+    phase += 10
+    wave += 1
+    sleep 0.2558
+end
+
+pattern final_petals
+  start:
+    spin = 0
+    wave = 0
+  default:
+    if ((wave % 2) == 0) {
+      color = #9ad7ff
+    } else {
+      color = #ff7fd2
+    }
+    for (i = 0; i < 32; i += 1) {
+      theta = spin + i * 11.25
+      spd = 1.85 + 1.2 * abs(sin(theta * pi / 180 * 3))
+      shot(boss, theta, speed=spd, sprite=diamond)
+    }
+    spin += 25
+    wave += 1
+    sleep 0.5116
+  default2:
+    sleep 0.2558
+    shot(boss, 0, form=ring, count=16, speed=2.2, sprite=crystal, color=#8be9fd)
+    sleep 0.2558
+end
+
+pattern final_drums
+  start:
+    side = 1
+    kc = 0
+    hc = 0
+    oc = 0
+  kick:
+    kc += 1
+    shot(boss, kc * 15, form=ring, count=18, speed=2.25, sprite=ball, color=#8be9fd)
+  snare:
+    shot(boss, side * 28, form=fan, count=16, spread=150, speed=3.2, sprite=rice, color=#ffffff)
+    side = -side
+  hat:
+    hc += 20
+    shot(boss, hc, form=fan, count=9, spread=110, speed=2.7, sprite=droplet, color=#b7e3ff)
+  other:
+    oc += 17
+    shot(boss, oc, form=ring, count=12, speed=2.15, sprite=ball, color=#c8a2ff)
+end
+
+pattern final_fans
+  start:
+    side = 1
+    wave = 0
+  default:
+    if ((wave % 2) == 0) {
+      color = #ffe04a
+    } else {
+      color = #ff7fd2
+    }
+    shot(boss, side * 16, form=fan, count=19, spread=165, speed=3.1 + (wave % 2) * 0.15, sprite=rice)
+    side = -side
+    wave += 1
+    sleep 0.2558
+end
+
+pattern outro_drops
+  start:
+    wave = 0
+  default:
+    shot({25, -3}, 0, speed=0.85 + (wave % 2) * 0.1, sprite=droplet, color=#9fd0ff)
+    shot({75, -3}, 0, speed=0.8 + (wave % 2) * 0.1, sprite=droplet, color=#b7e3ff)
+    if ((wave % 2) == 0) {
+      shot({50, -3}, 0, speed=0.9, sprite=wave, color=#c8a2ff)
+    }
+    wave += 1
+    sleep 1.023
+end
+
+pattern outro_slow_fan
+  start:
+    side = 1
+    wave = 0
+  default:
+    if ((wave % 2) == 0) {
+      color = #9ad7ff
+    } else {
+      color = #c8a2ff
+    }
+    shot(boss, side * 8, form=fan, count=5, spread=90, speed=1.05, sprite=wave)
+    side = -side
+    wave += 1
+    sleep 1.023
+end
+
+pattern fade_drops
+  start:
+    wave = 0
+  default:
+    shot({random_x(12, 88), -3}, 0, speed=random(0.7, 1.1), sprite=droplet, color=#9fd0ff)
+    if ((wave % 2) == 0) {
+      shot({random_x(20, 80), -3}, 0, speed=0.75, sprite=wave, color=#b7e3ff)
+    }
+    wave += 1
+    sleep 1.023
+end
+
+pattern last_drops
+  start:
+    wave = 0
+  default:
+    shot({random_x(16, 84), -3}, 0, speed=random(0.6, 0.95), sprite=droplet, color=#9fd0ff)
+    if ((wave % 2) == 0) {
+      shot({random_x(30, 70), -3}, 0, speed=0.65, sprite=droplet, color=#b7e3ff)
+    }
+    wave += 1
+    sleep 1.023
+end
+
+pattern last_drift
+  start:
+    side = 1
+    wave = 0
+  default:
+    if ((wave % 2) == 0) {
+      color = #9ad7ff
+    } else {
+      color = #c8a2ff
+    }
+    shot(boss, side * 6, form=fan, count=5, spread=80, speed=0.9, sprite=wave)
+    side = -side
+    wave += 1
+    sleep 1.023
+end
+
+pattern last_chord
+  start:
+    shot(boss, 0, form=ring, count=14, speed=1.15, sprite=wave, color=#9ad7ff)
+    shot(boss, 0, form=fan, count=7, spread=100, speed=0.95, sprite=droplet, color=#c8a2ff)
+end
+
+block 2.700 12.000 intro_drizzle lane=0
+block 2.700 12.000 intro_columns lane=1
+block 2.700 12.000 intro_drift lane=2
+block 12.000 16.400 intro_drizzle lane=0
+block 12.000 16.400 intro_columns lane=1
+block 12.000 16.400 pickup_cascade lane=2
+block 12.000 16.400 pickup_spin lane=3
+block 16.400 33.220 fanwall_chorus lane=0
+block 16.400 33.220 corner_cross_chorus lane=1
+block 16.400 33.220 drum_fans lane=2
+block 16.400 33.220 fan_tide_chorus lane=3
+block 33.220 49.500 solo1_spiral lane=0
+block 33.220 49.500 solo1_petals lane=1
+block 33.220 49.500 drum_solo_a lane=2
+block 33.220 49.500 solo1_streamers lane=3
+block 49.500 66.300 calm_columns lane=0
+block 49.500 66.300 calm_weave lane=1
+block 49.500 66.300 drums_calm lane=2
+block 49.500 66.300 calm_bubbles lane=3
+block 66.300 82.400 build_spiral lane=0
+block 66.300 82.400 build_fans lane=1
+block 66.300 82.400 build_drums lane=2
+block 66.300 74.540 build_cascade lane=3
+block 74.540 82.400 build_torrent lane=3
+block 82.400 97.500 solo2_spiral lane=0
+block 82.400 97.500 solo2_petals lane=1
+block 82.400 97.500 drum_solo_b lane=2
+block 82.400 97.500 solo2_streamers lane=3
+block 97.500 114.400 fanwall_chorus_b lane=0
+block 97.500 114.400 corner_cross_chorus_b lane=1
+block 97.500 114.400 drum_fans_b lane=2
+block 97.500 114.400 fan_tide_chorus_b lane=3
+block 114.400 120.300 verse3_falloff lane=0
+block 114.400 120.300 verse3_soft_fan lane=1
+block 114.400 120.300 verse3_drums lane=2
+block 120.300 129.000 teeth_spray lane=0
+block 120.300 129.000 teeth_cross lane=1
+block 120.300 129.000 teeth_drums lane=2
+block 120.300 129.000 teeth_rain lane=3
+block 129.000 146.000 chorus3_umbrella lane=0
+block 129.000 146.000 chorus3_fanwall lane=1
+block 129.000 146.000 chorus3_drums lane=2
+block 129.000 146.000 chorus3_spokes lane=3
+block 146.000 163.000 chorus3b_wings lane=0
+block 146.000 163.000 chorus3b_stars lane=1
+block 146.000 163.000 chorus3b_drums lane=2
+block 146.000 154.470 chorus3b_cascade lane=3
+block 154.470 162.700 floor_spiral lane=3
+block 162.700 179.500 final_rings lane=0
+block 162.700 179.500 final_petals lane=1
+block 162.700 179.500 final_drums lane=2
+block 162.700 179.500 final_fans lane=3
+block 179.500 188.000 outro_drops lane=0
+block 179.500 188.000 outro_slow_fan lane=1
+block 188.000 195.000 fade_drops lane=0
+block 195.000 200.900 last_drops lane=0
+block 195.000 200.900 last_drift lane=1
+block 195.200 195.950 last_chord lane=4
+block 2.810 3.300 word_drop lane=4
+block 6.630 7.100 word_drop lane=4
+block 8.990 9.500 word_drop lane=4
+block 16.530 17.150 word_fanfare lane=4
+block 18.470 19.050 word_fanfare lane=4
+block 20.750 21.350 word_fanfare lane=4
+block 24.300 24.900 word_fanfare lane=4
+block 28.240 28.900 word_fanfare lane=4
+block 50.230 50.900 word_soft lane=4
+block 58.250 58.900 word_soft lane=4
+block 66.430 67.000 word_fanfare lane=4
+block 69.430 70.000 word_fanfare lane=4
+block 74.540 75.100 word_fanfare lane=4
+block 97.510 98.200 word_fanfare lane=4
+block 99.440 100.100 word_fanfare lane=4
+block 101.550 102.200 word_fanfare lane=4
+block 105.180 105.900 word_fanfare lane=4
+block 109.200 109.900 word_fanfare lane=4
+block 115.090 115.750 word_soft lane=4
+block 123.140 123.850 word_fanfare lane=4
+block 129.440 130.050 word_fanfare lane=4
+block 131.690 132.350 word_fanfare lane=4
+block 134.800 135.450 word_fanfare lane=4
+block 138.890 139.550 word_fanfare lane=4
+block 142.850 143.500 word_fanfare lane=4
+block 154.470 155.150 word_fanfare lane=4
+block 158.130 158.850 word_fanfare lane=4
+block 162.710 163.350 word_fanfare lane=4
+block 165.430 166.050 word_fanfare lane=4
+block 167.200 167.850 word_fanfare lane=4
+block 170.250 170.900 word_fanfare lane=4
+block 172.340 172.990 word_fanfare lane=4
+block 174.980 175.650 word_fanfare lane=4
+block 177.100 177.750 word_fanfare lane=4
+block 177.570 178.200 word_fanfare lane=4
+

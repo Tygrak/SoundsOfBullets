@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using Godot;
 using SoundOfBullets.Core;
 
@@ -26,6 +27,9 @@ public partial class BulletField : Node2D
 {
     /// <summary>Instance layout: 8 floats of 2D transform + 4 floats of colour.</summary>
     private const int Stride = 12;
+
+    /// <summary>Player shots are drawn at 30% opacity (70% transparent) so enemy fire stays readable.</summary>
+    private const float PlayerShotAlpha = 0.30f;
 
     /// <summary>How far outside the playfield a bullet can still be drawn.</summary>
     private const float BoundingMargin = 96f;
@@ -141,6 +145,7 @@ public partial class BulletField : Node2D
         public float[] Buffer = Array.Empty<float>();
         public int Capacity;
         public int Cursor;
+        public int LastVisible = -1;
     }
 
     private static int ReadMaxBullets()
@@ -207,11 +212,18 @@ public partial class BulletField : Node2D
         {
             b.Angle = move.Velocity.Arg + angleDelta;
 
-            // A projectile that keeps a constant velocity also keeps a constant
-            // heading, so its sprite rotation can be baked once.
-            if (move.Acceleration.IsZero
-                && move.Attraction.IsZero
-                && move.Retention.X == 1.0 && move.Retention.Y == 0.0)
+            // A projectile whose velocity can only scale along its current direction
+            // (linear or radial asymptotic bursts) keeps a constant heading, so its
+            // sprite rotation is baked once instead of running atan2/sin/cos for it
+            // every frame. This covers the common Ring/Fan bullets as well as streams.
+            bool fixedHeading = move.Attraction.IsZero
+                                && move.Retention.Y == 0.0
+                                && (move.Acceleration.IsZero
+                                    || move.Velocity.IsZero
+                                    || Math.Abs(Cx.Cross(move.Velocity, move.Acceleration))
+                                        <= 1e-12 * Math.Max(1.0, move.Velocity.Abs2 * move.Acceleration.Abs));
+
+            if (fixedHeading)
             {
                 b.CacheStaticAngle();
             }
@@ -292,6 +304,7 @@ public partial class BulletField : Node2D
     }
 
     /// <summary>Grows a batch buffer so it can hold at least <paramref name="needed"/> instances.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void EnsureCapacity(Batch batch, int needed)
     {
         if (batch.Capacity >= needed)
@@ -440,9 +453,26 @@ public partial class BulletField : Node2D
         {
             Batch batch = _batches[bi];
 
+            if (batch.Cursor == 0)
+            {
+                // Nothing in this batch this frame: hide it once and skip the upload.
+                if (batch.LastVisible != 0)
+                {
+                    batch.Mesh.VisibleInstanceCount = 0;
+                    batch.LastVisible = 0;
+                }
+
+                continue;
+            }
+
             if (batch.Capacity > 0)
             {
-                batch.Mesh.VisibleInstanceCount = batch.Cursor;
+                if (batch.LastVisible != batch.Cursor)
+                {
+                    batch.Mesh.VisibleInstanceCount = batch.Cursor;
+                }
+
+                batch.LastVisible = batch.Cursor;
                 batch.Mesh.Buffer = batch.Buffer;
             }
         }
@@ -452,6 +482,7 @@ public partial class BulletField : Node2D
     }
 
     /// <summary>Writes one instance (2D transform + colour) into its batch buffer.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void WriteInstance(Bullet b, int t)
     {
         Batch batch = _batches[b.Batch];
@@ -491,19 +522,21 @@ public partial class BulletField : Node2D
         buf[o + 6] = 0f;
         buf[o + 7] = (float)b.Pos.Y;
 
-        // Instance colour; alpha carries the spawn fade-in.
+        // Instance colour; alpha carries the spawn fade-in and the player-shot translucency.
         buf[o + 8] = 1f;
         buf[o + 9] = 1f;
         buf[o + 10] = 1f;
 
+        float baseAlpha = b.Kind == BulletKind.Player ? PlayerShotAlpha : 1f;
+
         if (b.FullyVisible)
         {
-            buf[o + 11] = 1f;
+            buf[o + 11] = baseAlpha;
         }
         else
         {
             float fade = Math.Clamp(t / (float)Constants.SpawnFadeFrames, 0.0f, 1.0f);
-            buf[o + 11] = fade;
+            buf[o + 11] = fade * baseAlpha;
 
             if (fade >= 1f)
             {

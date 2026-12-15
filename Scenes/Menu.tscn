@@ -126,7 +126,7 @@ theme_override_colors/font_color = Color(0.52, 0.6, 0.74, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 4
 theme_override_font_sizes/font_size = 12
-text = "UP/DOWN  select     ENTER  play     E  edit chart     F5  rescan     ESC  quit"
+text = "UP/DOWN  select     ENTER  play     E  edit chart     ESC  quit"
 
 [node name="OptionsOverlay" type="Control" parent="."]
 visible = false

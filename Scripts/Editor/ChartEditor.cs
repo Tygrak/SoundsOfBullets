@@ -755,8 +755,7 @@ public partial class ChartEditor : CanvasLayer
             _selected = chart.Notes.Count - 1;
         }
 
-        _songLabel.Text = $"{chart.Name}   {chart.Notes.Count} notes   " +
-                          $"{chart.Sections.Count} sections   {chart.Lyrics.Count} lyric lines";
+        _songLabel.Text = $"{chart.Name}   {chart.Notes.Count.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} notes";
 
         SyncVisibleBlockLanes();
         RefreshTransport();

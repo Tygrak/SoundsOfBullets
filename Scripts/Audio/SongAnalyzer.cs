@@ -606,6 +606,8 @@ public sealed class SongAnalyzer
             BeatsPerBar = 4,
             BeatTimes = beatTimes.ToArray(),
             Rms = rms,
+            IntegratedLufs = ApparentLoudness.MeasureLufs(_samples, SampleRate),
+            Peak = ApparentLoudness.Peak(_samples),
             Centroid = centroid,
             BarIntensity = barIntensity,
             Events = events.ToArray(),

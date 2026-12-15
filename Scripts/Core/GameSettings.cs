@@ -31,11 +31,7 @@ public static class GameSettings
         ("bomb", Key.X),
         ("pause", Key.Escape),
         ("restart", Key.R),
-        ("song_next", Key.M),
-        ("song_prev", Key.N),
-        ("song_rescan", Key.L),
         ("menu", Key.F10),
-        ("lyrics", Key.Y),
     };
 
     public static float MasterVolume { get; private set; } = 0.85f;

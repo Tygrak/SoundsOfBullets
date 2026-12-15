@@ -188,6 +188,13 @@ public sealed class Chart
     public int BeatsPerBar = 4;
     public string Generator = "automatic";
 
+    /// <summary>
+    /// Per-track linear playback gain from the chart's <c>volume</c> header.
+    /// 1 is unchanged; generated charts set this from the track's perceived
+    /// loudness so tracks sit near the same level.
+    /// </summary>
+    public float Volume = 1f;
+
     public readonly List<ChartNote> Notes = new();
 
     /// <summary>Duration blocks, shown on the editor's lanes and expanded into notes.</summary>
@@ -433,6 +440,7 @@ public sealed class Chart
                     case "offset": chart.Offset = ParseFloat(value, chart.Offset); break;
                     case "beats": chart.BeatsPerBar = (int)ParseFloat(value, chart.BeatsPerBar); break;
                     case "generator": chart.Generator = value; break;
+                    case "volume": chart.Volume = Math.Clamp(ParseFloat(value, chart.Volume), 0f, 4f); break;
 
                     case "section":
                     {

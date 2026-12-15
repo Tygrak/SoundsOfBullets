@@ -709,6 +709,7 @@ public static class ChartText
             case "offset": chart.Offset = ParseFloat(value, chart.Offset); break;
             case "beats": chart.BeatsPerBar = (int)ParseFloat(value, chart.BeatsPerBar); break;
             case "generator": chart.Generator = value; break;
+            case "volume": chart.Volume = Math.Clamp(ParseFloat(value, chart.Volume), 0f, 4f); break;
         }
     }
 
@@ -778,6 +779,7 @@ public static class ChartText
         sb.Append("# Commands:  at <time> <pattern> [fields]   |  note/bullet [at=<time>] [fields]\n");
         sb.Append("#            group <time> ... end          |  repeat <n> every <s> [start <t>] ... end\n");
         sb.Append("#            pattern <name> ... end        |  section <time> <name> | lyric <time> <text>\n");
+        sb.Append("#            volume <linear gain>          (1 = unchanged; adjust track loudness)\n");
         sb.Append("# Fields:    form=ring|fan|stream|homing|bloom|spiral|waver|bouncer|grower\n");
         sb.Append("#            from=x,y  aim=player  count=N  speed=px  angle=deg  spread=deg\n");
         sb.Append("#            gap=seconds  sprite=name  color=#rrggbb  curve=  turn=  life=\n");
@@ -787,6 +789,7 @@ public static class ChartText
         sb.Append("bpm ").Append(F(chart.Bpm)).Append('\n');
         sb.Append("offset ").Append(F(chart.Offset)).Append('\n');
         sb.Append("beats ").Append(chart.BeatsPerBar.ToString(CultureInfo.InvariantCulture)).Append('\n');
+        sb.Append("volume ").Append(F(chart.Volume)).Append('\n');
         sb.Append("generator ").Append(chart.Generator).Append('\n');
 
         foreach ((float time, string mood) in chart.Sections)

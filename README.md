@@ -28,12 +28,12 @@ Or open `project.godot` with the Godot 4.7.2 .NET editor and press *Play*.
 The game starts on a **main menu** (`Scenes/Menu.tscn`, built from ordinary Godot
 nodes — an `ItemList` for the tracks, labels for the detail panel): pick a track
 with Up/Down or the mouse and press Enter to play it, or E to open it directly in
-the chart editor. F5 rescans the music folders, Esc quits. With no tracks on disk,
+the chart editor. Esc quits. With no tracks on disk,
 Enter starts the built-in generated stage instead.
 
 When a track finishes the game does **not** loop or jump to the next song: it
-shows a results screen (`Scenes/Result.tscn`) with the score, damage, hits, graze
-and boss breaks, plus Replay / Next track / Menu.
+shows a results screen (`Scenes/Result.tscn`) with the score breakdown, damage,
+graze and boss breaks, plus Replay / Next track / Menu.
 
 | Key | Action |
 | --- | --- |
@@ -42,10 +42,7 @@ and boss breaks, plus Replay / Next track / Menu.
 | Z | Shot |
 | X | Bomb (expanding wave, 2s invulnerability) |
 | R (hold) | Restart the run; it also rewinds the track and rebuilds chart playback. A bar under the playfield fills while held |
-| M / N | Next / previous track |
-| L | Rescan the music folders |
-| Esc | Pause menu (Resume / Restart run / Edit chart / Back to menu / options) |
-| Y | Retry the lyrics lookup (they load automatically) |
+| Esc | Pause menu (Resume / Restart run / Edit chart / Back to menu / options); on the death screen, exit to menu |
 | F10 | Back to the main menu |
 
 Audio files can also be dragged and dropped onto the game window: they are copied
@@ -72,7 +69,8 @@ stalling when there is nothing to home in on).
   family, so a chorus does not look like the verse.
 - Bullets that split, snake, bounce off the walls or grow as they fly.
 - **Lyrics**: timed `.lrc` files drive a vocal layer (a bloom on every sung line,
-  coloured by the line's sentiment). Press `Y` to fetch synced lyrics from LRCLIB.
+  coloured by the line's sentiment). Lyrics load automatically and are fetched from
+  LRCLIB when no sidecar exists.
 - Boss characters and sound effects from Taisei's atlas (four bosses, picked per
   track).
 - Correct swept ellipse collision, so fast bullets never tunnel through the
@@ -503,6 +501,18 @@ go!” lines (110.92, 126.20, 197.57, 215.72 s) each get four aimed volleys at
 ±18° offset (`offset=deg`): they are aimed at the player but pass wide of a
 stationary one, so they have to be dodged by moving.
 
+`Charts/puke (106_ true speed).chart` is the other full hand-built chart
+(`tools/make_puke_chart.py`, drum onsets in `tools/puke_events.csv`). It runs on
+the measured 117.27 BPM / 0.035 s grid with 66 blocks across 4 lanes: a quiet
+rain/bloom intro, a kick/snare pickup, counter-rotating double pinwheels and
+speed-modulated petal flowers in the choruses (geometry ideas adapted from the
+MIT-licensed Phaser "Bullet Hell Patterns" tutorial and
+BenedictBulletHell.Patterns), a soft-homing + rain verse, wavering "static"
+bullets in the build, staggered ring tunnels, a snare-roll trigger burst on
+"pulling teeth", a twin aimed stream + fast pinwheel + petals in the final hook,
+and a drifting/fading outro. It also uses boss-movement cues to drift the boss
+left/right between sections and a `word_bloom` accent block at every lyric line.
+
 Block scripts use a C#-like pattern language (`pattern <name> ... end`):
 
 ```sob
@@ -737,8 +747,7 @@ title-artist, `puke (106_ true speed)` has no artist at all):
    Otherwise it is rejected — a wrong lyric sheet is worse than none.
 
 The sidecar is written with `[ti:]` / `[ar:]` headers so you can see which record
-was chosen. `SOB_LYRICQUERY="<search>"` forces a specific search for files with
-misleading names.
+was chosen.
 
 Measured on this project's tracks: `yeule - inferno`, `Slime - Gezebelle
 Gaburgably`, `puke (106_ true speed)` and `Kantina` all resolve to the correct
@@ -789,10 +798,10 @@ final = score + perfect bonus (100,000 when 0 bombs used and 0 hits taken)
 * Emptying a boss bar pays 50,000 and refills it. It is otherwise just a flourish:
   no screen clear and no sound.
 
-The results screen shows the full breakdown: damage dealt, graze, kills/breaks,
-hit penalties with the number of hits (damage taken), continue fees with the count,
-the perfection bonus and the final score. The HUD during play shows total score,
-`DMG` (damage points), `HITS` with accumulated penalty, graze, lives and bombs.
+The results screen shows a card with the score breakdown: damage dealt, graze,
+kills/breaks, hit penalties, continue fees, the perfection bonus and the total
+score, plus run stat tiles for breaks, damage/sec, bombs used and graze count. The
+HUD during play shows total score, `DMG` (damage points), graze, lives and bombs.
 
 ## Options
 
@@ -888,7 +897,6 @@ Set these environment variables before launching (they are inert otherwise):
 | `SOB_OPENPAUSE=1` / `SOB_OPENOPTS=1` | Open the pause menu / options overlay |
 | `SOB_SETTINGSTEST=1` (write) / `=2` (read) | Exercise the settings file |
 | `SOB_LYRICSTEST=<query>` | Fetch lyrics at startup (`1` = use the track name) |
-| `SOB_LYRICQUERY=<search>` | Search lyrics with this text when `Y` is pressed |
 | `SOB_MENUPLAY=1` / `SOB_MENUEDIT=1` | Menu picks play / edit automatically |
 
 ### Automated gameplay testing

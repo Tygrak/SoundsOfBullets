@@ -343,7 +343,7 @@ focus_mode = 0
 theme_override_font_sizes/font_size = 11
 text = "-"
 
-[node name="lbl_song_next" type="Label" parent="Keys"]
+[node name="lbl_menu" type="Label" parent="Keys"]
 offset_left = 16.0
 offset_top = 207.0
 offset_right = 236.0
@@ -353,97 +353,13 @@ theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 11
-text = "Song next"
-
-[node name="song_next" type="Button" parent="Keys"]
-offset_left = 244.0
-offset_top = 205.0
-offset_right = 404.0
-offset_bottom = 225.0
-focus_mode = 0
-theme_override_font_sizes/font_size = 11
-text = "-"
-
-[node name="lbl_song_prev" type="Label" parent="Keys"]
-offset_left = 16.0
-offset_top = 230.0
-offset_right = 236.0
-offset_bottom = 250.0
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
-theme_override_constants/outline_size = 3
-theme_override_font_sizes/font_size = 11
-text = "Song prev"
-
-[node name="song_prev" type="Button" parent="Keys"]
-offset_left = 244.0
-offset_top = 228.0
-offset_right = 404.0
-offset_bottom = 248.0
-focus_mode = 0
-theme_override_font_sizes/font_size = 11
-text = "-"
-
-[node name="lbl_song_rescan" type="Label" parent="Keys"]
-offset_left = 16.0
-offset_top = 253.0
-offset_right = 236.0
-offset_bottom = 273.0
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
-theme_override_constants/outline_size = 3
-theme_override_font_sizes/font_size = 11
-text = "Rescan"
-
-[node name="song_rescan" type="Button" parent="Keys"]
-offset_left = 244.0
-offset_top = 251.0
-offset_right = 404.0
-offset_bottom = 271.0
-focus_mode = 0
-theme_override_font_sizes/font_size = 11
-text = "-"
-
-[node name="lbl_menu" type="Label" parent="Keys"]
-offset_left = 16.0
-offset_top = 276.0
-offset_right = 236.0
-offset_bottom = 296.0
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
-theme_override_constants/outline_size = 3
-theme_override_font_sizes/font_size = 11
 text = "Back to menu"
 
 [node name="menu" type="Button" parent="Keys"]
 offset_left = 244.0
-offset_top = 274.0
+offset_top = 205.0
 offset_right = 404.0
-offset_bottom = 294.0
-focus_mode = 0
-theme_override_font_sizes/font_size = 11
-text = "-"
-
-[node name="lbl_lyrics" type="Label" parent="Keys"]
-offset_left = 16.0
-offset_top = 299.0
-offset_right = 236.0
-offset_bottom = 319.0
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
-theme_override_constants/outline_size = 3
-theme_override_font_sizes/font_size = 11
-text = "Fetch lyrics"
-
-[node name="lyrics" type="Button" parent="Keys"]
-offset_left = 244.0
-offset_top = 297.0
-offset_right = 404.0
-offset_bottom = 317.0
+offset_bottom = 225.0
 focus_mode = 0
 theme_override_font_sizes/font_size = 11
 text = "-"

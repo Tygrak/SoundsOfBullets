@@ -74,22 +74,11 @@ theme_override_colors/font_outline_color = Color(0, 0, 0, 0.90)
 theme_override_constants/outline_size = 4
 theme_override_font_sizes/font_size = 11
 
-[node name="HitsValue" type="Label" parent="Hud"]
+[node name="GrazeValue" type="Label" parent="Hud"]
 offset_left = 548.0
 offset_top = 128.0
 offset_right = 788.0
 offset_bottom = 149.0
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.7, 0.8, 0.9, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 0.90)
-theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 11
-
-[node name="GrazeValue" type="Label" parent="Hud"]
-offset_left = 548.0
-offset_top = 146.0
-offset_right = 788.0
-offset_bottom = 167.0
 mouse_filter = 2
 theme_override_colors/font_color = Color(0.75, 0.9, 1, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.90)
@@ -221,18 +210,6 @@ offset_right = 798.0
 offset_bottom = 423.0
 mouse_filter = 2
 theme_override_colors/font_color = Color(0.55, 0.68, 0.8, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 0.90)
-theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 11
-clip_text = true
-
-[node name="ChartLine" type="Label" parent="Hud"]
-offset_left = 548.0
-offset_top = 420.0
-offset_right = 798.0
-offset_bottom = 441.0
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.5, 0.62, 0.75, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.90)
 theme_override_constants/outline_size = 4
 theme_override_font_sizes/font_size = 11
@@ -374,19 +351,6 @@ theme_override_font_sizes/font_size = 32
 horizontal_alignment = 1
 clip_text = true
 
-[node name="Hint" type="Label" parent="Loading"]
-offset_left = 220.0
-offset_top = 346.0
-offset_right = 580.0
-offset_bottom = 366.0
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.5, 0.6, 0.74, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
-theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 10
-text = "breaking the song down into bullets"
-horizontal_alignment = 1
-
 [node name="Status" type="Label" parent="Loading"]
 offset_left = 220.0
 offset_top = 378.0
@@ -430,7 +394,7 @@ color = Color(0.01, 0.012, 0.025, 0.72)
 offset_left = 70.0
 offset_top = 196.0
 offset_right = 490.0
-offset_bottom = 404.0
+offset_bottom = 370.0
 mouse_filter = 2
 color = Color(0.05, 0.03, 0.06, 0.96)
 
@@ -457,27 +421,18 @@ horizontal_alignment = 1
 
 [node name="RestartHint" type="Label" parent="DeathMenu/Panel"]
 offset_left = 0.0
-offset_top = 78.0
+offset_top = 74.0
 offset_right = 420.0
-offset_bottom = 104.0
+offset_bottom = 154.0
 mouse_filter = 2
 theme_override_colors/font_color = Color(1, 0.9, 0.65, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
 theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 15
-text = "HOLD R TO RESTART   ·   PRESS ENTER TO CONTINUE"
-horizontal_alignment = 1
-
-[node name="Detail" type="Label" parent="DeathMenu/Panel"]
-offset_left = 20.0
-offset_top = 118.0
-offset_right = 400.0
-offset_bottom = 176.0
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.72, 0.82, 0.94, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 0.9)
-theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 13
+theme_override_constants/line_spacing = 6
+theme_override_font_sizes/font_size = 14
+text = "HOLD R TO RESTART
+PRESS ENTER TO CONTINUE
+ESCAPE TO EXIT"
 horizontal_alignment = 1
 
 [node name="EditorBack" type="CanvasLayer" parent="."]

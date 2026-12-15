@@ -49,6 +49,7 @@ public static class ChartGenerator
             Bpm = song.Bpm,
             Offset = song.BeatTimes.Length > 0 ? song.BeatTimes[0] : 0f,
             BeatsPerBar = song.BeatsPerBar,
+            Volume = ApparentLoudness.NormalisedGain(song.IntegratedLufs, song.Peak),
             Generator = $"automatic ({song.Bpm:0.0} BPM, {song.KeyName}, {song.Genre}, " +
                         $"{song.Sections.Length} sections" +
                         $"{(lyrics != null ? $", {lyrics.Count} lyric lines" : string.Empty)})",
