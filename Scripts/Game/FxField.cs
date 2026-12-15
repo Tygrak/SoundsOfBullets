@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Godot;
 using SoundOfBullets.Core;
@@ -33,7 +34,7 @@ public partial class FxField : Node2D
     private CanvasItemMaterial? _additive;
 
     /// <summary>Upper bound on live graze sparks, so a dense chart cannot smear the field.</summary>
-    private const int MaxGrazeSparks = 64;
+    private const int MaxGrazeSparks = 128;
 
     private int _grazeLive;
 
@@ -82,26 +83,44 @@ public partial class FxField : Node2D
     }
 
     /// <summary>
-    /// Tiny glint shown when the player grazes a bullet: short-lived and thrown
-    /// outward, so it reads as a spark rather than a cloud that follows the player.
+    /// A few small flecks thrown from the grazed bullet's position, roughly along the
+    /// direction from the player to that bullet. Very short-lived, so they read as a
+    /// flick rather than a cloud or a trail.
     /// </summary>
-    public void Graze(Cx pos, Color tint)
+    public void Graze(Cx pos, Color tint, Cx playerPos)
     {
-        if (_grazeLive >= MaxGrazeSparks)
+        int slots = MaxGrazeSparks - _grazeLive;
+        int count = Math.Min(3, slots);
+
+        if (count <= 0)
         {
             return;
         }
 
-        double angle = _rng.RandfRange(0f, Mathf.Tau);
+        Cx fromPlayer = pos - playerPos;
+        double baseAngle = fromPlayer.Abs > 0.0001
+            ? fromPlayer.Arg
+            : _rng.RandfRange(0f, Mathf.Tau);
 
-        Color spark = tint.Lerp(Colors.White, 0.55f);
+        Color spark = tint.Lerp(Colors.White, 0.5f);
         spark.A = 1f;
 
-        SpawnSprite(pos, Cx.FromPolar(4.2, angle), 30f, 0.20f, 0.55f, spark,
-            rotationSpeed: _rng.RandfRange(-0.05f, 0.05f), graze: true, texture: _spark,
-            startRotation: _rng.RandfRange(0f, Mathf.Tau));
+        for (int i = 0; i < count; i++)
+        {
+            // Keep the flecks roughly on the bullet's side of the player, not a
+            // full-circle burst.
+            double angle = baseAngle + _rng.RandfRange(-0.45f, 0.45f);
+            double speed = _rng.RandfRange(4.5f, 6.5f);
+            float life = _rng.RandfRange(10f, 14f);
+            float scale0 = _rng.RandfRange(0.16f, 0.22f);
+            float scale1 = _rng.RandfRange(0.34f, 0.46f);
 
-        _grazeLive++;
+            SpawnSprite(pos, Cx.FromPolar(speed, angle), life, scale0, scale1, spark,
+                rotationSpeed: _rng.RandfRange(-0.18f, 0.18f), graze: true, texture: _spark,
+                startRotation: _rng.RandfRange(0f, Mathf.Tau));
+
+            _grazeLive++;
+        }
     }
 
     /// <summary>Radial burst for enemy deaths and bombs.</summary>
@@ -119,7 +138,9 @@ public partial class FxField : Node2D
         for (int i = _fx.Count - 1; i >= 0; i--)
         {
             Fx f = _fx[i];
-            f.Age += (float)dt;
+            // Lifetimes are authored in frames (10-14 for graze flecks, 24 for bursts)
+            // while dt is in seconds.
+            f.Age += (float)dt * 60f;
 
             if (f.Age >= f.Life)
             {

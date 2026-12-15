@@ -202,6 +202,9 @@ public sealed class Chart
     /// </summary>
     public readonly List<(float Time, string Kind)> Drums = new();
 
+    /// <summary>Boss-movement cues (default patrol when empty).</summary>
+    public readonly List<BossCue> BossCues = new();
+
     /// <summary>The exact text the chart was loaded from, kept so an untouched chart
     /// can be saved back without expanding its patterns into individual notes.</summary>
     public string? SourceText;
@@ -254,6 +257,28 @@ public sealed class Chart
     /// </summary>
     public void Sort()
     {
+        if (BossCues.Count > 1)
+        {
+            BossCue[] cues = BossCues.ToArray();
+            int[] cueOrder = new int[cues.Length];
+
+            for (int i = 0; i < cueOrder.Length; i++)
+            {
+                cueOrder[i] = i;
+            }
+
+            Array.Sort(cueOrder, (a, b) =>
+            {
+                int byTime = cues[a].Time.CompareTo(cues[b].Time);
+                return byTime != 0 ? byTime : a.CompareTo(b);
+            });
+
+            for (int i = 0; i < cueOrder.Length; i++)
+            {
+                BossCues[i] = cues[cueOrder[i]];
+            }
+        }
+
         if (Notes.Count < 2)
         {
             return;

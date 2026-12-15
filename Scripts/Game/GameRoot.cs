@@ -41,23 +41,38 @@ public partial class GameRoot : Node2D
     /// <summary>Floor for a single hit, so an early mistake still costs something.</summary>
     public const int MinHitPenalty = 2500;
 
+    /// <summary>Fraction of the score lost when continuing after dying.</summary>
+    public const float ContinuePenaltyFraction = 0.5f;
+
+    /// <summary>Big end-of-run bonus for using no bombs and taking no hits.</summary>
+    public const int PerfectionBonusPoints = 100000;
+
     /// <summary>Damage points earned so far.</summary>
     public int DamagePoints => (int)(DamageDealt * PointsPerDamage);
 
-    /// <summary>Points earned from damage, kills and graze, before hits.</summary>
+    /// <summary>Points earned from damage, kills and graze, before penalties.</summary>
     public int EarnedPoints => DamagePoints + BonusScore + GrazeScore;
 
     /// <summary>Points deducted by all hits taken so far.</summary>
     public int HitPenaltyTotal { get; private set; }
 
+    /// <summary>Points lost to continues (50% per continue).</summary>
+    public int ContinuePenaltyTotal { get; private set; }
+
+    /// <summary>How many times the player continued after dying this run.</summary>
+    public int ContinueCount { get; private set; }
+
+    /// <summary>How many bombs the player used this run.</summary>
+    public int BombsUsed { get; private set; }
+
+    /// <summary>True while the pause-style death overlay is up.</summary>
+    public bool IsDeathScreenOpen => _deathActive;
+
     /// <summary>
     /// The score: damage dealt to the boss (and anything else you shoot), plus
-    /// graze and kill bonuses, minus a penalty for every hit taken. Never negative.
-    ///
-    /// A hit costs a share of what you have earned at that moment, so early
-    /// mistakes are cheap and a mistake late in a good run really hurts.
+    /// graze and kill bonuses, minus hit penalties and continue fees. Never negative.
     /// </summary>
-    public int Score => Math.Max(0, EarnedPoints - HitPenaltyTotal);
+    public int Score => Math.Max(0, EarnedPoints - HitPenaltyTotal - ContinuePenaltyTotal);
 
     public BulletField Bullets = null!;
     public Control Playfield = null!;
@@ -87,17 +102,25 @@ public partial class GameRoot : Node2D
     private bool _loadingActive;
     private int _loadingFrames;
 
+    private DeathScreen DeathMenu = null!;
+    private bool _deathActive;
+
     /// <summary>Where music-driven patterns are emitted from (the "conductor" fairy).</summary>
     public Cx ConductorPos
     {
         get
         {
-            double t = Frame / 60.0;
-            return new Cx(
-                Constants.ViewportW * 0.5 + 84 * Math.Sin(t * 0.55),
-                96 + 16 * Math.Sin(t * 0.9));
+            if (Music?.Chart != null)
+            {
+                return BossTrack.Evaluate(Music.Chart.BossCues, Music.Player.Clock);
+            }
+
+            return BossTrack.DefaultPosition(Frame / 60.0);
         }
     }
+
+    /// <summary>Test/diagnostic access to the conductor boss.</summary>
+    public Enemy? ConductorForTest => _conductor;
 
     /// <summary>Player position for homing patterns, or null while the player is gone.</summary>
     public Func<Cx?> PlayerTarget { get; private set; } = null!;
@@ -183,6 +206,7 @@ public partial class GameRoot : Node2D
 
         Hud = GetNode<Hud>("Hud");
         Loading = GetNode<LoadingScreen>("Loading");
+        DeathMenu = GetNode<DeathScreen>("DeathMenu");
 
         Player.Bullets = Bullets;
         Player.AcquireTarget = FindNearestEnemy;
@@ -285,6 +309,11 @@ public partial class GameRoot : Node2D
         if (OS.GetEnvironment("SOB_DEATHBOMBTEST") == "1")
         {
             CallDeferred(nameof(RunDeathBombTest));
+        }
+
+        if (OS.GetEnvironment("SOB_EDITFIXTEST") == "1")
+        {
+            CallDeferred(nameof(RunEditorFixTest));
         }
 
         // A track is always loading at this point (unless there is no music at all),
@@ -456,7 +485,14 @@ public partial class GameRoot : Node2D
             HitPenalty = HitPenaltyTotal,
             Breaks = _breaks,
             Duration = (float)Music.Player.Clock,
+            Continues = ContinueCount,
+            ContinuePenalty = ContinuePenaltyTotal,
+            BombsUsed = BombsUsed,
+            PerfectionBonus = BombsUsed == 0 && HitsTaken == 0 ? PerfectionBonusPoints : 0,
         };
+
+        // The no-bomb / no-hit bonus is awarded on the results screen at the end.
+        Session.LastResult.Score += Session.LastResult.PerfectionBonus;
 
         Fx.Clear();
         Bullets.ClearAll();
@@ -835,7 +871,159 @@ public partial class GameRoot : Node2D
     }
 
     /// <summary>
-    /// Scripted hit-delay check (<c>SOB_DEATHBOMBTEST=1</c>): every hit starts a 0.3 s
+    /// Scripted editor check (<c>SOB_EDITFIXTEST=1</c>): Add block lands exactly at
+    /// the play head, blocks can live on 8 lanes, shift-click keeps the previous
+    /// block selected, and the selected block wins when resizing near another block.
+    /// </summary>
+    private async void RunEditorFixTest()
+    {
+        for (int i = 0; i < 3600 && (Music.IsLoading || !Music.HasChart); i++)
+        {
+            await Frames(1);
+        }
+
+        Pause.Open();
+        await Frames(2);
+        Pause.GetNode<Button>("Root/Buttons/EditChart").EmitSignal(BaseButton.SignalName.Pressed);
+        await Frames(4);
+
+        if (!Editor.Active)
+        {
+            GD.Print("EDITFIXTEST editor did not open");
+            return;
+        }
+
+        Chart chart = Music.Chart!;
+        string? chartPath = Music.ChartPath;
+        string? backup = chartPath != null && System.IO.File.Exists(chartPath)
+            ? System.IO.File.ReadAllText(chartPath)
+            : null;
+        int originalBlocks = chart.Blocks.Count;
+        int lanesAtOpen = Editor.VisibleBlockLanesForTest;
+
+        // 0. The editor preview shows the boss moving with the chart clock, and
+        // boss cues can be added from the panel and dragged with the playfield gizmo.
+        await Frames(4);
+        Enemy? cond = ConductorForTest;
+        bool bossSpawned = cond != null && cond.Alive;
+        Editor.SeekForTest(10f);
+        await Frames(4);
+        Cx bossA = cond != null ? cond.Pos : Cx.Zero;
+        Editor.SeekForTest(10.7f);
+        await Frames(4);
+        Cx bossB = cond != null ? cond.Pos : Cx.Zero;
+        bool bossPreview = bossSpawned && (bossB - bossA).Abs > 1.0
+                           && (bossB - BossTrack.Evaluate(chart.BossCues, 10.7)).Abs < 2.0;
+
+        Editor.SeekForTest(200f);
+        await Frames(3);
+        int bossCuesBefore = chart.BossCues.Count;
+        Editor.PressForTest("BossButton");
+        await Frames(2);
+        Editor.GetNode<Button>("BossPanel/BossAddMove").EmitSignal(BaseButton.SignalName.Pressed);
+        await Frames(3);
+        BossCue? newCue = chart.BossCues.Find(c => c.Kind == BossCueKind.Move
+                                                   && c.Block.Length == 0
+                                                   && Math.Abs(c.Time - 200f) < 0.05f);
+        bool bossCueAdded = chart.BossCues.Count == bossCuesBefore + 1 && newCue != null;
+        bool bossGizmo = false;
+
+        if (newCue != null)
+        {
+            Vector2 fromPoint = Editor.BossGizmoPointForTest(newCue);
+            var targetPoint = new Vector2(18f + 60f, 12f + 112f);
+            Drag(fromPoint, targetPoint);
+            await Frames(3);
+            bossGizmo = Math.Abs(newCue.X - 0.25f) < 0.02f && Math.Abs(newCue.Y - 0.4f) < 0.02f;
+        }
+
+        Editor.GetNode<Button>("BossPanel/BossDelete").EmitSignal(BaseButton.SignalName.Pressed);
+        await Frames(2);
+        bool bossCueDeleted = chart.BossCues.Count == bossCuesBefore;
+        Editor.GetNode<Button>("BossPanel/BossCloseButton").EmitSignal(BaseButton.SignalName.Pressed);
+        await Frames(1);
+
+        // 1. Add block: exact start at the play head, and lane 7 is usable.
+        Editor.SeekForTest(12.345f);
+        await Frames(3);
+        Editor.PressForTest("AddBlock");
+        await Frames(3);
+        bool added = chart.Blocks.Count == originalBlocks + 1;
+        ChartBlock addedBlock = chart.Blocks[^1];
+        bool exactStart = added && Math.Abs(addedBlock.Start - 12.345f) < 0.002f;
+        int startLane = addedBlock.Lane;
+        int lanesAfterAdd = Editor.VisibleBlockLanesForTest;
+        float addedMid = (addedBlock.Start + addedBlock.End) * 0.5f;
+        Drag(Editor.BlockPointForTest(startLane, addedMid), Editor.BlockPointForTest(7, addedMid));
+        await Frames(3);
+        bool laneSeven = addedBlock.Lane == 7;
+        int lanesWhileHigh = Editor.VisibleBlockLanesForTest;
+        Editor.PressForTest("DeleteButton");
+        await Frames(4);
+        bool deletedAdded = chart.Blocks.Count == originalBlocks;
+        int lanesAfterDelete = Editor.VisibleBlockLanesForTest;
+        bool laneExpandOk = lanesAtOpen == 4 && lanesWhileHigh == 8 && lanesAfterDelete == 4
+                            && lanesAfterAdd >= 4 && lanesAfterAdd <= 12;
+
+        // 2. Shift-clicking a second block keeps the first one selected.
+        var blockA = new ChartBlock { Start = 265f, End = 267f, Pattern = "riff", Lane = 5, Id = "tmpA" };
+        var blockB = new ChartBlock { Start = 268f, End = 270f, Pattern = "riff", Lane = 6, Id = "tmpB" };
+        chart.Blocks.Add(blockA);
+        chart.Blocks.Add(blockB);
+        int idxA = chart.Blocks.Count - 2;
+        int idxB = chart.Blocks.Count - 1;
+        Editor.SeekForTest(266f);
+        await Frames(3);
+        Click(Editor.BlockPointForTest(5, 266f));
+        await Frames(3);
+        bool selectedA = Editor.SelectedBlockIndexForTest == idxA;
+        ShiftClick(Editor.BlockPointForTest(6, 269f));
+        await Frames(3);
+        bool shiftKeeps = Editor.IsBlockHighlightedForTest(idxA) && Editor.IsBlockHighlightedForTest(idxB)
+                          && Editor.PickedBlockCountForTest >= 2;
+        ShiftClick(Editor.BlockPointForTest(6, 269f));
+        await Frames(3);
+        bool shiftToggleOff = Editor.IsBlockHighlightedForTest(idxA) && !Editor.IsBlockHighlightedForTest(idxB);
+        chart.Blocks.Remove(blockA);
+        chart.Blocks.Remove(blockB);
+        Editor.SelectBlockForTest(-1);
+
+        // 3. Resizing near a later overlapping block resizes the selected one.
+        var under = new ChartBlock { Start = 280f, End = 284f, Pattern = "riff", Lane = 4, Id = "tmpU" };
+        var over = new ChartBlock { Start = 280.05f, End = 284f, Pattern = "riff", Lane = 4, Id = "tmpO" };
+        chart.Blocks.Add(under);
+        chart.Blocks.Add(over);
+        int idxUnder = chart.Blocks.Count - 2;
+        Editor.SeekForTest(282f);
+        await Frames(3);
+        Editor.SelectBlockForTest(idxUnder);
+        await Frames(2);
+        float underStart = under.Start;
+        float overStart = over.Start;
+        Vector2 edge = Editor.BlockPointForTest(4, under.Start);
+        Drag(edge, edge + new Vector2(20f, 0f));
+        await Frames(3);
+        bool priority = Math.Abs(over.Start - overStart) < 0.001f && under.Start > underStart + 0.05f;
+        GD.Print($"EDITFIXTEST add={added} exactStart={exactStart} lane7={laneSeven} deleted={deletedAdded} " +
+                 $"lanes={lanesAtOpen}->{lanesAfterAdd}->{lanesWhileHigh}->{lanesAfterDelete} laneOk={laneExpandOk} " +
+                 $"bossPreview={bossPreview} bossCue={bossCueAdded} bossGizmo={bossGizmo} bossDel={bossCueDeleted} " +
+                 $"selectedA={selectedA} shiftKeeps={shiftKeeps} shiftToggleOff={shiftToggleOff} " +
+                 $"priority={priority} under={underStart:0.000}->{under.Start:0.000} over={overStart:0.000}->{over.Start:0.000}");
+
+        Editor.Close();
+        await Frames(2);
+
+        if (backup != null && chartPath != null)
+        {
+            System.IO.File.WriteAllText(chartPath, backup);
+            Music.ReloadChart();
+        }
+
+        GD.Print("EDITFIXTEST done");
+    }
+
+    /// <summary>
+    /// Scripted hit-delay check (<c>SOB_DEATHBOMBTEST=1</c>): every hit starts a 0.15 s
     /// countdown before resolving; bombing during it cancels the hit (no life lost,
     /// no penalty), while waiting it out costs a life and respawns - or dies at 0 lives.
     /// </summary>
@@ -857,7 +1045,7 @@ public partial class GameRoot : Node2D
         int hitsBefore = HitsTaken;
         Player.InvulnerableUntil = 0;
         Player.Hit();
-        await Frames(8);
+        await Frames(4);
         bool pending = Player.HitPending && !Player.GameOver && Player.IsAlive && Player.Lives == livesBefore;
         InjectKey(Key.X);
         await Frames(4);
@@ -872,24 +1060,57 @@ public partial class GameRoot : Node2D
         Player.InvulnerableUntil = 0;
         int livesNow = Player.Lives;
         Player.Hit();
-        await Frames(6);
+        await Frames(4);
         bool pending2 = Player.HitPending && !Player.GameOver && Player.Lives == livesNow;
-        await Frames(22);
+        await Frames(12);
         bool resolved = !Player.HitPending && Player.IsAlive && !Player.GameOver
-                        && Player.Lives == livesNow - 1;
-        GD.Print($"DEATHBOMBTEST resolve: pendingAt6={pending2} resolved={resolved} " +
-                 $"lives {livesNow}->{Player.Lives}");
+                        && Player.Lives == livesNow - 1
+                        && Player.Bombs == Constants.PlayerStartBombs;
+        int bombsAfterResolve = Player.Bombs;
+        InjectKey(Key.X);
+        await Frames(2);
+        bool bombBlocked = Player.Bombs == bombsAfterResolve;
+        await Frames(30);
+        InjectKey(Key.X);
+        await Frames(2);
+        bool bombUnlocked = Player.Bombs == bombsAfterResolve - 1;
+        GD.Print($"DEATHBOMBTEST resolve: pending={pending2} resolved={resolved} " +
+                 $"lives {livesNow}->{Player.Lives} bombs={Player.Bombs} " +
+                 $"locked={bombBlocked} unlockedAfter={bombUnlocked}");
 
-        // Lethal hit at 0 lives: pending for the delay, then game over.
+        // Lethal hit at 0 lives: pending for the delay, then game over + death screen.
+        Enemy scoreTarget = Enemies.Spawn(new Cx(240, 100), MoveParams.Linear(Cx.Zero), 100000, 20,
+            EnemyStyle.BigFairy);
+        DealDamage(scoreTarget, 1000);
         Player.InvulnerableUntil = 0;
         Player.Lives = 0;
         Bullets.ClearAll();
         Player.Hit();
-        await Frames(6);
+        await Frames(4);
         bool stillPending = Player.HitPending && !Player.GameOver && Player.IsAlive && Player.Lives == 0;
-        await Frames(22);
+        await Frames(12);
         bool died = Player.GameOver && !Player.IsAlive && !Player.HitPending && Player.Lives == 0;
-        GD.Print($"DEATHBOMBTEST lethal: stillPendingAt6={stillPending} diedAfterDelay={died}");
+        bool bombsReset = Player.Bombs == Constants.PlayerStartBombs;
+        bool deathScreen = IsDeathScreenOpen;
+        int scoreAtDeath = Score;
+        double clockAtDeath = Music.Player.Clock;
+        await Frames(8);
+        bool pausedOnDeath = Music.Player.Clock == clockAtDeath && IsDeathScreenOpen;
+        CaptureNamed("death_screen");
+
+        // Enter = continue: back to 3 lives, lose 50% of the score at death.
+        InjectKey(Key.Enter);
+        await Frames(4);
+        int expectedPenalty = scoreAtDeath / 2;
+        bool continued = !IsDeathScreenOpen && Player.IsAlive && !Player.GameOver
+                         && Player.Lives == Constants.PlayerStartLives
+                         && ContinueCount == 1 && ContinuePenaltyTotal == expectedPenalty
+                         && Score == Math.Max(0, EarnedPoints - HitPenaltyTotal - ContinuePenaltyTotal)
+                         && Score == scoreAtDeath - expectedPenalty;
+        GD.Print($"DEATHBOMBTEST lethal: stillPending={stillPending} diedAfterDelay={died} " +
+                 $"bombsReset={bombsReset} ({Player.Bombs}) deathScreen={deathScreen} " +
+                 $"paused={pausedOnDeath} continuePenalty={expectedPenalty} continued={continued} " +
+                 $"score {scoreAtDeath}->{Score}");
         GD.Print("DEATHBOMBTEST done");
     }
 
@@ -1288,10 +1509,96 @@ public partial class GameRoot : Node2D
         bool offsetsOk = n6.Count == 3 && offA != null && offB != null && absPx != null
                          && MathF.Abs(MathF.Cos(offB.Angle) + 1f) < 0.001f && offsetRoundTrip;
 
+        // Boss movement: pattern commands produce cues, and BossTrack evaluates
+        // patrol / stay / move-to positions at any time.
+        var bossPattern = new ChartScript.Pattern { Name = "bosscmd" };
+        bossPattern.Lines.AddRange(new[]
+        {
+            "start:",
+            "  boss_move({50, 20}, speed=4)",
+            "  sleep 0.5",
+            "  boss_stay()",
+            "  sleep 0.5",
+            "  boss_patrol()",
+        });
+        chart.Patterns.Add(bossPattern);
+        var bBoss = new ChartBlock { Start = 10f, End = 11.4f, Pattern = "bosscmd", Id = "bBoss" };
+        chart.Blocks.Add(bBoss);
+        ChartScript.CompileBlock(chart, bBoss);
+        List<BossCue> bossCues = chart.BossCues.FindAll(c => c.Block == "bBoss");
+        var bossRoundTripChart = new Chart { Name = "boss_rt" };
+        bossRoundTripChart.BossCues.Add(new BossCue { Time = 2f, Kind = BossCueKind.Move, X = 0.25f, Y = 0.4f, Speed = 3f });
+        Chart bossReparsed = Chart.Parse(bossRoundTripChart.Serialise(), "boss_rt");
+        bool bossSerialise = bossReparsed.BossCues.Count == 1
+                             && bossReparsed.BossCues[0].Kind == BossCueKind.Move
+                             && MathF.Abs(bossReparsed.BossCues[0].X - 0.25f) < 0.001f
+                             && MathF.Abs(bossReparsed.BossCues[0].Y - 0.4f) < 0.001f
+                             && MathF.Abs(bossReparsed.BossCues[0].Speed - 3f) < 0.001f;
+        Cx bossStart = BossTrack.Evaluate(bossCues, 10f);
+        Cx bossMid = BossTrack.Evaluate(bossCues, 10.1f);
+        Cx bossTarget = BossTrack.Evaluate(bossCues, 10.45f);
+        Cx bossStay = BossTrack.Evaluate(bossCues, 10.8f);
+        Cx bossPatrolBase = BossTrack.Evaluate(bossCues, 11f);
+        Cx bossPatrolLater = BossTrack.Evaluate(bossCues, 11.3f);
+        bool bossOk = bossCues.Count == 3
+                      && MathF.Abs(bossCues[0].Time - 10f) < 0.001f && bossCues[0].Kind == BossCueKind.Move
+                      && MathF.Abs(bossCues[1].Time - 10.5f) < 0.001f && bossCues[1].Kind == BossCueKind.Stay
+                      && MathF.Abs(bossCues[2].Time - 11f) < 0.001f && bossCues[2].Kind == BossCueKind.Patrol
+                      && Math.Abs(bossStart.X - BossTrack.DefaultPosition(10.0).X) < 0.01
+                      && bossMid.X > bossStart.X + 10.0 && bossMid.X < 240.0
+                      && MathF.Abs((float)bossTarget.X - 240f) < 0.5f
+                      && MathF.Abs((float)bossTarget.Y - 112f) < 0.5f
+                      && MathF.Abs((float)bossStay.X - 240f) < 0.5f
+                      && MathF.Abs((float)bossPatrolBase.X - 240f) < 0.5f
+                      && (bossPatrolLater - bossPatrolBase).Abs > 1.0;
+
         string patternDump = chart.Serialise();
         bool noBlankAfterHeader = patternDump.Contains("pattern spec\n  start:")
                                   && !patternDump.Contains("pattern spec\n\n")
                                   && !patternDump.Contains("pattern flow\n\n");
+
+        // Saving orders blocks and hand-placed notes by start time in the text file.
+        var orderChart = new Chart { Name = "order_test" };
+        orderChart.Blocks.Add(new ChartBlock { Start = 5f, End = 6f, Pattern = "x", Id = "b0" });
+        orderChart.Blocks.Add(new ChartBlock { Start = 1f, End = 2f, Pattern = "x", Id = "b1" });
+        orderChart.Blocks.Add(new ChartBlock { Start = 3f, End = 4f, Pattern = "x", Id = "b2" });
+        orderChart.Notes.Add(new ChartNote { Time = 5f, Proto = "rice" });
+        orderChart.Notes.Add(new ChartNote { Time = 1f, Proto = "rice" });
+        orderChart.Notes.Add(new ChartNote { Time = 3f, Proto = "rice" });
+        string orderText = orderChart.Serialise();
+        var blockStarts = new List<float>();
+        var noteStarts = new List<float>();
+
+        foreach (string line in orderText.Split('\n'))
+        {
+            string trimmed = line.Trim();
+            string[] parts = trimmed.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+            if (parts.Length >= 2 && parts[0] == "block"
+                && float.TryParse(parts[1], System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out float blockStart))
+            {
+                blockStarts.Add(blockStart);
+            }
+            else if (parts.Length >= 2 && parts[0] == "note" && parts[1].StartsWith("at=")
+                     && float.TryParse(parts[1][3..], System.Globalization.NumberStyles.Float,
+                         System.Globalization.CultureInfo.InvariantCulture, out float noteStart))
+            {
+                noteStarts.Add(noteStart);
+            }
+        }
+
+        bool orderOk = blockStarts.Count == 3 && noteStarts.Count == 3;
+
+        for (int i = 1; i < blockStarts.Count; i++)
+        {
+            orderOk &= blockStarts[i] >= blockStarts[i - 1];
+        }
+
+        for (int i = 1; i < noteStarts.Count; i++)
+        {
+            orderOk &= noteStarts[i] >= noteStarts[i - 1];
+        }
 
         GD.Print($"PATTERNTEST modern={modernDetected} spec={n1.Count} default={defaultShots} " +
                  $"aimed={aimedShots} kick={kickShots} last={lastDefault:0.00} " +
@@ -1300,7 +1607,9 @@ public partial class GameRoot : Node2D
                  $"implicit={implicitOk} ({n3.Count}) inherited={inheritedOk} ({n4.Count}) " +
                  $"vector={vectorOk} (notes={n5.Count} x={minX:0.00}-{maxX:0.00} speed={minSpeed:0.00}-{maxSpeed:0.00}) " +
                  $"offsets={offsetsOk} (notes={n6.Count} roundtrip={offsetRoundTrip}) " +
-                 $"noBlank={noBlankAfterHeader}");
+                 $"noBlank={noBlankAfterHeader} ordered={orderOk} " +
+                 $"blocks=[{string.Join(",", blockStarts)}] notes=[{string.Join(",", noteStarts)}] " +
+                 $"boss={bossOk} bossSerialise={bossSerialise}");
         GD.Print("PATTERNTEST done");
     }
 
@@ -1674,6 +1983,16 @@ public partial class GameRoot : Node2D
             FinishLoading();
         }
 
+        // Dying pauses everything like the pause menu does; only R (hold) and
+        // Enter (continue) are read until the player picks one.
+        if (_deathActive)
+        {
+            HandleDeathInput();
+            Hud.Sync(this, delta);
+            TryCapture();
+            return;
+        }
+
         string lyricTest = OS.GetEnvironment("SOB_LYRICSTEST");
 
         if (lyricTest.Length > 0 && !_lyricTestDone && Music.HasChart)
@@ -1875,6 +2194,11 @@ public partial class GameRoot : Node2D
 
         Music.Player.Frame = Frame;
         Music.Update();
+
+        // Show the boss moving in the editor preview too (it follows the chart
+        // clock and boss-movement cues just like in gameplay).
+        SyncConductor();
+        Enemies.Update();
 
         Lasers.SetFrame(Frame);
         Lasers.Update(Player, Frame, OnBulletGraze, collidePlayer: false);
@@ -2139,7 +2463,82 @@ public partial class GameRoot : Node2D
         }
 
         _gameOverHandled = true;
-        Hud.ShowBanner("GAME OVER", Palette.Crimson);
+        OpenDeathScreen();
+    }
+
+    private void OpenDeathScreen()
+    {
+        _deathActive = true;
+        _restartHold = 0;
+        _restartLocked = Input.IsActionPressed("restart");
+        Hud.SetRestartHold(0f);
+        Player.Frozen = true;
+        Music.SetPaused(true);
+        Hud.HideBanner();
+
+        int penalty = (int)(Score * ContinuePenaltyFraction);
+        DeathMenu.ShowScreen(Score, penalty);
+    }
+
+    private void HandleDeathInput()
+    {
+        if (Input.IsActionPressed("restart"))
+        {
+            if (!_restartLocked)
+            {
+                _restartHold++;
+
+                if (_restartHold >= RestartHoldFrames)
+                {
+                    _restartHold = 0;
+                    _restartLocked = true;
+                    Hud.SetRestartHold(0f);
+                    Restart();
+                    return;
+                }
+
+                Hud.SetRestartHold((float)_restartHold / RestartHoldFrames);
+            }
+        }
+        else
+        {
+            _restartLocked = false;
+
+            if (_restartHold > 0)
+            {
+                _restartHold = 0;
+                Hud.SetRestartHold(0f);
+            }
+        }
+
+        if (Input.IsActionJustPressed("ui_accept"))
+        {
+            ContinueAfterDeath();
+        }
+    }
+
+    private void ContinueAfterDeath()
+    {
+        if (!_deathActive)
+        {
+            return;
+        }
+
+        int penalty = (int)(Score * ContinuePenaltyFraction);
+        ContinuePenaltyTotal += penalty;
+        ContinueCount++;
+
+        _deathActive = false;
+        DeathMenu.HideScreen();
+        _gameOverHandled = false;
+        _restartHold = 0;
+        _restartLocked = Input.IsActionPressed("restart");
+        Hud.SetRestartHold(0f);
+
+        Player.Frozen = false;
+        Player.ContinueAfterDeath();
+        Music.SetPaused(false);
+        Hud.ShowBanner($"CONTINUED  -{penalty:N0}", Palette.Amber);
     }
 
     /// <summary>Restarts the run (also used by the pause menu).</summary>
@@ -2151,6 +2550,10 @@ public partial class GameRoot : Node2D
         _restartHold = 0;
         _restartLocked = Input.IsActionPressed("restart");
         Hud.SetRestartHold(0f);
+
+        _deathActive = false;
+        DeathMenu.HideScreen();
+        Music.SetPaused(false);
 
         Bullets.ClearAll();
         Lasers.Clear();
@@ -2168,6 +2571,9 @@ public partial class GameRoot : Node2D
         BonusScore = 0;
         GrazeScore = 0;
         GrazeCount = 0;
+        ContinueCount = 0;
+        ContinuePenaltyTotal = 0;
+        BombsUsed = 0;
         BossName = "BOSS";
         _gameOverHandled = false;
         IsPaused = false;
@@ -2215,7 +2621,7 @@ public partial class GameRoot : Node2D
     {
         GrazeCount++;
         GrazeScore += (int)points;
-        Fx.Graze(pos, color);
+        Fx.Graze(pos, color, Player.Pos);
     }
 
     /// <summary>
@@ -2263,6 +2669,7 @@ public partial class GameRoot : Node2D
     /// </summary>
     private void OnBomb()
     {
+        BombsUsed++;
         _bombAge = 1;
         _bombOrigin = Player.Pos;
         _bombDamaged = false;

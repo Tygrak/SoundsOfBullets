@@ -216,6 +216,68 @@ public static class ChartText
                     break;
                 }
 
+                case "boss":
+                {
+                    // boss <time> patrol | stay | move <x>,<y> [speed=px/frame]
+                    if (tokens.Length < 3
+                        || !float.TryParse(tokens[1], NumberStyles.Float, CultureInfo.InvariantCulture,
+                            out float bossTime))
+                    {
+                        Warn(lineNumber, "boss needs a time and a mode (patrol/stay/move)");
+                        break;
+                    }
+
+                    string bossKind = tokens[2].ToLowerInvariant();
+                    var cue = new BossCue { Time = bossTime, Kind = BossCueKind.Move };
+
+                    if (bossKind == "patrol")
+                    {
+                        cue.Kind = BossCueKind.Patrol;
+                    }
+                    else if (bossKind == "stay")
+                    {
+                        cue.Kind = BossCueKind.Stay;
+                    }
+                    else if (bossKind == "move")
+                    {
+                        cue.Kind = BossCueKind.Move;
+
+                        if (tokens.Length >= 4 && !tokens[3].Contains('='))
+                        {
+                            string[] pos = tokens[3].Split(',');
+                            cue.X = pos.Length == 2 ? ParseFloat(pos[0], cue.X) : cue.X;
+                            cue.Y = pos.Length == 2 ? ParseFloat(pos[1], cue.Y) : cue.Y;
+                        }
+                    }
+                    else
+                    {
+                        Warn(lineNumber, $"unknown boss mode '{bossKind}'");
+                        break;
+                    }
+
+                    for (int i = 3; i < tokens.Length; i++)
+                    {
+                        if (TryField(tokens[i], out string key, out string value))
+                        {
+                            if (key == "speed")
+                            {
+                                cue.Speed = ParseFloat(value, cue.Speed);
+                            }
+                            else if (key == "x")
+                            {
+                                cue.X = ParseFloat(value, cue.X);
+                            }
+                            else if (key == "y")
+                            {
+                                cue.Y = ParseFloat(value, cue.Y);
+                            }
+                        }
+                    }
+
+                    chart.BossCues.Add(cue);
+                    break;
+                }
+
                 case "block":
                 {                    // block <start> <end> <pattern> [lane=n]
                     if (tokens.Length < 4)
@@ -236,7 +298,7 @@ public static class ChartText
                     {
                         if (TryField(tokens[i], out string key, out string value) && key == "lane")
                         {
-                            block.Lane = Math.Clamp((int)ParseFloat(value, 0f), 0, 7);
+                            block.Lane = Math.Clamp((int)ParseFloat(value, 0f), 0, 11);
                         }
                     }
 
@@ -749,6 +811,40 @@ public static class ChartText
             sb.Append('\n');
         }
 
+        // Boss-movement cues by time; cues owned by script blocks are regenerated.
+        var orderedBoss = new List<BossCue>();
+
+        foreach (BossCue cue in chart.BossCues)
+        {
+            if (cue.Block.Length == 0)
+            {
+                orderedBoss.Add(cue);
+            }
+        }
+
+        orderedBoss.Sort((a, b) => a.Time.CompareTo(b.Time));
+
+        foreach (BossCue cue in orderedBoss)
+        {
+            sb.Append("boss ").Append(F(cue.Time)).Append(' ');
+
+            switch (cue.Kind)
+            {
+                case BossCueKind.Patrol:
+                    sb.Append("patrol");
+                    break;
+                case BossCueKind.Stay:
+                    sb.Append("stay");
+                    break;
+                default:
+                    sb.Append("move ").Append(F(cue.X)).Append(',').Append(F(cue.Y))
+                      .Append(" speed=").Append(F(cue.Speed));
+                    break;
+            }
+
+            sb.Append('\n');
+        }
+
         sb.Append('\n');
 
         foreach (ChartScript.Pattern pattern in chart.Patterns)
@@ -784,7 +880,23 @@ public static class ChartText
             sb.Append("end\n\n");
         }
 
-        foreach (ChartBlock block in chart.Blocks)
+        // Write blocks by start time (then end, lane) so the file reads like a
+        // timeline, no matter in which order they were added or dragged.
+        var orderedBlocks = new List<ChartBlock>(chart.Blocks);
+        orderedBlocks.Sort((a, b) =>
+        {
+            int byStart = a.Start.CompareTo(b.Start);
+
+            if (byStart != 0)
+            {
+                return byStart;
+            }
+
+            int byEnd = a.End.CompareTo(b.End);
+            return byEnd != 0 ? byEnd : a.Lane.CompareTo(b.Lane);
+        });
+
+        foreach (ChartBlock block in orderedBlocks)
         {
             sb.Append("block ").Append(F(block.Start)).Append(' ').Append(F(block.End))
               .Append(' ').Append(block.Pattern).Append(" lane=")
@@ -793,8 +905,26 @@ public static class ChartText
 
         sb.Append('\n');
 
-        foreach (ChartNote note in chart.Notes)
+        // Same for hand-placed notes: stable sort by time, so equal timestamps keep
+        // their relative order.
+        ChartNote[] notesByTime = chart.Notes.ToArray();
+        var noteOrder = new int[notesByTime.Length];
+
+        for (int i = 0; i < noteOrder.Length; i++)
         {
+            noteOrder[i] = i;
+        }
+
+        Array.Sort(noteOrder, (a, b) =>
+        {
+            int byTime = notesByTime[a].Time.CompareTo(notesByTime[b].Time);
+            return byTime != 0 ? byTime : a.CompareTo(b);
+        });
+
+        foreach (int noteIndex in noteOrder)
+        {
+            ChartNote note = notesByTime[noteIndex];
+
             if (note.Block.Length > 0)
             {
                 // Owned by a block: the script reproduces it.

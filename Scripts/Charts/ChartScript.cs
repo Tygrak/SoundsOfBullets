@@ -110,6 +110,7 @@ public static partial class ChartScript
     public static void Compile(Chart chart)
     {
         chart.Notes.RemoveAll(note => note.Block.Length > 0);
+        chart.BossCues.RemoveAll(cue => cue.Block.Length > 0);
 
         foreach (ChartBlock block in chart.Blocks)
         {
@@ -120,6 +121,7 @@ public static partial class ChartScript
     public static void CompileBlock(Chart chart, ChartBlock block)
     {
         chart.Notes.RemoveAll(note => note.Block == block.Id);
+        chart.BossCues.RemoveAll(cue => cue.Block == block.Id);
 
         Pattern? pattern = Find(chart, block.Pattern);
 

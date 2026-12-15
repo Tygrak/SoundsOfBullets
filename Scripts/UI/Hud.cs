@@ -113,6 +113,12 @@ public partial class Hud : CanvasLayer
         _banner.Modulate = Colors.White;
     }
 
+    public void HideBanner()
+    {
+        _bannerAge = 999f;
+        _banner.Visible = false;
+    }
+
     public void Sync(GameRoot game, double delta)
     {
         // Invariant formatting so the readout does not change with the OS locale.
@@ -130,7 +136,11 @@ public partial class Hud : CanvasLayer
         _livesValue.Text = game.Player.Lives.ToString(n);
         _bombsValue.Text = game.Player.Bombs.ToString(n);
 
-        if (game.Player.GameOver)
+        if (game.IsDeathScreenOpen)
+        {
+            _state.Text = "DOWN\nR restart  ENTER continue";
+        }
+        else if (game.Player.GameOver)
         {
             _state.Text = "GAME OVER\nhold R";
         }

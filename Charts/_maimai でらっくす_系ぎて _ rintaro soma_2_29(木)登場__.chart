@@ -1,0 +1,445 @@
+# 系ぎて (Tsunagite) - rintaro soma (maimai DX BUDDiES) - hand-authored chart
+#
+# Every phrase is a block: a script running from the block's start to its end.
+# Lanes: 0 = main line, 1 = rain / drum layers, 2 = counter threads / finale drums,
+# 3 = finale peak layer. Drum labels (kick/snare/hat/other) fire on the onsets in
+# tools/tsunagite_events.csv (extracted from SOB_ANALYZE=1).
+#
+#  0.22- 5.10  intro_drift    ambient, sparse kick rings and hum rings
+#  5.10-13.20  intro_pulse    soft two-ray pulse, snare fans, top rain
+# 13.20-23.10  intro_weave    hat-driven threads weaving over a 3-ray wheel
+# 23.10-24.90  pre_drop       snare roll: aimed fans grow 3 -> 6 bullets
+# 24.90-40.30  drop_a         4-ray wheel, alternating 3-fans, drum layer
+# 40.30-49.90  break_1        slow waves +-14deg droplets, kick rings, rain
+# 49.90-70.10  drop_b         6-ray wheel, alternating 4-fans, rings, drums
+# 70.10-71.50  breath         short 3-fan breather
+# 71.50-87.80  drop_b2        reversed wheel, wider fans, crystal lace
+# 87.80-93.20  silence        heartbeat kick rings and sparse droplets
+# 93.20-103.90 build          aimed fans grow 2 -> 5, hat droplets, weave
+#103.90-113.60 drop_c         6-ray wheel, 4-fans, rings, drum accents
+#113.60-120.90 bridge         heartbeats, slow spiral, aimed droplets
+#120.90-156.80 finale         8-ray wheel, 5-fans, rings, threads, drums
+#134.00-156.80 peak           extra aimed fans and slow diamonds
+#156.80-172.70 outro          fading droplets, kick pairs, top rain
+#172.70-174.00 last_chord     bloom + ring, then a final spiral swell
+
+title 系ぎて
+song res://TestData/Ignored/【maimai でらっくす】系ぎて _ rintaro soma【2_29(木)登場！】.mp3
+bpm 88.97
+offset 0.605
+beats 4
+generator hand-authored
+
+section 0.000 intro
+section 5.100 intro_pulse
+section 13.200 intro_weave
+section 23.100 pre_drop
+section 24.900 drop_a
+section 40.300 break_1
+section 49.900 drop_b
+section 70.100 breath
+section 71.500 drop_b2
+section 87.800 silence
+section 93.200 build
+section 103.900 drop_c
+section 113.600 bridge
+section 120.900 finale
+section 134.000 peak
+section 156.800 outro
+section 172.700 last_chord
+
+drums 0.221:K 0.605:K 1.279:O 1.953:O 2.733:H 3.442:S 3.628:O 3.977:K 4.198:H 4.651:K 4.965:K 5.128:O 5.302:O 5.477:O 5.640:S 6.000:K 6.826:K 7.349:K 7.663:O 7.837:O 8.023:K 8.349:K 8.698:K 9.372:K 9.709:S 10.047:K 10.465:S 10.721:O 11.302:S 11.605:K 12.070:K 12.663:S 12.977:S 13.337:H 14.012:S 14.186:K 14.349:H 14.523:H 14.698:H 14.860:H 15.035:H 15.198:H 15.372:H 15.872:H 16.116:K 16.384:H 16.558:H 16.895:H 17.058:H 17.233:H 17.395:H 17.558:H 17.733:H 17.907:H 18.081:S 18.407:S 18.919:H 19.093:H 19.244:H 19.593:H 19.767:H 19.942:H 20.105:H 20.279:H 20.442:H 20.616:H 20.779:H 21.291:H 21.628:H 21.802:H 21.965:H 22.140:H 22.640:H 22.814:H 22.977:H 23.151:K 23.326:H 23.663:S 24.000:S 24.209:O 24.674:S 24.849:S 24.988:H 25.128:O 25.337:H 25.523:H 25.686:H 25.814:S 26.000:H 26.186:S 26.372:H 26.535:S 26.709:H 26.872:S 27.047:K 27.209:H 27.384:H 27.384:K 27.547:S 27.721:S 27.884:H 28.058:H 28.221:S 28.523:O 28.709:S 28.907:H 29.081:S 29.419:H 29.581:S 29.756:H 29.919:H 30.093:H 30.256:S 30.395:H 30.593:H 30.767:H 30.930:S 31.070:H 31.407:H 31.616:S 31.779:H 31.953:H 32.128:H 32.291:S 32.453:H 32.628:H 32.791:H 32.965:H 33.128:H 33.174:K 33.256:S 33.337:S 33.477:H 33.547:K 33.640:H 33.756:H 33.884:O 33.977:H 34.012:K 34.093:H 34.267:O 34.442:S 34.616:S 34.826:S 34.919:S 34.965:S 35.151:H 35.337:H 35.674:H 35.907:H 36.174:H 36.349:K 36.686:H 36.942:S 37.198:S 37.314:K 37.698:H 37.872:H 38.047:S 38.384:H 38.419:K 38.628:H 38.663:K 38.802:K 38.884:H 39.012:K 39.395:S 39.558:K 39.651:S 39.767:K 39.907:H 40.023:K 40.407:H 40.570:H 40.744:O 41.081:S 41.767:H 42.267:H 42.442:H 43.116:K 43.884:S 44.442:K 45.116:K 45.791:O 46.465:K 47.140:K 47.814:K 48.488:O 49.198:K 49.349:O 49.512:O 49.872:S 50.000:O 50.512:K 51.186:K 51.872:O 52.035:S 52.198:H 52.581:S 52.709:O 52.872:H 53.081:S 53.128:S 53.209:H 53.407:S 53.605:H 53.767:O 53.942:S 54.081:S 54.140:H 54.221:H 54.442:H 54.616:H 54.651:H 54.779:S 54.942:H 55.070:O 55.291:S 55.372:K 55.419:H 55.581:H 55.802:H 55.965:H 56.093:S 56.291:H 56.442:K 56.640:S 56.767:O 56.930:H 57.151:S 57.326:H 57.349:H 57.488:S 57.663:H 57.802:K 58.000:S 58.116:K 58.291:H 58.500:S 58.640:H 58.791:S 59.012:H 59.174:O 59.314:S 59.477:S 59.640:H 59.814:O 59.884:S 60.023:S 60.174:S 60.360:H 60.488:O 60.698:S 60.826:O 60.988:O 61.209:S 61.256:K 61.337:O 61.535:S 61.709:H 61.895:K 62.058:S 62.186:O 62.349:H 62.570:H 62.605:K 62.733:H 62.895:S 63.070:H 63.419:S 63.535:S 63.698:H 63.872:S 64.093:S 64.314:S 64.547:S 64.767:S 64.826:O 64.942:H 65.105:K 65.174:O 65.279:K 65.442:S 65.500:H 65.558:S 65.616:K 65.779:S 65.953:H 66.116:S 66.244:S 66.407:O 66.628:S 66.663:S 66.802:H 66.919:S 67.128:H 67.477:S 67.605:H 67.756:H 67.977:H 68.151:H 68.221:H 68.314:S 68.488:H 68.826:S 68.942:O 69.116:H 69.314:S 69.372:S 69.453:H 69.651:S 69.837:H 69.965:S 70.512:S 70.849:S 71.186:S 71.535:H 71.709:K 71.988:O 72.209:S 72.326:K 72.500:O 72.663:S 72.872:S 73.174:H 73.337:O 73.558:H 73.849:O 73.965:K 74.023:S 74.244:H 74.430:K 74.733:S 74.860:H 75.035:K 75.407:O 75.593:S 75.884:O 76.267:S 76.558:O 76.942:H 77.407:H 77.570:H 77.744:O 77.907:H 78.081:O 78.256:S 78.593:S 78.756:O 78.965:S 79.093:O 79.267:O 79.430:O 79.640:H 79.779:K 80.105:O 80.314:S 80.453:O 80.616:K 80.791:O 81.012:H 81.116:K 81.349:K 81.523:O 81.663:S 81.744:O 81.860:O 82.023:H 82.093:S 82.198:S 82.360:S 82.488:H 82.651:H 82.849:H 83.151:H 83.372:H 83.500:H 83.663:H 83.837:H 84.000:H 84.174:H 84.337:O 84.523:H 84.733:H 84.895:K 85.012:H 85.186:K 85.360:S 85.523:H 85.698:S 85.907:H 86.081:H 86.244:K 86.419:H 86.535:K 86.756:H 86.884:K 87.047:H 87.209:K 87.407:H 87.558:H 88.279:K 88.953:K 89.628:O 90.302:O 90.977:K 91.651:K 92.326:K 93.000:K 93.186:S 93.523:S 93.698:H 94.337:H 94.535:S 94.663:H 95.035:H 95.558:H 95.895:S 96.221:S 96.395:H 96.895:O 97.081:H 97.233:O 97.419:H 97.756:H 98.267:H 98.605:S 98.942:S 99.105:H 99.791:H 100.128:S 100.291:S 100.465:S 100.954:K 101.302:S 101.640:S 101.930:K 102.442:K 103.000:H 103.174:H 103.512:H 103.791:O 104.012:S 104.151:S 104.523:H 104.686:S 104.826:H 105.023:S 105.186:S 105.535:S 105.709:S 105.872:H 106.047:H 106.209:H 106.384:S 106.547:H 106.721:H 106.884:S 107.047:H 107.233:H 107.395:S 107.547:H 107.733:S 107.872:S 108.023:H 108.244:H 108.419:S 108.581:H 108.756:S 108.919:H 108.988:H 109.093:S 109.256:H 109.430:S 109.593:S 109.686:K 109.942:S 110.093:S 110.267:S 110.419:S 110.593:S 110.779:S 110.954:S 110.988:S 111.116:S 111.291:H 111.454:S 111.628:S 111.709:S 111.802:H 111.965:H 112.140:H 112.174:O 112.302:H 112.395:H 112.419:H 112.512:S 112.640:S 112.721:H 112.814:H 112.814:K 113.012:H 113.105:S 113.267:K 113.349:S 113.907:O 114.174:O 114.581:K 114.849:S 115.256:O 115.930:K 116.605:O 117.279:K 117.547:S 117.953:K 118.628:K 119.302:K 119.581:O 119.919:H 120.651:K 120.930:H 121.047:K 121.325:O 121.500:O 121.616:H 121.733:K 121.895:O 122.233:H 122.326:K 122.744:K 122.965:S 123.419:O 123.593:S 123.756:K 124.023:K 124.314:S 124.616:K 124.942:O 125.116:S 125.314:K 125.454:S 125.674:S 125.791:H 126.000:S 126.128:H 126.302:S 126.500:S 126.640:S 126.686:K 126.802:O 127.093:K 127.140:H 127.314:S 127.477:H 127.651:S 127.872:K 128.035:S 128.163:H 128.372:S 128.500:H 128.663:S 128.837:S 129.000:S 129.221:K 129.395:S 129.535:H 129.605:S 129.733:S 129.849:K 130.058:S 130.198:O 130.244:S 130.361:S 130.523:S 130.698:S 131.081:O 131.256:H 131.256:K 131.326:H 131.372:H 131.535:H 131.581:H 131.663:K 131.709:K 131.930:S 131.977:K 132.105:S 132.267:S 132.384:H 132.465:K 132.558:H 132.605:K 132.767:H 132.942:H 133.023:H 133.070:H 133.267:K 133.326:S 133.407:K 133.512:K 133.616:S 133.791:S 133.907:S 134.081:S 134.244:S 134.302:K 134.419:S 134.593:S 134.791:S 134.977:S 135.140:S 135.221:S 135.314:S 135.465:S 135.640:S 135.698:S 135.779:S 135.861:S 135.954:H 136.163:H 136.500:S 136.558:S 136.779:O 136.895:H 136.954:O 137.012:S 137.174:H 137.244:O 137.349:H 137.465:H 137.581:O 137.686:H 137.849:H 137.965:K 138.023:K 138.140:H 138.256:H 138.361:S 138.523:H 138.756:K 138.814:O 138.930:S 139.047:S 139.198:H 139.384:H 139.477:O 139.605:S 139.721:O 139.872:S 140.174:H 140.326:S 140.395:H 140.558:S 140.733:K 140.849:H 141.070:H 141.233:H 141.337:S 141.465:H 141.570:S 141.640:H 141.756:S 141.861:S 142.244:H 142.372:O 142.709:S 142.756:K 142.919:H 143.047:S 143.209:S 143.384:H 143.605:H 143.756:H 143.977:H 144.105:S 144.233:H 144.442:H 144.616:S 144.744:O 144.954:H 145.128:K 145.256:H 145.419:S 145.628:H 145.802:S 145.965:S 146.023:K 146.093:S 146.302:S 146.477:S 146.605:O 146.802:H 147.326:S 147.442:K 147.628:K 147.837:O 148.000:S 148.116:K 148.233:K 148.302:O 148.674:H 149.140:S 149.361:H 149.442:K 149.477:K 149.640:H 149.814:O 150.035:S 150.209:S 150.256:K 150.326:K 150.465:S 150.547:O 150.709:S 150.826:O 150.884:S 150.919:K 151.105:S 151.267:S 151.384:H 151.442:K 151.605:S 151.721:S 151.791:S 151.930:S 152.070:H 152.186:S 152.407:H 152.477:H 152.605:K 152.686:O 152.907:S 152.942:H 153.035:S 153.244:H 153.372:S 153.535:H 153.756:S 153.872:H 153.930:K 154.047:S 154.128:O 154.267:H 154.302:K 154.384:K 154.605:H 154.721:O 154.779:S 154.895:S 154.942:H 155.012:S 155.058:S 155.151:K 155.221:H 155.279:S 155.337:H 155.430:O 155.477:K 155.570:O 155.651:H 155.907:H 155.988:H 156.070:K 156.291:H 156.419:S 156.500:S 156.674:S 156.721:H 157.070:O 157.744:O 158.419:K 159.093:K 159.767:K 160.442:O 161.116:K 161.791:K 162.465:O 163.163:S 163.814:O 164.488:K 165.163:K 165.837:K 166.512:K 167.186:O 167.861:O 168.535:O 169.209:K 169.884:K 170.558:K 171.233:K 171.907:O 172.582:O 172.965:K 173.256:O 173.930:O
+
+pattern intro_drift
+  start:
+    side = 1
+  default:
+    shot_aimed(boss, player, count=1, offset=side*10, speed=1.6, sprite=droplet, color=#7fb8ff)
+    side = -side
+    sleep 2.703
+  kick:
+    shot(boss, 0, form=ring, count=8, speed=1.2, sprite=wave, color=#6f7dff)
+  other:
+    shot(boss, 0, form=ring, count=5, speed=1.45, sprite=droplet, color=#9fd0ff)
+end
+
+pattern intro_pulse
+  start:
+    a = 20
+  default:
+    shot(boss, a, speed=1.65, sprite=droplet, color=#9ad7ff)
+    shot(boss, a + 180, speed=1.65, sprite=droplet, color=#ffb86c)
+    a += 8
+    sleep 0.6757
+  default2:
+    shot_aimed(boss, player, count=3, spread=18, speed=2.0, sprite=rice, color=#8be9fd)
+    sleep 2.703
+  snare:
+    shot_aimed(boss, player, count=5, spread=40, speed=2.0, sprite=ball, color=#c8a2ff)
+end
+
+pattern intro_weave
+  start:
+    a = 0
+  default:
+    shot(boss, a, speed=1.85, sprite=rice, color=#9ad7ff)
+    shot(boss, a + 120, speed=1.85, sprite=rice, color=#ff7fd2)
+    shot(boss, a + 240, speed=1.85, sprite=rice, color=#9ad7ff)
+    a += 11.25
+    sleep 0.6757
+  default2:
+    shot_aimed(boss, player, count=1, speed=2.15, sprite=droplet, color=#b7e3ff)
+    sleep 1.351
+  hat:
+    shot(boss, a, speed=1.55, sprite=droplet, color=#8fb8ff)
+end
+
+pattern intro_rain
+  default:
+    shot({random_x(5, 95), 0}, 0, speed=random(0.8, 1.4), sprite=droplet, color=#6f8dff)
+    sleep 0.6757
+end
+
+pattern pre_drop
+  start:
+    a = 0
+    n = 3
+  default:
+    shot(boss, a, speed=1.8, sprite=rice, color=#9ad7ff)
+    shot(boss, a + 180, speed=1.8, sprite=rice, color=#ff7fd2)
+    a += 22.5
+    sleep 0.3378
+  snare:
+    shot_aimed(boss, player, count=n, spread=10 + n*4, speed=2.2 + n*0.2, sprite=rice, color=#ffffff)
+    n += 1
+  kick:
+    shot(boss, 0, form=ring, count=12, speed=1.8, sprite=ball, color=#c8a2ff)
+end
+
+pattern drop_a
+  start:
+    a = 0
+    side = 1
+  default:
+    shot(boss, a, speed=2.4, sprite=rice, color=#ffb86c)
+    shot(boss, a + 90, speed=2.4, sprite=rice, color=#ff7fd2)
+    shot(boss, a + 180, speed=2.4, sprite=rice, color=#ffb86c)
+    shot(boss, a + 270, speed=2.4, sprite=rice, color=#ff7fd2)
+    a += 7.5
+    sleep 0.3378
+  default2:
+    shot_aimed(boss, player, count=3, spread=20, offset=side*12, speed=2.8, sprite=rice, color=#8be9fd)
+    side = -side
+    sleep 1.351
+end
+
+pattern drums_a
+  kick:
+    shot(boss, 0, form=ring, count=12, speed=1.9, sprite=ball, color=#c8a2ff)
+  snare:
+    shot_aimed(boss, player, count=2, spread=10, offset=14, speed=3.2, sprite=rice, color=#ffffff)
+end
+
+pattern counter_thread
+  start:
+    b = 0
+  default:
+    shot(boss, b, speed=1.9, sprite=crystal, color=#ffe04a)
+    shot(boss, b + 180, speed=1.9, sprite=crystal, color=#ffe04a)
+    b -= 6
+    sleep 0.6757
+end
+
+pattern break_heart
+  start:
+    a = 0
+    side = 1
+  default:
+    shot(boss, a, speed=1.35, sprite=wave, color=#6f8dff)
+    shot(boss, a + 180, speed=1.35, sprite=wave, color=#6f8dff)
+    a += 9
+    sleep 0.6757
+  default2:
+    shot_aimed(boss, player, count=1, offset=side*14, speed=2.1, sprite=droplet, color=#b7e3ff)
+    side = -side
+    sleep 1.351
+  kick:
+    shot(boss, 0, form=ring, count=10, speed=1.25, sprite=wave, color=#9fd0ff)
+end
+
+pattern thread_rain
+  default:
+    shot({random_x(4, 96), 0}, 0, speed=random(0.7, 1.4), sprite=droplet, color=#7fa8ff)
+    sleep 0.45
+end
+
+pattern drop_b
+  start:
+    a = 0
+    side = 1
+  default:
+    shot(boss, a, speed=2.45, sprite=rice, color=#ffd166)
+    shot(boss, a + 60, speed=2.45, sprite=rice, color=#ff7fd2)
+    shot(boss, a + 120, speed=2.45, sprite=rice, color=#ffd166)
+    shot(boss, a + 180, speed=2.45, sprite=rice, color=#ff7fd2)
+    shot(boss, a + 240, speed=2.45, sprite=rice, color=#ffd166)
+    shot(boss, a + 300, speed=2.45, sprite=rice, color=#ff7fd2)
+    a += 6
+    sleep 0.3378
+  default2:
+    shot_aimed(boss, player, count=4, spread=24, offset=side*15, speed=2.8, sprite=rice, color=#8be9fd)
+    side = -side
+    sleep 1.351
+  default3:
+    shot(boss, 0, form=ring, count=16, speed=1.7, sprite=ball, color=#c8a2ff)
+    sleep 2.703
+end
+
+pattern drop_b2
+  start:
+    a = 0
+    side = 1
+  default:
+    shot(boss, a, speed=2.55, sprite=rice, color=#ff7fd2)
+    shot(boss, a + 60, speed=2.55, sprite=rice, color=#8be9fd)
+    shot(boss, a + 120, speed=2.55, sprite=rice, color=#ff7fd2)
+    shot(boss, a + 180, speed=2.55, sprite=rice, color=#8be9fd)
+    shot(boss, a + 240, speed=2.55, sprite=rice, color=#ff7fd2)
+    shot(boss, a + 300, speed=2.55, sprite=rice, color=#8be9fd)
+    a -= 6
+    sleep 0.3378
+  default2:
+    shot_aimed(boss, player, count=4, spread=22, offset=side*18, speed=2.95, sprite=rice, color=#ffe066)
+    side = -side
+    sleep 1.351
+  default3:
+    shot(boss, 0, form=ring, count=18, speed=1.75, sprite=ball, color=#ff7fd2)
+    sleep 2.703
+end
+
+pattern drums_b
+  start:
+    s = 1
+  kick:
+    shot(boss, 0, form=ring, count=10, speed=2.0, sprite=ball, color=#ff7fd2)
+  snare:
+    shot_aimed(boss, player, count=2, spread=12, offset=s*18, speed=3.1, sprite=rice, color=#ffffff)
+    s = -s
+end
+
+pattern breath
+  start:
+    side = 1
+  default:
+    shot_aimed(boss, player, count=3, spread=18, offset=side*12, speed=2.4, sprite=rice, color=#8be9fd)
+    side = -side
+    sleep 0.3378
+end
+
+pattern spiral_lace
+  start:
+    b = 0
+  default:
+    shot(boss, b, speed=2.0, sprite=crystal, color=#ffe04a)
+    shot(boss, b + 120, speed=2.0, sprite=crystal, color=#9ad7ff)
+    shot(boss, b + 240, speed=2.0, sprite=crystal, color=#ffe04a)
+    b -= 7
+    sleep 0.3378
+end
+
+pattern silence_heart
+  default:
+    shot_aimed(boss, player, count=1, speed=1.9, sprite=droplet, color=#9fd0ff)
+    sleep 1.351
+  kick:
+    shot(boss, 0, form=ring, count=8, speed=1.25, sprite=wave, color=#6f7dff)
+end
+
+pattern build_up
+  start:
+    c = 2
+    a = 0
+    side = 1
+  default:
+    shot_aimed(boss, player, count=c, spread=10 + c*4, offset=side*10, speed=2.2 + c*0.12, sprite=rice, color=#8be9fd)
+    if (c < 5) { c += 1 }
+    side = -side
+    sleep 1.351
+  default2:
+    shot(boss, a, speed=1.9, sprite=droplet, color=#9ad7ff)
+    shot(boss, a + 180, speed=1.9, sprite=droplet, color=#ffb86c)
+    a += 11.25
+    sleep 0.6757
+  snare:
+    shot_aimed(boss, player, count=1, offset=22, speed=2.6, sprite=droplet, color=#ffffff)
+  hat:
+    shot(boss, a, speed=1.65, sprite=droplet, color=#8fb8ff)
+end
+
+pattern drop_c
+  start:
+    a = 0
+    side = 1
+  default:
+    shot(boss, a, speed=2.55, sprite=rice, color=#ffb86c)
+    shot(boss, a + 60, speed=2.55, sprite=rice, color=#ff7fd2)
+    shot(boss, a + 120, speed=2.55, sprite=rice, color=#ffb86c)
+    shot(boss, a + 180, speed=2.55, sprite=rice, color=#ff7fd2)
+    shot(boss, a + 240, speed=2.55, sprite=rice, color=#ffb86c)
+    shot(boss, a + 300, speed=2.55, sprite=rice, color=#ff7fd2)
+    a += 9
+    sleep 0.3378
+  default2:
+    shot_aimed(boss, player, count=4, spread=24, offset=side*15, speed=2.9, sprite=rice, color=#8be9fd)
+    side = -side
+    sleep 1.351
+  default3:
+    shot(boss, 0, form=ring, count=14, speed=1.8, sprite=ball, color=#c8a2ff)
+    sleep 2.703
+  snare:
+    shot_aimed(boss, player, count=2, spread=10, offset=18, speed=3.3, sprite=rice, color=#ffffff)
+  kick:
+    shot_aimed(boss, player, count=3, spread=16, offset=-18, speed=2.9, sprite=rice, color=#ffe066)
+end
+
+pattern bridge_loom
+  start:
+    a = 0
+  default:
+    shot(boss, a, speed=1.5, sprite=droplet, color=#9ad7ff)
+    shot(boss, a + 180, speed=1.5, sprite=droplet, color=#ffb86c)
+    a += 11.25
+    sleep 0.6757
+  default2:
+    shot_aimed(boss, player, count=1, speed=2.3, sprite=rice, color=#8be9fd)
+    sleep 1.351
+  kick:
+    shot(boss, 0, form=ring, count=10, speed=1.3, sprite=wave, color=#9fd0ff)
+end
+
+pattern finale
+  start:
+    a = 0
+    side = 1
+  default:
+    shot(boss, a, speed=2.55, sprite=rice, color=#ffb86c)
+    shot(boss, a + 45, speed=2.55, sprite=rice, color=#ff7fd2)
+    shot(boss, a + 90, speed=2.55, sprite=rice, color=#ffb86c)
+    shot(boss, a + 135, speed=2.55, sprite=rice, color=#ff7fd2)
+    shot(boss, a + 180, speed=2.55, sprite=rice, color=#ffb86c)
+    shot(boss, a + 225, speed=2.55, sprite=rice, color=#ff7fd2)
+    shot(boss, a + 270, speed=2.55, sprite=rice, color=#ffb86c)
+    shot(boss, a + 315, speed=2.55, sprite=rice, color=#ff7fd2)
+    a += 5.625
+    sleep 0.3378
+  default2:
+    shot_aimed(boss, player, count=5, spread=28, offset=side*16, speed=2.9, sprite=rice, color=#8be9fd)
+    side = -side
+    sleep 1.351
+  default3:
+    shot(boss, 0, form=ring, count=18, speed=1.8, sprite=ball, color=#c8a2ff)
+    sleep 2.703
+end
+
+pattern finale_threads
+  start:
+    b = 0
+  default:
+    shot(boss, b, speed=2.1, sprite=crystal, color=#ffe04a)
+    shot(boss, b + 120, speed=2.1, sprite=crystal, color=#9ad7ff)
+    shot(boss, b + 240, speed=2.1, sprite=crystal, color=#ffe04a)
+    b -= 7.5
+    sleep 0.6757
+end
+
+pattern finale_drums
+  start:
+    k = 0
+    s = 1
+    h = 0
+  kick:
+    k += 37
+    shot(boss, k, speed=2.4, sprite=rice, color=#ffe066)
+    shot(boss, k + 180, speed=2.4, sprite=rice, color=#ffe066)
+  snare:
+    shot_aimed(boss, player, count=2, spread=10, offset=s*16, speed=3.2, sprite=rice, color=#ffffff)
+    s = -s
+  hat:
+    h += 23
+    shot(boss, h, speed=1.7, sprite=droplet, color=#9ad7ff)
+end
+
+pattern finale_peak
+  start:
+    c = 0
+    side = 1
+  default:
+    shot(boss, c, speed=1.9, sprite=diamond, color=#ff7fd2)
+    shot(boss, c + 180, speed=1.9, sprite=diamond, color=#9ad7ff)
+    c += 15
+    sleep 0.6757
+  default2:
+    shot_aimed(boss, player, count=3, spread=20, offset=side*20, speed=3.0, sprite=rice, color=#ff7fd2)
+    side = -side
+    sleep 2.703
+end
+
+pattern outro_fade
+  start:
+    a = 0
+    side = 1
+  default:
+    shot(boss, a, speed=1.45, sprite=droplet, color=#9ad7ff)
+    shot(boss, a + 180, speed=1.45, sprite=droplet, color=#ffb86c)
+    a += 6
+    sleep 0.6757
+  default2:
+    shot_aimed(boss, player, count=1, offset=side*16, speed=2.0, sprite=droplet, color=#b7e3ff)
+    side = -side
+    sleep 1.351
+  kick:
+    shot_aimed(boss, player, count=2, spread=24, speed=1.8, sprite=droplet, color=#9fd0ff)
+end
+
+pattern outro_rain
+  default:
+    shot({random_x(5, 95), 0}, 0, speed=random(0.6, 1.2), sprite=droplet, color=#7fa8ff)
+    sleep 0.45
+end
+
+pattern last_chord
+  default:
+    shot(boss, 0, form=bloom, count=10, speed=1.5, curve=0.014, sprite=crystal, color=#9ad7ff)
+    shot(boss, 0, form=ring, count=24, speed=1.15, sprite=wave, color=#ff7fd2)
+    sleep 0.45
+    shot(boss, 0, form=spiral, count=12, spread=30, speed=1.7, sprite=diamond, color=#ffe04a)
+    sleep 5
+end
+
+block 0.221 5.100 intro_drift lane=0
+block 5.100 13.200 intro_pulse lane=0
+block 13.200 23.100 intro_weave lane=0
+block 23.100 24.900 pre_drop lane=0
+block 24.900 40.300 drop_a lane=0
+block 40.300 49.900 break_heart lane=0
+block 49.900 70.100 drop_b lane=0
+block 70.100 71.500 breath lane=0
+block 71.500 87.800 drop_b2 lane=0
+block 87.800 93.200 silence_heart lane=0
+block 93.200 103.900 build_up lane=0
+block 103.900 113.600 drop_c lane=0
+block 113.600 120.900 bridge_loom lane=0
+block 120.900 156.800 finale lane=0
+block 156.800 172.700 outro_fade lane=0
+block 172.700 174.000 last_chord lane=0
+block 5.100 13.200 intro_rain lane=1
+block 24.900 40.300 drums_a lane=1
+block 40.300 49.900 thread_rain lane=1
+block 49.900 87.800 drums_b lane=1
+block 120.900 156.800 finale_threads lane=1
+block 157.000 172.600 outro_rain lane=1
+block 32.700 40.300 counter_thread lane=2
+block 71.500 87.800 spiral_lace lane=2
+block 120.900 156.800 finale_drums lane=2
+block 134.000 156.800 finale_peak lane=3
+

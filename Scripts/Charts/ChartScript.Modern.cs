@@ -1360,6 +1360,91 @@ public static partial class ChartScript
         }
     }
 
+    private static void AddBossCommand(ModernContext ctx, string name, MCall call, List<MValue>? positional)
+    {
+        string kind = name == "boss_patrol" ? "patrol" : (name == "boss_stay" ? "stay" : "move");
+        var cue = new BossCue
+        {
+            Time = (float)ctx.Now,
+            Kind = kind == "patrol" ? BossCueKind.Patrol
+                : (kind == "stay" ? BossCueKind.Stay : BossCueKind.Move),
+            Block = ctx.Block.Id,
+        };
+
+        if (cue.Kind != BossCueKind.Move)
+        {
+            ctx.Chart.BossCues.Add(cue);
+            return;
+        }
+
+        var pos = new List<MValue>();
+        var named = new Dictionary<string, MValue>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (MExpr arg in call.Positional)
+        {
+            pos.Add(EvalModern(arg, ctx));
+        }
+
+        foreach ((string argName, MExpr value) in call.Named)
+        {
+            named[argName] = EvalModern(value, ctx);
+        }
+
+        double x = 0.5;
+        double y = 0.1714;
+        double speed = BossTrack.DefaultSpeed;
+
+        if (pos.Count > 0 && pos[0].IsVector)
+        {
+            if (pos[0].IsPixelVector)
+            {
+                x = pos[0].VecX / Constants.ViewportW;
+                y = pos[0].VecY / Constants.ViewportH;
+            }
+            else
+            {
+                x = pos[0].VecX / 100.0;
+                y = pos[0].VecY / 100.0;
+            }
+
+            if (pos.Count > 1)
+            {
+                speed = pos[1].AsNumber;
+            }
+        }
+        else if (pos.Count >= 2)
+        {
+            // Bare numbers use the same percentage scale as {x, y} vectors.
+            x = pos[0].AsNumber / 100.0;
+            y = pos[1].AsNumber / 100.0;
+
+            if (pos.Count > 2)
+            {
+                speed = pos[2].AsNumber;
+            }
+        }
+
+        if (named.TryGetValue("x", out MValue nx))
+        {
+            x = nx.AsNumber;
+        }
+
+        if (named.TryGetValue("y", out MValue ny))
+        {
+            y = ny.AsNumber;
+        }
+
+        if (named.TryGetValue("speed", out MValue ns))
+        {
+            speed = ns.AsNumber;
+        }
+
+        cue.X = (float)Math.Clamp(x, 0.0, 1.0);
+        cue.Y = (float)Math.Clamp(y, 0.0, 1.0);
+        cue.Speed = (float)Math.Max(0.0, speed);
+        ctx.Chart.BossCues.Add(cue);
+    }
+
     /// <summary>Coverts a vector value to pixel offsets inside the playfield.</summary>
     private static (double X, double Y) ToPixels(MValue value)
     {
@@ -1429,6 +1514,12 @@ public static partial class ChartScript
             }
 
             FireShot(ctx, name == "shot_aimed", positional, named);
+            return MValue.Of(0.0);
+        }
+
+        if (name is "boss_patrol" or "boss_stay" or "boss_move" or "boss_to")
+        {
+            AddBossCommand(ctx, name, call, positional: null);
             return MValue.Of(0.0);
         }
 

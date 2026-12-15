@@ -75,14 +75,14 @@ text = "0"
 [node name="Stats" type="Label" parent="."]
 layout_mode = 0
 offset_left = 42.0
-offset_top = 258.0
-offset_right = 480.0
-offset_bottom = 420.0
+offset_top = 248.0
+offset_right = 760.0
+offset_bottom = 444.0
 theme_override_colors/font_color = Color(0.72, 0.86, 0.96, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 4
-theme_override_constants/line_spacing = 8
-theme_override_font_sizes/font_size = 14
+theme_override_constants/line_spacing = 2
+theme_override_font_sizes/font_size = 13
 
 [node name="Buttons" type="HBoxContainer" parent="."]
 layout_mode = 0

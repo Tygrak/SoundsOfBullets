@@ -93,11 +93,12 @@ end
 pattern calm
   default:
   shot(boss, 0, form=ring, count=14, speed=1.6, sprite=wave, color=#9fd0ff)
+  shot(boss, 0, form=ring, count=14, speed=1.6, sprite=droplet, color=#9fd0ff)
   shot_aimed(boss, player, offset=16, speed=2.4, sprite=droplet, color=#b7e3ff)
   shot_aimed(boss, player, offset=-16, speed=2.4, sprite=droplet, color=#b7e3ff)
   sleep 2.186
   default2:
-  shot(boss, 0, x=rand(0.005,0.995), y=0.01, speed=rand(1.1,2.2), sprite=droplet, color=#9fd0ff)
+  shot(boss, 0, x=rand(-0.005,1.005), y=0.01, speed=rand(1.1,2.2), sprite=droplet, color=#9fd0ff)
   shot(boss, 0, x=rand(0.025,0.975), y=0.02, speed=rand(0.9,1.9), sprite=droplet, color=#9fd0ff)
   sleep 0.14
 end
@@ -109,10 +110,26 @@ pattern calm2
   shot_aimed(boss, player, offset=-16, speed=2.4, sprite=droplet, color=#b7e3ff)
   sleep 2.186
   default2:
+  shot(boss, 0, x=rand(-0.005,1.005), y=0.01, speed=rand(1.1,2.2), sprite=droplet, color=#9fd0ff)
+  shot(boss, 0, x=rand(0.005,0.995), y=0.01, speed=rand(1.1,2.2), sprite=droplet, color=#9fd0ff)
+  shot(boss, 0, x=rand(0.005,0.995), y=0.00, speed=rand(0.9,1.9), sprite=droplet, color=#9fd0ff)
+  sleep 0.11
+end
+
+pattern calm3
+  default:
+  shot(boss, 0, form=ring, count=14, speed=1.6, sprite=wave, color=#9fd0ff)
+  shot_aimed(boss, player, offset=16, speed=2.4, sprite=droplet, color=#b7e3ff)
+  shot_aimed(boss, player, offset=-16, speed=2.4, sprite=droplet, color=#b7e3ff)
+  sleep 1.093
+  default2:
   shot(boss, 0, x=rand(0.005,0.995), y=0.01, speed=rand(1.1,2.2), sprite=droplet, color=#9fd0ff)
   shot(boss, 0, x=rand(0.005,0.995), y=0.01, speed=rand(1.1,2.2), sprite=droplet, color=#9fd0ff)
   shot(boss, 0, x=rand(0.005,0.995), y=0.00, speed=rand(0.9,1.9), sprite=droplet, color=#9fd0ff)
-  sleep 0.13
+  sleep 0.15
+  default3:
+  shot(boss, 0, x=rand(0.005,0.995), y=0.00, speed=rand(1.1,2.2), sprite=ball, color=#9fd0ff)
+  sleep 0.12
 end
 
 pattern calm_drum
@@ -200,70 +217,102 @@ pattern squeal_right_slow
   sleep 0.193
 end
 
+pattern end_screamsection
+  default:
+  shot_aimed({0, 0}, player, form=fan, count=3, speed=1.3, spread=30, offset=random(-5, 5), sprite=ball, color=#661227)
+  shot_aimed({100, 0}, player, form=fan, count=3, speed=1.3, spread=30, offset=random(-5, 5), sprite=ball, color=#661227)
+  sleep 0.293
+  shot_aimed({0, 0}, player, form=fan, count=5, speed=1.5, spread=60, offset=random(-5, 5), sprite=ball, color=#661227)
+  shot_aimed({100, 0}, player, form=fan, count=5, speed=1.5, spread=60, offset=random(-5, 5), sprite=ball, color=#661227)
+  sleep 0.293
+  shot_aimed({0, 0}, player, form=fan, count=7, speed=1.7, spread=98, offset=random(-5, 5), sprite=ball, color=#661227)
+  shot_aimed({100, 0}, player, form=fan, count=7, speed=1.7, spread=98, offset=random(-5, 5), sprite=ball, color=#661227)
+  sleep 1.893
+end
+
 block 1.256 2.2872 riff lane=0
-block 2.7571 3.8107 riff lane=0
-block 4.0875 5.3065 riff lane=0
-block 6.8668 12.5368 riff lane=0
-block 7.48 22.233 drums_riff lane=3
-block 24.2519 41.9898 build lane=0
-block 42.2067 75.1786 loud lane=0
-block 76.2798 110.25 calm lane=0
-block 111.25 150.9678 loud lane=0
-block 163.3512 197.651 calm2 lane=0
-block 197.9344 249.75 loud lane=0
-block 249.75 284.5383 calm2 lane=0
-block 41.6696 76.1071 spiral_rise lane=1
-block 5.4049 6.711 riff lane=0
-block 25.0219 30.432 riff lane=1
-block 41.8277 75.2171 build lane=2
-block 111.0978 163.0618 build lane=1
-block 111.2715 112.6365 scream lane=2
-block 112.9403 114.0604 scream lane=2
-block 114.4736 115.794 scream lane=2
-block 116.219 122.3695 scream lane=2
-block 122.9812 123.9952 scream lane=2
-block 124.3332 125.4651 scream lane=2
-block 125.8475 126.7791 scream lane=2
-block 127.1479 128.1856 scream lane=2
-block 128.4411 129.6319 scream lane=2
-block 130.0818 131.2255 scream lane=2
-block 131.583 132.2672 scream lane=2
-block 132.7067 133.438 scream lane=2
-block 133.7878 138.124 scream lane=2
-block 139.7162 140.9541 scream lane=2
-block 142.9949 144.2446 scream lane=2
-block 145.5595 163.1677 spiral_rise lane=2
 block 2.1726 2.7123 squeal_right lane=1
+block 2.7571 3.8107 riff lane=0
 block 3.7623 4.1036 squeal_left lane=1
+block 4.0875 5.3065 riff lane=0
+block 5.4049 6.711 riff lane=0
 block 6.5185 6.8723 squeal_left lane=1
 block 6.5185 7.0614 squeal_right lane=2
+block 6.8668 12.5368 riff lane=0
+block 7.48 22.233 drums_riff lane=3
 block 12.565 18.3341 riff_high lane=1
 block 18.6224 23.1937 riff lane=0
 block 23.2938 24.8647 riff_high lane=1
+block 24.2519 41.6624 build lane=0
+block 25.0219 30.432 riff lane=1
 block 30.5633 36.0646 riff_high lane=1
-block 36.59 40.9312 riff lane=1
-block 76.3283 110.0476 calm_drum lane=1
-block 249.9621 284.1316 calm_drum lane=1
-block 199.3085 200.4286 scream lane=2
-block 200.7333 201.9886 scream lane=2
-block 197.6397 199.0047 scream lane=2
-block 202.3268 208.6106 scream lane=2
-block 209.1311 211.3604 scream lane=2
+block 36.5751 39.5919 riff lane=1
+block 39.6541 41.1821 riff_high lane=1
+block 41.6696 76.1071 spiral_rise lane=1
+block 41.8277 75.2171 build lane=2
+block 42.2067 75.1786 loud lane=0
+block 76.2798 109.5209 calm lane=0
+block 76.3283 109.2589 calm_drum lane=1
+block 111.0978 163.0618 build lane=1
+block 111.25 150.9678 loud lane=0
+block 111.2715 112.6365 scream lane=2
+block 112.9403 114.0604 scream lane=2
+block 114.4736 115.2732 scream lane=2
+block 115.463 116.0096 scream lane=2
+block 116.219 122.3695 scream lane=2
+block 122.9366 123.9952 scream lane=2
+block 124.3332 125.4651 scream lane=2
+block 125.8475 126.7791 scream lane=2
+block 127.1479 128.1856 scream lane=2
+block 128.4411 129.4831 scream lane=2
+block 130.0818 130.913 scream lane=2
+block 131.5235 132.2672 scream lane=2
+block 132.7067 133.438 scream lane=2
+block 133.7878 134.8799 scream lane=2
+block 135.0714 138.1279 scream lane=2
+block 139.7162 140.9541 scream lane=2
+block 142.9205 143.7386 scream lane=2
+block 145.5595 163.1677 spiral_rise lane=2
+block 151.2282 156.1169 riff_high lane=3
+block 156.1792 162.6653 loud lane=0
+block 163.3512 196.3712 calm2 lane=0
+block 197.9224 198.8261 scream lane=2
+block 197.9332 198.8078 end_screamsection lane=1
+block 197.9344 249.75 loud lane=0
+block 199.3085 200.2649 scream lane=2
+block 199.3088 200.1834 end_screamsection lane=1
+block 200.7333 201.4975 scream lane=2
+block 200.7494 201.237 end_screamsection lane=1
+block 202.1479 202.3677 end_screamsection lane=1
+block 202.178 202.8219 scream lane=2
+block 203.0623 208.4978 scream lane=2
+block 203.1042 208.4728 end_screamsection lane=1
+block 209.1151 210.3022 end_screamsection lane=1
+block 209.1311 211.1967 scream lane=2
+block 212.1206 212.9952 end_screamsection lane=1
 block 212.1218 213.3944 scream lane=2
-block 216.5636 217.4214 scream lane=2
-block 217.8135 218.8648 scream lane=2
-block 215.2736 216.0849 scream lane=2
-block 219.3196 220.1247 scream lane=2
-block 226.2695 227.3332 scream lane=2
-block 229.0854 230.4164 scream lane=2
-block 220.494 221.5032 scream lane=2
+block 215.007 215.7179 end_screamsection lane=1
+block 215.0206 215.8022 scream lane=2
+block 216.4892 217.2428 scream lane=2
+block 216.4922 217.1435 end_screamsection lane=1
+block 217.8135 218.5523 scream lane=2
+block 217.8583 218.2716 end_screamsection lane=1
+block 219.2244 219.6526 end_screamsection lane=1
+block 219.2601 219.7973 scream lane=2
+block 220.494 221.3693 scream lane=2
+block 220.5162 221.0187 end_screamsection lane=1
 block 223.3811 224.3902 scream lane=2
+block 223.3823 223.7509 end_screamsection lane=1
+block 226.2695 227.229 scream lane=2
+block 226.3283 226.7564 end_screamsection lane=1
+block 229.0605 229.4886 end_screamsection lane=1
+block 229.0854 229.97 scream lane=2
 block 232.2691 248.7179 spiral_rise lane=2
 block 233.736 249.5367 spiral_rise lane=1
 block 234.7326 249.4521 spiral_rise lane=3
-block 151.2282 156.1169 riff_high lane=3
-block 156.1792 162.7844 loud lane=0
 block 238.138 243.6393 riff_high lane=3
+block 249.75 284.5383 calm3 lane=0
+block 249.9621 284.1316 calm_drum lane=1
 
 note at=7.2026 form=ring from=0.5,0.18 count=12 speed=1.2 angle=0deg spread=360deg color=ff7fd2 sprite=ball
 note at=69.3611 form=ring from=0.5,0.18 count=12 speed=1.2 angle=0deg spread=360deg color=ff7fd2 sprite=ball

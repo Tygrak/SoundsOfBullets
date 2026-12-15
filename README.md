@@ -188,11 +188,13 @@ twice. A graze grants `10 + 10 * graze_counter` points, sets a 12-frame
 cooldown (`frame + 12`), and the counter decays one step per 90 frames, capped
 at 3 grazes per bullet.
 
-The graze spark is feedback, not a trail: `Assets/Fx/spark.png` is a 16 px four-point
-star drawn additively at 4-9 px for 12 frames, whited toward the bullet's colour, with
-at most 64 alive at once (`FxField.Graze`). An earlier version scaled the soft flare
-sprite up to 26 px for 18 frames, which in a dense chart smeared a visible cloud of
-blobs behind the player; scaling that same flare down instead made the sparks vanish.
+The graze spark is feedback, not a trail: each graze throws three small flecks from the
+grazed bullet's position (`Assets/Fx/spark.png`, a 16 px four-point star drawn
+additively at 5-7 px for 10-14 frames), whited toward the bullet's colour and moving
+4.5-6.5 px/frame roughly in the direction from the player to that bullet, so they fly
+outward past the grazed shot; at most 128 are alive at once (`FxField.Graze`). FX
+lifetimes are authored in frames and the update clock converts `delta` seconds to
+frames, so bursts and sparks disappear when intended.
 
 Off-screen culling is Taisei's viewport test with a margin of half the sprite's
 largest side.
@@ -237,9 +239,14 @@ From `src/player.c` and `src/plrmodes/reimu.c`:
 - `velocity = pos - last_pos` is handed to the bullet collision code;
 - a hit costs a life, grants `PLR_RECOVERY_TIME = 210` frames of invulnerability
   and clears the bullets around the respawn point;
-- every hit is delayed by 0.3 s (18 frames) before it resolves (life lost, respawn
+- every hit is delayed by 0.15 s (9 frames) before it resolves (life lost, respawn
   or death): a bomb pressed during the delay cancels the hit entirely (no life
   lost, no hit penalty; the bomb is consumed instead);
+- taking a hit refills the bomb stock to at least `PlayerStartBombs` (3) without
+  lowering a larger stock. A bomb used during the hit-delay cancels the hit and is
+  spent; a hit that actually resolves refills the bombs and locks bombing for
+  0.5 s (30 frames) so a bomb cannot be wasted after the hit has already landed
+  (death-bombs during the pending window are still allowed);
 - bombs clear every enemy bullet and add a short invulnerability window; their
   expanding ring reaches 864 px (16 px/frame for 54 frames), more than the whole
   480x560 playfield's diagonal, so it clears bullets all the way to the corners.
@@ -388,6 +395,26 @@ note), shooting it is the main score source, and emptying the bar pays a 50,000
 bonus and refills it instead of ending the song. A thin bar underneath shows how
 far into the track you are.
 
+**Boss movement** is evaluated by `BossTrack` from the chart clock, so gameplay,
+pause and the chart editor all see the same position. With no cues the boss does
+the original sine patrol `x = 240 + 84 sin(0.55t), y = 96 + 16 sin(0.9t)`. Cues on
+the chart timeline can switch at any time to:
+- `patrol` — resume the sine patrol from wherever the boss currently is (anchored
+  so it does not jump);
+- `stay` — stop and hold the current position;
+- `move x,y speed=s` — move toward normalised position `(x, y)` at `s` pixels per
+  frame (default 2.0; `s=0` snaps there), then hold until the next cue.
+Cues can be hand-placed in the editor's **Boss** panel (`Patrol @ head`, `Stay @
+head`, `Move @ head`), edited with the playfield gizmo (drag the marker to set X/Y)
+and the speed/time spin boxes, or written in the chart file as
+`boss <time> move 0.35,0.2 speed=2.5` / `boss <time> stay` / `boss <time> patrol`.
+Pattern scripts can also control movement with `boss_patrol()`, `boss_stay()` and
+`boss_move({x, y}, speed=2.5)` (percentage vector or x,y numbers 0–100); those
+compile into block-owned cues that recompile with the block. The boss lane shows
+markers coloured purple (patrol), teal (stay) and amber (move). The editor preview
+now spawns and updates the conductor too, so the boss visibly moves while scrubbing
+and playing.
+
 Generation is deterministic (seeded), so regenerating the same track gives the
 same chart.
 
@@ -445,8 +472,8 @@ end
 Commands: `pattern <name> … end`, `at <time> <pattern|form> [fields]`,
 `note`/`bullet [at=<time>] [fields]`, `group <time> … end`,
 `repeat <n> every <s> [start <t>] … end`, `section <time> <name>`,
-`lyric <time> <text>`, plus the `title`/`bpm`/`offset`/`beats`/`song`/`generator`
-header.
+`lyric <time> <text>`, `boss <time> patrol|stay|move <x>,<y> [speed=px]`,
+plus the `title`/`bpm`/`offset`/`beats`/`song`/`generator` header.
 
 Fields: `form` (`ring`, `fan`, `stream`, `homing`, `bloom`, `spiral`, `waver`,
 `bouncer`, `grower`, `splitter`), `from=x,y` (normalised to 480x560), `aim=player`,
@@ -558,7 +585,9 @@ highlighting and vocabulary; Ctrl+Space completes there too.
 
 Saving an untouched chart from the editor writes the file back verbatim; editing a
 note rewrites it as expanded `note` lines, because the pattern blocks no longer
-describe what is on disk.
+describe what is on disk. Rewritten charts list `block` lines by start time (then
+end and lane) and hand-placed `note` lines by time, so the file reads like the
+timeline no matter in which order the blocks were added or dragged.
 
 **Chart import**: `Import` in the editor (or `ChartImporter.Import`) converts
 osu! beatmaps (`.osu`, standard/mania), StepMania/Etterna (`.sm`, `.ssc`) and Quaver
@@ -595,10 +624,17 @@ Open it from the **pause menu** (`Edit chart`). Everything is mouse driven:
   Nothing is selected when the editor opens.
 * **Gizmo**: the selected note is drawn on the playfield as a dot with a direction
   arrow. Drag the dot to move it, drag the arrow to aim it.
-* **Pattern blocks**: duration blocks sit on four lanes under the note ticks. Drag
-  the body to move it in time, drag it up/down to change lane, drag either edge to
-  resize. Shift-click picks several blocks/notes; `Duplicate` and `Delete` apply to
-  the whole pick; undo/redo with Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y.
+* **Pattern blocks**: duration blocks sit on **four lanes** under the note ticks by
+  default. Dragging a block down past lane 4, adding a block that needs lane 5+, or
+  loading a chart with blocks on higher lanes reveals the extra lanes on demand (up
+  to **12** lanes); they collapse back to 4 when no longer used. Drag the body to
+  move it in time, drag it up/down to change lane, drag either edge to resize. The
+  currently selected block (then shift-picked blocks) wins hit-testing over any other
+  nearby block, so resizing never grabs the wrong one.
+  Shift-click adds to the selection and keeps the previously selected block/note
+  picked; `Duplicate` and `Delete` apply to the whole pick; undo/redo with Ctrl+Z /
+  Ctrl+Shift+Z / Ctrl+Y. `Add block` starts exactly at the play head (no beat-grid
+  quantising).
 * **Clipboard**: Ctrl+C copies the selection (notes and/or blocks as a group),
   Ctrl+V pastes it at the play head (blocks are recompiled so their notes come
   with them), Ctrl+X cuts; Delete removes the selection.
@@ -608,6 +644,11 @@ Open it from the **pause menu** (`Edit chart`). Everything is mouse driven:
   variables, drum kinds and pattern names. `Apply` (or Ctrl+Enter) writes the
   text back into the pattern and recompiles every block using it; `New` starts a
   fresh script pattern.
+* **Boss movement** (`Boss` button, and the `boss` lane under the note ticks):
+  select a cue marker or pick one from the panel; add cues at the play head with
+  `Patrol @ head` / `Stay @ head` / `Move @ head`, edit mode, time and speed
+  (px/frame, 0 = snap), delete, or drag the boss marker on the playfield with the
+  gizmo to set its exact X/Y. The previewed conductor follows the same cues live.
 * **Versions**: `Save ver` snapshots the current chart as `Charts/<song>.v1.chart`,
   `v2`, ...; the version dropdown lists the main chart and every saved version and
   `Load` opens the chosen one. `Import` converts an osu!/StepMania/Quaver chart.
@@ -618,7 +659,7 @@ Open it from the **pause menu** (`Edit chart`). Everything is mouse driven:
   replaced. A changed file that cannot be parsed leaves the current chart alone and
   shows `live reload failed`.
 * Buttons: `Add note`, `Duplicate`, `Delete`, `To playhead`, `Save`, `Regenerate`,
-  `Add block`, `Patterns`, `Back to game`. Space toggles playback, Esc leaves.
+  `Add block`, `Patterns`, `Boss`, `Back to game`. Space toggles playback, Esc leaves.
 
 Saving writes to the project's `Charts/` folder, so the file can be opened in any
 text editor or committed next to the project.
@@ -724,7 +765,8 @@ signal, the local guess is the default and the online lookups stay optional.
 Score is damage first, and mistakes cost you:
 
 ```
-score = 10 * damage dealt   +  kill bonuses  +  graze  -  hit penalties
+score = 10 * damage dealt + kill bonuses + graze - hit penalties - continue fees
+final = score + perfect bonus (100,000 when 0 bombs used and 0 hits taken)
 ```
 
 * **Damage** is the main source. Every hit point dealt is 10 points, and damage to
@@ -737,12 +779,20 @@ score = 10 * damage dealt   +  kill bonuses  +  graze  -  hit penalties
   They are deliberately small next to damage.
 * **Bombs** expand a ring to the far edges of the arena (864 px reach) that clears
   enemy bullets and deals 300 damage to anything caught in it. Using one during the
-  0.3 s after any hit cancels that hit entirely, so keep a bomb in reserve.
+  0.15 s after any hit cancels that hit entirely, so keep a bomb in reserve.
+* **Dying** (losing the last life) pauses everything like the pause menu and shows
+  `YOU DIED`: hold **R** to restart, or press **Enter** to continue. Continuing puts
+  you back at 3 lives (and refills bombs to at least 3) and takes **50% of your
+  score** as a continue fee. Each continue stacks.
+* **Perfection bonus**: finishing with **0 bombs used and 0 hits taken** adds a big
+  **+100,000** bonus on the results screen.
 * Emptying a boss bar pays 50,000 and refills it. It is otherwise just a flourish:
   no screen clear and no sound.
 
-The HUD shows the breakdown: total score, `DMG` (damage points), `HITS` with the
-accumulated penalty, and graze.
+The results screen shows the full breakdown: damage dealt, graze, kills/breaks,
+hit penalties with the number of hits (damage taken), continue fees with the count,
+the perfection bonus and the final score. The HUD during play shows total score,
+`DMG` (damage points), `HITS` with accumulated penalty, graze, lives and bombs.
 
 ## Options
 
@@ -821,7 +871,8 @@ Set these environment variables before launching (they are inert otherwise):
 | `SOB_LOADINGTEST=1` | Checks the loading overlay (frozen player, progress, song-name banner, mid-run track switch) |
 | `SOB_LOADINGCAPTURE=<frame>` | Saves a screenshot of the loading overlay on that loading frame |
 | `SOB_RESTARTHOLDTEST=1` | Holds R through a reset and checks it needs a release + new press before resetting again |
-| `SOB_DEATHBOMBTEST=1` | Checks the 0.3 s hit delay on every hit: bombing cancels it, waiting it out loses a life / dies |
+| `SOB_EDITFIXTEST=1` | Editor checks: exact Add block start, dynamic lanes to 12, shift-click selection, selected-block priority, live editor boss + boss cue gizmo |
+| `SOB_DEATHBOMBTEST=1` | Checks hit delay/bomb lock, death screen pause, Enter continue (3 lives, -50% score) |
 | `SOB_SEEKTEST=1` | Scrubs, resumes, and checks the audio clock, the chart clock and the spawned bullets |
 | `SOB_CLICKTEST=1` | Clicks the timeline with real mouse events (ruler seek, tick select, tick drag) |
 | `SOB_BOT=1` | An automated dodger plays the chart instead of the keyboard |

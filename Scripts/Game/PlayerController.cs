@@ -63,19 +63,25 @@ public partial class PlayerController : Node2D
     /// <summary>Raised once per hit taken (used for the score penalty).</summary>
     public Action? OnHit { get; set; }
 
-    /// <summary>Frames of delay between being hit and the hit actually resolving (0.3 s at 60 fps).</summary>
-    public const int HitDelayFrames = 18;
+    /// <summary>Frames of delay between being hit and the hit actually resolving (0.15 s at 60 fps).</summary>
+    public const int HitDelayFrames = 9;
 
     /// <summary>Frames left before a pending hit resolves (lose a life / die); 0 when none.</summary>
     private int _hitPending;
 
-    /// <summary>True during the 0.3 s window after any hit, when a bomb cancels it.</summary>
+    /// <summary>True during the 0.15 s window after any hit, when a bomb cancels it.</summary>
     public bool HitPending => _hitPending > 0;
 
     public bool IsVulnerable => IsAlive && !Frozen && _hitPending <= 0 && Frame >= InvulnerableUntil;
 
     /// <summary>Frames of invulnerability granted by a bomb (2 seconds).</summary>
     public const int BombInvulnerability = 120;
+
+    /// <summary>Frames after a resolved hit during which bombs cannot be used (0.5 s).</summary>
+    public const int BombLockFrames = 30;
+
+    /// <summary>Frame until which bombs are locked after taking a resolved hit.</summary>
+    private int _bombLockedUntil;
 
     /// <summary>
     /// Set while the chart editor is open: the avatar stops responding, stops
@@ -112,6 +118,7 @@ public partial class PlayerController : Node2D
         IsAlive = true;
         GameOver = false;
         _hitPending = 0;
+        _bombLockedUntil = 0;
         InvulnerableUntil = Frame + 90;
         Pos = new Cx(Constants.ViewportW * 0.5, Constants.ViewportH - 64.0);
         Position = Pos;
@@ -373,9 +380,9 @@ public partial class PlayerController : Node2D
             QueueRedraw();
         }
 
-        // Blink while recovering from a hit, like Taisei's player does.
-        float alpha = IsVulnerable ? 1f : (Frame / 4 % 2 == 0 ? 0.25f : 1f);
-        _sprite.Modulate = new Color(1f, 1f, 1f, alpha);
+        // Invulnerability is mechanical only: the player sprite never blinks or
+        // flickers after a hit.
+        _sprite.Modulate = Colors.White;
     }
 
     public override void _Draw()
@@ -417,7 +424,7 @@ public partial class PlayerController : Node2D
             return;
         }
 
-        // Every hit is delayed by 0.3 s before it resolves (lost life, respawn or
+        // Every hit is delayed by 0.15 s before it resolves (lost life, respawn or
         // death). If a bomb is used in that window, TryBomb cancels the hit entirely.
         _hitPending = HitDelayFrames;
     }
@@ -426,6 +433,15 @@ public partial class PlayerController : Node2D
     {
         _hitPending = 0;
         Lives--;
+
+        // Taking a hit refills the bomb stock up to the starting amount, but never
+        // reduces a larger stock. A bomb that cancels the pending hit never reaches
+        // this path, so bombing to survive still uses the bomb.
+        Bombs = Math.Max(Bombs, Constants.PlayerStartBombs);
+
+        // After a hit actually registers, bombs are locked briefly so the player
+        // cannot waste one on a hit that has already resolved (or after dying).
+        _bombLockedUntil = Frame + BombLockFrames;
         InvulnerableUntil = Frame + Constants.PlayerRecoveryTime;
         OnHit?.Invoke();
 
@@ -449,9 +465,34 @@ public partial class PlayerController : Node2D
         _sprite.Modulate = Colors.White;
     }
 
+    /// <summary>Brings the player back after dying (the Enter/continue path).</summary>
+    public void ContinueAfterDeath()
+    {
+        Lives = Constants.PlayerStartLives;
+        Bombs = Math.Max(Bombs, Constants.PlayerStartBombs);
+        IsAlive = true;
+        GameOver = false;
+        _hitPending = 0;
+        _bombLockedUntil = 0;
+        InvulnerableUntil = Frame + Constants.PlayerRecoveryTime;
+        Pos = new Cx(Constants.ViewportW * 0.5, Constants.ViewportH - 64.0);
+        Position = Pos;
+        Velocity = Cx.Zero;
+        Visible = true;
+        _sprite.Modulate = Colors.White;
+        Bullets?.ClearEnemyBullets(Pos, 160);
+    }
+
     public void TryBomb()
     {
         if (GameOver || !IsAlive || Bombs <= 0 || Bullets == null)
+        {
+            return;
+        }
+
+        // Death-bombs are still allowed while a hit is pending; only after it has
+        // resolved does this brief lock apply.
+        if (Frame < _bombLockedUntil)
         {
             return;
         }

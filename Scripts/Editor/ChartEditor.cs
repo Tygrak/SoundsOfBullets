@@ -36,16 +36,55 @@ public partial class ChartEditor : CanvasLayer
     /// <summary>Height of the seek ruler at the top of the timeline.</summary>
     private const float RulerBottom = 16f;
 
-    // Lanes, stacked ruler -> notes -> blocks -> spectrogram -> lyrics.
+    // Lanes, stacked ruler -> notes -> boss cues -> blocks -> spectrogram -> lyrics.
     private const float NoteTop = 18f;
-    private const float NoteBottom = 40f;
-    private const float BlockTop = 44f;
+    private const float NoteBottom = 36f;
+    private const float BossLaneTop = 38f;
+    private const float BossLaneBottom = 48f;
+
+    // Four block lanes are shown by default (19 px rows). Extra lanes 5..12 are
+    // revealed on demand (10 px rows appended under the first four) while dragging
+    // a block down into them, adding a block on them, or when the chart uses them.
+    private const float BlockTop = 50f;
     private const float BlockHeight = 19f;
-    private const int BlockLanes = 4;
-    private const float SpecTop = 126f;
-    private const float SpecBottom = 186f;
-    private const float LyricTop = 192f;
-    private const float LyricBottom = 234f;
+    private const float ExtraBlockHeight = 10f;
+    private const int DefaultBlockLanes = 4;
+    private const int MaxBlockLanes = 12;
+
+    private int _visibleBlockLanes = DefaultBlockLanes;
+
+    private float BlockAreaBottom =>
+        BlockTop + DefaultBlockLanes * BlockHeight +
+        Math.Max(0, _visibleBlockLanes - DefaultBlockLanes) * ExtraBlockHeight;
+
+    private bool ExtraLanesShown => _visibleBlockLanes > DefaultBlockLanes;
+
+    // With only four lanes the original roomy layout is kept; extra lanes push the
+    // spectrogram and lyrics down and compress them to fit the timeline.
+    private float SpecTop => ExtraLanesShown ? BlockAreaBottom + 6f : 132f;
+    private float SpecBottom => ExtraLanesShown ? 232f : 188f;
+    private float LyricTop => ExtraLanesShown ? 236f : 192f;
+    private float LyricBottom => ExtraLanesShown ? 254f : 234f;
+
+    private float LaneTop(int lane) => lane < DefaultBlockLanes
+        ? BlockTop + lane * BlockHeight
+        : BlockTop + DefaultBlockLanes * BlockHeight + (lane - DefaultBlockLanes) * ExtraBlockHeight;
+
+    private float LaneHeight(int lane) => lane < DefaultBlockLanes ? BlockHeight : ExtraBlockHeight;
+
+    /// <summary>Lane under a timeline y coordinate, including hidden extra lanes while dragging.</summary>
+    private int LaneAtY(float y)
+    {
+        float baseBottom = BlockTop + DefaultBlockLanes * BlockHeight;
+
+        if (y < baseBottom)
+        {
+            return Math.Clamp((int)((y - BlockTop) / BlockHeight), 0, DefaultBlockLanes - 1);
+        }
+
+        return Math.Clamp(DefaultBlockLanes + (int)((y - baseBottom) / ExtraBlockHeight),
+            DefaultBlockLanes, MaxBlockLanes - 1);
+    }
 
     /// <summary>How close to a note tick a click must land to grab that note.</summary>
     private const float MarkerGrab = 4f;
@@ -133,6 +172,17 @@ public partial class ChartEditor : CanvasLayer
     private OptionButton _patternPickEdit = null!;
     private CodeEdit _patternCode = null!;
     private Button _patternApply = null!;
+
+    // Boss movement editor panel + selection/gizmo state.
+    private Control _bossPanel = null!;
+    private OptionButton _bossCuePick = null!;
+    private OptionButton _bossModePick = null!;
+    private SpinBox _bossSpeed = null!;
+    private SpinBox _bossTime = null!;
+    private Button _bossDelete = null!;
+    private int _selectedBossCue = -1;
+    private bool _draggingBoss;
+    private bool _bindingBoss;
 
     /// <summary>Pattern currently loaded in the text editor (null when closed).</summary>
     private ChartScript.Pattern? _editingPattern;
@@ -270,10 +320,59 @@ public partial class ChartEditor : CanvasLayer
     /// <summary>Test hook: screen point in the middle of a block lane at a given time.</summary>
     public Vector2 BlockPointForTest(int lane, float time) =>
         _timeline.GetGlobalTransformWithCanvas().Origin +
-        new Vector2(XAt(time), BlockTop + (lane + 0.5f) * BlockHeight);
+        new Vector2(XAt(time), LaneTop(lane) + LaneHeight(lane) * 0.5f);
+
+    /// <summary>Test hook: how many block lanes are currently visible (4..12).</summary>
+    public int VisibleBlockLanesForTest => _visibleBlockLanes;
+
+    /// <summary>Test hook: viewport point of a boss cue's playfield marker.</summary>
+    public Vector2 BossGizmoPointForTest(BossCue cue) =>
+        new(FieldOrigin.X + cue.X * FieldSize.X, FieldOrigin.Y + cue.Y * FieldSize.Y);
 
     /// <summary>Test hook: whether the pattern text editor panel is open.</summary>
     public bool PatternPanelVisibleForTest => _patternPanel.Visible;
+
+    /// <summary>Test hook: the selected block's index (-1 when none).</summary>
+    public int SelectedBlockIndexForTest => _selectedBlock;
+
+    /// <summary>Test hook: number of blocks in the shift-click multi-selection.</summary>
+    public int PickedBlockCountForTest => _pickedBlocks.Count;
+
+    /// <summary>Test hook: whether a block is currently selected or shift-picked.</summary>
+    public bool IsBlockHighlightedForTest(int index)
+    {
+        Chart? chart = _music.Chart;
+
+        if (chart == null || index < 0 || index >= chart.Blocks.Count)
+        {
+            return false;
+        }
+
+        return index == _selectedBlock || _pickedBlocks.Contains(chart.Blocks[index]);
+    }
+
+    /// <summary>Test hook: select a block without a mouse click (-1 clears the selection).</summary>
+    public void SelectBlockForTest(int index)
+    {
+        Chart? chart = _music.Chart;
+
+        if (chart == null || index >= chart.Blocks.Count)
+        {
+            return;
+        }
+
+        if (index < -1)
+        {
+            return;
+        }
+
+        _pickedBlocks.Clear();
+        _pickedNotes.Clear();
+        _selected = -1;
+        _selectedBlock = index;
+        RefreshAll();
+        _timeline.QueueRedraw();
+    }
 
     /// <summary>Test hook: the note kind under a given index, for click verification.</summary>
     public string KindAtForTest(int index) =>
@@ -341,6 +440,16 @@ public partial class ChartEditor : CanvasLayer
         _patternApply = GetNode<Button>("PatternPanel/PatternApplyButton");
         _patternCode.SyntaxHighlighter = BuildHighlighter();
 
+        _bossPanel = GetNode<Control>("BossPanel");
+        _bossCuePick = GetNode<OptionButton>("BossPanel/BossCuePick");
+        _bossModePick = GetNode<OptionButton>("BossPanel/BossModePick");
+        _bossSpeed = GetNode<SpinBox>("BossPanel/BossSpeed");
+        _bossTime = GetNode<SpinBox>("BossPanel/BossTime");
+        _bossDelete = GetNode<Button>("BossPanel/BossDelete");
+        _bossModePick.AddItem("Patrol");
+        _bossModePick.AddItem("Stay");
+        _bossModePick.AddItem("Move");
+
         _timeline.GuiInput += OnTimelineInput;
         _timeline.Draw += OnTimelineDraw;
         _gizmo.Draw += OnGizmoDraw;
@@ -398,6 +507,17 @@ public partial class ChartEditor : CanvasLayer
         GetNode<Button>("PatternPanel/PatternCloseButton").Pressed += ClosePatternPanel;
         GetNode<Button>("PatternPanel/PatternNewButton").Pressed += NewPattern;
 
+        GetNode<Button>("BossButton").Pressed += OpenBossPanel;
+        GetNode<Button>("BossPanel/BossCloseButton").Pressed += CloseBossPanel;
+        GetNode<Button>("BossPanel/BossAddPatrol").Pressed += () => AddBossCueAtPlayhead(BossCueKind.Patrol);
+        GetNode<Button>("BossPanel/BossAddStay").Pressed += () => AddBossCueAtPlayhead(BossCueKind.Stay);
+        GetNode<Button>("BossPanel/BossAddMove").Pressed += () => AddBossCueAtPlayhead(BossCueKind.Move);
+        _bossDelete.Pressed += DeleteSelectedBossCue;
+        _bossCuePick.ItemSelected += _ => OnBossCuePicked();
+        _bossModePick.ItemSelected += _ => OnBossModeChanged();
+        _bossSpeed.ValueChanged += OnBossSpinChanged;
+        _bossTime.ValueChanged += OnBossSpinChanged;
+
         Visible = false;
         ResetStatusHint();
     }
@@ -440,9 +560,13 @@ public partial class ChartEditor : CanvasLayer
         _redo.Clear();
         _blockIdSerial = _music.Chart?.Blocks.Count ?? 0;
         _patternPanel.Visible = false;
+        _bossPanel.Visible = false;
         _editingPattern = null;
+        _selectedBossCue = -1;
+        _draggingBoss = false;
         RefreshPatternList();
         RefreshPatternEditorList();
+        RefreshBossPanelList();
         RefreshVersionList();
 
         // If the chart file changed on disk while the editor was closed, pick it up
@@ -634,6 +758,7 @@ public partial class ChartEditor : CanvasLayer
         _songLabel.Text = $"{chart.Name}   {chart.Notes.Count} notes   " +
                           $"{chart.Sections.Count} sections   {chart.Lyrics.Count} lyric lines";
 
+        SyncVisibleBlockLanes();
         RefreshTransport();
         RefreshFields(chart);
         _timeline.QueueRedraw();
@@ -723,6 +848,7 @@ public partial class ChartEditor : CanvasLayer
         public readonly List<ChartNote> Notes = new();
         public readonly List<ChartBlock> Blocks = new();
         public readonly List<ChartScript.Pattern> Patterns = new();
+        public readonly List<BossCue> BossCues = new();
     }
 
     private static ChartScript.Pattern CopyPattern(ChartScript.Pattern pattern)
@@ -778,6 +904,11 @@ public partial class ChartEditor : CanvasLayer
         foreach (ChartScript.Pattern pattern in chart.Patterns)
         {
             snapshot.Patterns.Add(CopyPattern(pattern));
+        }
+
+        foreach (BossCue cue in chart.BossCues)
+        {
+            snapshot.BossCues.Add(cue.Clone());
         }
 
         return snapshot;
@@ -843,15 +974,24 @@ public partial class ChartEditor : CanvasLayer
             chart.Patterns.Add(CopyPattern(pattern));
         }
 
+        chart.BossCues.Clear();
+
+        foreach (BossCue cue in snapshot.BossCues)
+        {
+            chart.BossCues.Add(cue.Clone());
+        }
+
         chart.Sort();
         _pickedNotes.Clear();
         _pickedBlocks.Clear();
         _selected = -1;
         _selectedBlock = -1;
+        _selectedBossCue = -1;
         _music.MarkChartEdited();
         _music.Player.Seek(Playhead);
         RefreshPatternList();
         RefreshPatternEditorList();
+        RefreshBossPanelList();
 
         if (_patternPanel.Visible)
         {
@@ -1609,6 +1749,7 @@ public partial class ChartEditor : CanvasLayer
     {
         _selected = -1;
         _selectedBlock = -1;
+        _selectedBossCue = -1;
         _pickedNotes.Clear();
         _pickedBlocks.Clear();
         _undo.Clear();
@@ -1617,6 +1758,7 @@ public partial class ChartEditor : CanvasLayer
         _music.Player.Seek(Playhead);
         RefreshPatternList();
         RefreshPatternEditorList();
+        RefreshBossPanelList();
 
         if (_patternPanel.Visible)
         {
@@ -1646,8 +1788,8 @@ public partial class ChartEditor : CanvasLayer
         foreach (string word in new[]
                  {
                      "pattern", "start", "default", "default2", "kick", "snare", "hat", "drum", "if", "else",
-                     "for", "while", "break", "continue", "sleep", "shot", "shot_aimed", "var", "set", "shoot",
-                     "wait", "repeat", "end", "step",
+                     "for", "while", "break", "continue", "sleep", "shot", "shot_aimed",
+                     "boss_move", "boss_stay", "boss_patrol", "var", "set", "shoot", "wait", "repeat", "end", "step",
                  })
         {
             hl.AddKeywordColor(word, new Color(1f, 0.55f, 0.75f));
@@ -1691,6 +1833,7 @@ public partial class ChartEditor : CanvasLayer
             return;
         }
 
+        _bossPanel.Visible = false;
         _patternPanel.Visible = true;
         RefreshPatternEditorList();
         LoadPatternIntoEditor();
@@ -1917,6 +2060,7 @@ public partial class ChartEditor : CanvasLayer
     private static readonly string[] CompletionFunctions =
     {
         "sin(", "cos(", "abs(", "min(", "max(", "rand(", "floor(", "ceil(", "round(", "sqrt(", "clamp(",
+        "boss_move(", "boss_stay(", "boss_patrol(",
     };
 
     private static readonly string[] CompletionVariables =
@@ -1982,6 +2126,270 @@ public partial class ChartEditor : CanvasLayer
         _patternCode.UpdateCodeCompletionOptions(true);
         _patternHint.Text = $"completions: {_patternCode.GetCodeCompletionOptions().Count} " +
                             "(Tab/Enter accept, arrows choose)";
+    }
+
+    // ---------------------------------------------------------------------
+    // Boss movement editing
+    // ---------------------------------------------------------------------
+
+    private BossCue? SelectedBossCue(Chart? chart = null)
+    {
+        chart ??= _music.Chart;
+
+        if (chart == null || _selectedBossCue < 0 || _selectedBossCue >= chart.BossCues.Count)
+        {
+            return null;
+        }
+
+        return chart.BossCues[_selectedBossCue];
+    }
+
+    private void OpenBossPanel()
+    {
+        if (_music.Chart == null)
+        {
+            return;
+        }
+
+        _patternPanel.Visible = false;
+        _editingPattern = null;
+        _bossPanel.Visible = true;
+        RefreshBossPanelList();
+    }
+
+    private void CloseBossPanel()
+    {
+        _bossPanel.Visible = false;
+        _timeline.QueueRedraw();
+        _gizmo.QueueRedraw();
+    }
+
+    private void RefreshBossPanelList()
+    {
+        Chart? chart = _music.Chart;
+        _bossCuePick.Clear();
+
+        if (chart == null)
+        {
+            _selectedBossCue = -1;
+            RefreshBossFields();
+            return;
+        }
+
+        if (_selectedBossCue >= chart.BossCues.Count)
+        {
+            _selectedBossCue = chart.BossCues.Count - 1;
+        }
+
+        for (int i = 0; i < chart.BossCues.Count; i++)
+        {
+            BossCue cue = chart.BossCues[i];
+            string label = cue.Kind switch
+            {
+                BossCueKind.Patrol => $"{i + 1}. {cue.Time:0.00}s PATROL",
+                BossCueKind.Stay => $"{i + 1}. {cue.Time:0.00}s STAY",
+                _ => $"{i + 1}. {cue.Time:0.00}s MOVE ({cue.X:0.00},{cue.Y:0.00}) s{cue.Speed:0.##}",
+            };
+
+            if (cue.Block.Length > 0)
+            {
+                label += " [block]";
+            }
+
+            _bossCuePick.AddItem(label);
+        }
+
+        if (_selectedBossCue >= 0 && _selectedBossCue < _bossCuePick.ItemCount)
+        {
+            _bossCuePick.Selected = _selectedBossCue;
+        }
+
+        RefreshBossFields();
+    }
+
+    private void RefreshBossFields()
+    {
+        BossCue? cue = SelectedBossCue();
+        _bindingBoss = true;
+        bool enabled = cue != null;
+        _bossModePick.Disabled = !enabled;
+        _bossSpeed.Editable = enabled && cue != null && cue.Kind == BossCueKind.Move;
+        _bossTime.Editable = enabled;
+        _bossDelete.Disabled = !enabled;
+
+        if (cue != null)
+        {
+            _bossModePick.Selected = cue.Kind switch
+            {
+                BossCueKind.Patrol => 0,
+                BossCueKind.Stay => 1,
+                _ => 2,
+            };
+            _bossSpeed.Value = cue.Speed;
+            _bossTime.Value = cue.Time;
+        }
+
+        _bindingBoss = false;
+    }
+
+    private void OnBossCuePicked()
+    {
+        if (_bindingBoss)
+        {
+            return;
+        }
+
+        _selectedBossCue = _bossCuePick.Selected;
+        _selected = -1;
+        _selectedBlock = -1;
+        _pickedNotes.Clear();
+        _pickedBlocks.Clear();
+        RefreshBossFields();
+        _timeline.QueueRedraw();
+        _gizmo.QueueRedraw();
+    }
+
+    private void OnBossModeChanged()
+    {
+        if (_bindingBoss)
+        {
+            return;
+        }
+
+        Chart? chart = _music.Chart;
+        BossCue? cue = SelectedBossCue(chart);
+
+        if (chart == null || cue == null)
+        {
+            return;
+        }
+
+        BossCueKind kind = _bossModePick.Selected switch
+        {
+            0 => BossCueKind.Patrol,
+            1 => BossCueKind.Stay,
+            _ => BossCueKind.Move,
+        };
+
+        if (cue.Kind == kind)
+        {
+            return;
+        }
+
+        PushUndo();
+        cue.Kind = kind;
+        cue.Block = string.Empty;
+        MarkBossEdited();
+    }
+
+    private void OnBossSpinChanged(double value)
+    {
+        if (_bindingBoss)
+        {
+            return;
+        }
+
+        Chart? chart = _music.Chart;
+        BossCue? cue = SelectedBossCue(chart);
+
+        if (chart == null || cue == null)
+        {
+            return;
+        }
+
+        PushUndo();
+        cue.Time = Math.Max(0f, (float)_bossTime.Value);
+        cue.Speed = Math.Max(0f, (float)_bossSpeed.Value);
+        cue.Block = string.Empty;
+        chart.Sort();
+        _selectedBossCue = chart.BossCues.IndexOf(cue);
+        MarkBossEdited();
+    }
+
+    private void AddBossCueAtPlayhead(BossCueKind kind)
+    {
+        Chart? chart = _music.Chart;
+
+        if (chart == null)
+        {
+            return;
+        }
+
+        PushUndo();
+        Cx current = BossTrack.Evaluate(chart.BossCues, Playhead);
+        var cue = new BossCue
+        {
+            Time = Math.Max(0f, Playhead),
+            Kind = kind,
+            X = Math.Clamp((float)(current.X / Constants.ViewportW), 0f, 1f),
+            Y = Math.Clamp((float)(current.Y / Constants.ViewportH), 0f, 1f),
+            Speed = BossTrack.DefaultSpeed,
+            Block = string.Empty,
+        };
+
+        chart.BossCues.Add(cue);
+        chart.Sort();
+        _selectedBossCue = chart.BossCues.IndexOf(cue);
+        _selected = -1;
+        _selectedBlock = -1;
+        _pickedNotes.Clear();
+        _pickedBlocks.Clear();
+        MarkBossEdited();
+        SetStatus($"boss {kind.ToString().ToLowerInvariant()} cue at {cue.Time:0.00}s - drag its marker on the playfield");
+    }
+
+    private void DeleteSelectedBossCue()
+    {
+        Chart? chart = _music.Chart;
+        BossCue? cue = SelectedBossCue(chart);
+
+        if (chart == null || cue == null)
+        {
+            return;
+        }
+
+        PushUndo();
+        chart.BossCues.Remove(cue);
+        _selectedBossCue = -1;
+        MarkBossEdited();
+        SetStatus("boss cue deleted");
+    }
+
+    private void MarkBossEdited()
+    {
+        Chart? chart = _music.Chart;
+
+        if (chart == null)
+        {
+            return;
+        }
+
+        chart.Sort();
+        _music.MarkChartEdited();
+        _music.Player.Seek(Playhead);
+        RefreshBossPanelList();
+        RefreshAll();
+        _timeline.QueueRedraw();
+        _gizmo.QueueRedraw();
+    }
+
+    private int BossCueAt(Chart chart, float x)
+    {
+        int best = -1;
+        float bestDistance = 7f;
+
+        for (int i = 0; i < chart.BossCues.Count; i++)
+        {
+            float distance = MathF.Abs(XAt(chart.BossCues[i].Time) - x);
+
+            if (distance <= bestDistance)
+            {
+                bestDistance = distance;
+                best = i;
+            }
+        }
+
+        return best;
     }
 
     private void SetStatus(string text)
@@ -2051,16 +2459,44 @@ public partial class ChartEditor : CanvasLayer
                 float px = button.Position.X;
                 float py = button.Position.Y;
 
-                // Block lanes: pick a block, grab an edge to resize or its body to move.
-                if (py >= BlockTop && py < BlockTop + BlockLanes * BlockHeight)
+                // Boss lane: click a boss-movement cue to select it for the gizmo/panel.
+                if (py >= BossLaneTop && py < BossLaneBottom)
                 {
-                    int lane = (int)((py - BlockTop) / BlockHeight);
+                    int bossHit = BossCueAt(chart, px);
+
+                    if (bossHit >= 0)
+                    {
+                        _selectedBossCue = bossHit;
+                        _selected = -1;
+                        _selectedBlock = -1;
+                        _pickedNotes.Clear();
+                        _pickedBlocks.Clear();
+                        _draggingMarker = false;
+                        _draggingTimeline = false;
+                        RefreshBossPanelList();
+                        SetStatus($"boss cue {bossHit + 1}: {chart.BossCues[bossHit].Kind} at {chart.BossCues[bossHit].Time:0.00}s");
+                        _timeline.QueueRedraw();
+                        _gizmo.QueueRedraw();
+                        return;
+                    }
+                }
+
+                // Block lanes: pick a block, grab an edge to resize or its body to move.
+                if (py >= BlockTop && py < BlockAreaBottom)
+                {
+                    int lane = LaneAtY(py);
                     int hit = BlockAt(chart, lane, px, out bool leftEdge, out bool rightEdge);
 
                     if (hit >= 0)
                     {
+                        _selectedBossCue = -1;
+                        RefreshBossFields();
+
                         if (button.ShiftPressed)
                         {
+                            // Fold the currently selected note/block into the multi-selection
+                            // first, so shift-clicking another block keeps the old one selected.
+                            FoldSelectionIntoPicks(chart);
                             ChartBlock picked = chart.Blocks[hit];
 
                             if (!_pickedBlocks.Add(picked))
@@ -2068,9 +2504,9 @@ public partial class ChartEditor : CanvasLayer
                                 _pickedBlocks.Remove(picked);
                             }
 
-                            _selectedBlock = hit;
+                            _selectedBlock = _pickedBlocks.Contains(picked) ? hit : -1;
                             _selected = -1;
-                            SetStatus($"{_pickedBlocks.Count} block(s) picked");
+                            SetStatus($"{_pickedNotes.Count} note(s), {_pickedBlocks.Count} block(s) picked");
                             _timeline.QueueRedraw();
                             return;
                         }
@@ -2088,7 +2524,7 @@ public partial class ChartEditor : CanvasLayer
                         _draggingTimeline = false;
                         _draggingMarker = false;
                         SetStatus($"block '{chart.Blocks[hit].Pattern}' {chart.Blocks[hit].Start:0.00}" +
-                                  $"-{chart.Blocks[hit].End:0.00}s, lane {hit switch { _ => lane }}");
+                                  $"-{chart.Blocks[hit].End:0.00}s, lane {lane + 1}");
                         _timeline.QueueRedraw();
                         return;
                     }
@@ -2106,8 +2542,12 @@ public partial class ChartEditor : CanvasLayer
 
                     if (marker >= 0)
                     {
+                        _selectedBossCue = -1;
+                        RefreshBossFields();
+
                         if (button.ShiftPressed)
                         {
+                            FoldSelectionIntoPicks(chart);
                             ChartNote picked = chart.Notes[marker];
 
                             if (!_pickedNotes.Add(picked))
@@ -2115,8 +2555,9 @@ public partial class ChartEditor : CanvasLayer
                                 _pickedNotes.Remove(picked);
                             }
 
-                            _selected = marker;
-                            SetStatus($"{_pickedNotes.Count} note(s) picked (shift-click more)");
+                            _selected = _pickedNotes.Contains(picked) ? marker : AnyPickedNoteIndex(chart);
+                            _selectedBlock = -1;
+                            SetStatus($"{_pickedNotes.Count} note(s), {_pickedBlocks.Count} block(s) picked");
                             _timeline.QueueRedraw();
                             return;
                         }
@@ -2124,6 +2565,7 @@ public partial class ChartEditor : CanvasLayer
                         _pickedNotes.Clear();
                         _pickedBlocks.Clear();
                         _selected = marker;
+                        _selectedBlock = -1;
                         PushUndo();
                         _draggingMarker = true;
                         _draggingTimeline = false;
@@ -2177,12 +2619,23 @@ public partial class ChartEditor : CanvasLayer
                     block.End = block.Start + length;
 
                     // Dragging the body up or down moves the block to another lane.
-                    int lane = Math.Clamp((int)((motion.Position.Y - BlockTop) / BlockHeight), 0, BlockLanes - 1);
+                    // Past lane 4 the extra lanes (5..12) are revealed as the pointer
+                    // goes down; they stay visible for the rest of the drag.
+                    int lane = LaneAtY(motion.Position.Y);
+
+                    if (lane >= _visibleBlockLanes)
+                    {
+                        _visibleBlockLanes = Math.Min(MaxBlockLanes, lane + 1);
+                    }
 
                     if (lane != block.Lane)
                     {
                         block.Lane = lane;
-                        SetStatus($"'{block.Pattern}' -> lane {lane}  {block.Start:0.00}-{block.End:0.00}s");
+                        SetStatus($"'{block.Pattern}' -> lane {lane + 1}  {block.Start:0.00}-{block.End:0.00}s");
+                        _timeline.QueueRedraw();
+                    }
+                    else if (ExtraLanesShown)
+                    {
                         _timeline.QueueRedraw();
                     }
                 }
@@ -2210,11 +2663,25 @@ public partial class ChartEditor : CanvasLayer
         }
     }
 
-    /// <summary>Topmost block under a click in a lane, plus which edge was grabbed.</summary>
+    /// <summary>
+    /// Block under a click in a lane, plus which edge was grabbed. The currently
+    /// selected block wins over every other block; picked blocks come next, then the
+    /// topmost block in drawing order.
+    /// </summary>
     private int BlockAt(Chart chart, int lane, float x, out bool leftEdge, out bool rightEdge)
     {
         leftEdge = false;
         rightEdge = false;
+
+        int chosen = -1;
+        bool chosenLeft = false;
+        bool chosenRight = false;
+        int pickedHit = -1;
+        bool pickedLeft = false;
+        bool pickedRight = false;
+        int topHit = -1;
+        bool topLeft = false;
+        bool topRight = false;
 
         for (int i = chart.Blocks.Count - 1; i >= 0; i--)
         {
@@ -2233,9 +2700,76 @@ public partial class ChartEditor : CanvasLayer
                 continue;
             }
 
-            leftEdge = MathF.Abs(x - x0) <= 6f;
-            rightEdge = MathF.Abs(x - x1) <= 6f;
-            return i;
+            bool left = MathF.Abs(x - x0) <= 6f;
+            bool right = MathF.Abs(x - x1) <= 6f;
+
+            if (topHit < 0)
+            {
+                topHit = i;
+                topLeft = left;
+                topRight = right;
+            }
+
+            if (i == _selectedBlock)
+            {
+                chosen = i;
+                chosenLeft = left;
+                chosenRight = right;
+                break;
+            }
+
+            if (pickedHit < 0 && _pickedBlocks.Contains(block))
+            {
+                pickedHit = i;
+                pickedLeft = left;
+                pickedRight = right;
+            }
+        }
+
+        if (chosen < 0 && pickedHit >= 0)
+        {
+            chosen = pickedHit;
+            chosenLeft = pickedLeft;
+            chosenRight = pickedRight;
+        }
+
+        if (chosen < 0 && topHit >= 0)
+        {
+            chosen = topHit;
+            chosenLeft = topLeft;
+            chosenRight = topRight;
+        }
+
+        leftEdge = chosenLeft;
+        rightEdge = chosenRight;
+        return chosen;
+    }
+
+    /// <summary>Adds the single-selection note/block to the shift-picked sets and clears the singles.</summary>
+    private void FoldSelectionIntoPicks(Chart chart)
+    {
+        if (_selected >= 0 && _selected < chart.Notes.Count)
+        {
+            _pickedNotes.Add(chart.Notes[_selected]);
+        }
+
+        if (_selectedBlock >= 0 && _selectedBlock < chart.Blocks.Count)
+        {
+            _pickedBlocks.Add(chart.Blocks[_selectedBlock]);
+        }
+
+        _selected = -1;
+        _selectedBlock = -1;
+    }
+
+    private int AnyPickedNoteIndex(Chart chart)
+    {
+        for (int i = 0; i < chart.Notes.Count; i++)
+        {
+            if (_pickedNotes.Contains(chart.Notes[i]))
+            {
+                return i;
+            }
         }
 
         return -1;
@@ -2277,7 +2811,10 @@ public partial class ChartEditor : CanvasLayer
         }
 
         string name = _patternPick.GetItemText(Math.Max(0, _patternPick.Selected));
-        float start = Math.Max(0f, chart.Quantise(Playhead, 1f));
+
+        // Start exactly at the play head (quantising to the beat grid moved it away
+        // from where the user clicked / selected).
+        float start = Math.Max(0f, Playhead);
 
         // Keep the selected block's lane, otherwise take the first lane free here.
         float length = Math.Max(2f, chart.BeatSeconds * 8f);
@@ -2288,7 +2825,7 @@ public partial class ChartEditor : CanvasLayer
         int lane = 0;
         float bestEnd = float.MaxValue;
 
-        for (int candidate = 0; candidate < BlockLanes; candidate++)
+        for (int candidate = 0; candidate < MaxBlockLanes; candidate++)
         {
             float laneEnd = 0f;
 
@@ -2334,7 +2871,8 @@ public partial class ChartEditor : CanvasLayer
         _music.MarkChartEdited();
         _music.Player.Seek(Playhead);
         _selectedBlock = chart.Blocks.Count - 1;
-        SetStatus($"added '{name}' {created.Start:0.00}-{created.End:0.00}s on lane {lane}");
+        SyncVisibleBlockLanes();
+        SetStatus($"added '{name}' {created.Start:0.00}-{created.End:0.00}s on lane {lane + 1}");
         _timeline.QueueRedraw();
     }
 
@@ -2350,15 +2888,46 @@ public partial class ChartEditor : CanvasLayer
         chart.Sort();
         _music.MarkChartEdited();
         _music.Player.Seek(Playhead);
-        SetStatus($"block '{block.Pattern}' now {block.Start:0.00}-{block.End:0.00}s on lane {block.Lane} " +
-                  $"({block.End - block.Start:0.00}s)");
         _blockDragIndex = -1;
+        SyncVisibleBlockLanes();
+        SetStatus($"block '{block.Pattern}' now {block.Start:0.00}-{block.End:0.00}s on lane {block.Lane + 1} " +
+                  $"({block.End - block.Start:0.00}s)");
         _timeline.QueueRedraw();
+    }
+
+    /// <summary>
+    /// Shows 4 lanes by default, or enough lanes to include the highest lane in use
+    /// (up to 12). During a block drag expansion is driven by the mouse position.
+    /// </summary>
+    private void SyncVisibleBlockLanes()
+    {
+        if (_blockDragIndex >= 0)
+        {
+            return;
+        }
+
+        int lanes = DefaultBlockLanes;
+        Chart? chart = _music.Chart;
+
+        if (chart != null)
+        {
+            foreach (ChartBlock block in chart.Blocks)
+            {
+                if (block.Lane >= DefaultBlockLanes)
+                {
+                    lanes = Math.Max(lanes, block.Lane + 1);
+                }
+            }
+        }
+
+        _visibleBlockLanes = Math.Clamp(lanes, DefaultBlockLanes, MaxBlockLanes);
     }
 
     private void RefreshAll()
     {
         Chart? chart = _music.Chart;
+
+        SyncVisibleBlockLanes();
 
         if (chart != null)
         {
@@ -2409,24 +2978,28 @@ public partial class ChartEditor : CanvasLayer
         _timeline.DrawRect(new Rect2(0, 0, width, RulerBottom), new Color(0.10f, 0.15f, 0.24f, 0.95f));
         _timeline.DrawRect(new Rect2(0, RulerBottom, width, NoteBottom - RulerBottom),
             new Color(0.035f, 0.05f, 0.085f, 0.95f));
-        _timeline.DrawRect(new Rect2(0, NoteBottom, width, BlockTop - NoteBottom),
-            new Color(0.05f, 0.06f, 0.10f, 0.95f));
-        _timeline.DrawRect(new Rect2(0, BlockTop, width, BlockLanes * BlockHeight),
+        _timeline.DrawRect(new Rect2(0, NoteBottom, width, BossLaneTop - NoteBottom),
+            new Color(0.04f, 0.045f, 0.07f, 0.95f));
+        _timeline.DrawRect(new Rect2(0, BossLaneTop, width, BossLaneBottom - BossLaneTop),
+            new Color(0.065f, 0.045f, 0.08f, 0.95f));
+        _timeline.DrawRect(new Rect2(0, BossLaneBottom, width, BlockTop - BossLaneBottom),
+            new Color(0.04f, 0.045f, 0.07f, 0.95f));
+        _timeline.DrawRect(new Rect2(0, BlockTop, width, BlockAreaBottom - BlockTop),
             new Color(0.045f, 0.055f, 0.09f, 0.95f));
         _timeline.DrawRect(new Rect2(0, SpecTop, width, SpecBottom - SpecTop),
             new Color(0.015f, 0.02f, 0.04f, 0.98f));
         _timeline.DrawRect(new Rect2(0, LyricTop, width, LyricBottom - LyricTop),
             new Color(0.03f, 0.035f, 0.06f, 0.95f));
 
-        for (int lane = 1; lane < BlockLanes; lane++)
+        for (int lane = 1; lane < _visibleBlockLanes; lane++)
         {
-            float y = BlockTop + lane * BlockHeight;
+            float y = LaneTop(lane);
             _timeline.DrawLine(new Vector2(0, y), new Vector2(width, y),
                 new Color(0.35f, 0.45f, 0.6f, 0.18f), 1f);
         }
 
         // Beat grid across the note and block lanes.
-        float gridBottom = BlockTop + BlockLanes * BlockHeight;
+        float gridBottom = BlockAreaBottom;
         float step = chart.BeatSeconds * 0.25f;
         float first = MathF.Floor(start / step) * step;
 
@@ -2478,6 +3051,34 @@ public partial class ChartEditor : CanvasLayer
                 HorizontalAlignment.Left, -1, 8, new Color(1f, 0.85f, 0.5f, 0.8f));
         }
 
+        // Boss-movement cues: a marker in the thin boss lane under the note ticks.
+        _timeline.DrawString(font, new Vector2(2f, BossLaneTop + 7.5f), "boss",
+            HorizontalAlignment.Left, -1, 7, new Color(0.72f, 0.6f, 0.9f, 0.45f));
+
+        for (int i = 0; i < chart.BossCues.Count; i++)
+        {
+            BossCue cue = chart.BossCues[i];
+            float x = XAt(cue.Time);
+
+            if (x < -4f || x > width + 4f)
+            {
+                continue;
+            }
+
+            Color cueColour = cue.Kind switch
+            {
+                BossCueKind.Patrol => new Color(0.72f, 0.52f, 1f, 0.95f),
+                BossCueKind.Stay => new Color(0.4f, 0.92f, 0.82f, 0.95f),
+                _ => new Color(1f, 0.82f, 0.35f, 0.95f),
+            };
+
+            bool selectedCue = i == _selectedBossCue;
+            _timeline.DrawLine(new Vector2(x, BossLaneTop + 1f), new Vector2(x, BossLaneBottom - 1f),
+                selectedCue ? Colors.White : cueColour, selectedCue ? 2.2f : 1.3f);
+            _timeline.DrawCircle(new Vector2(x, (BossLaneTop + BossLaneBottom) * 0.5f),
+                selectedCue ? 3.6f : 2.6f, cueColour);
+        }
+
         // Note ticks.
         float laneTop = NoteTop + 2f;
         float laneBottom = NoteBottom - 3f;
@@ -2520,7 +3121,7 @@ public partial class ChartEditor : CanvasLayer
         {
             ChartBlock block = chart.Blocks[i];
 
-            if (block.Lane < 0 || block.Lane >= BlockLanes)
+            if (block.Lane < 0 || block.Lane >= _visibleBlockLanes)
             {
                 continue;
             }
@@ -2536,8 +3137,9 @@ public partial class ChartEditor : CanvasLayer
             x0 = MathF.Max(x0, 0f);
             x1 = MathF.Min(x1, width);
 
-            float y = BlockTop + block.Lane * BlockHeight + 3f;
-            float h = BlockHeight - 6f;
+            bool extraLane = block.Lane >= DefaultBlockLanes;
+            float y = LaneTop(block.Lane) + (extraLane ? 1f : 3f);
+            float h = LaneHeight(block.Lane) - (extraLane ? 2f : 6f);
             Color colour = BlockColour(block.Pattern);
 
             _timeline.DrawRect(new Rect2(x0, y, MathF.Max(3f, x1 - x0), h), colour);
@@ -2552,15 +3154,16 @@ public partial class ChartEditor : CanvasLayer
 
             if (x1 - x0 > 12f)
             {
-                _timeline.DrawString(font, new Vector2(x0 + 4f, y + h * 0.72f), block.Pattern,
-                    HorizontalAlignment.Left, x1 - x0 - 6f, 9, new Color(1f, 1f, 1f, 0.9f));
+                _timeline.DrawString(font, new Vector2(x0 + 4f, y + h * (extraLane ? 0.8f : 0.72f)),
+                    block.Pattern, HorizontalAlignment.Left, x1 - x0 - 6f, extraLane ? 7 : 9,
+                    new Color(1f, 1f, 1f, 0.9f));
             }
         }
 
         // Detected drum onsets in the thin strip between the block lanes and the
         // spectrogram: K orange, S pink, H teal, O grey. Pattern scripts can sync to
         // them with `repeat drums=K,S for=len`.
-        float drumY = BlockTop + BlockLanes * BlockHeight + 1.5f;
+        float drumY = BlockAreaBottom + 1f;
 
         foreach ((float time, string kind) in chart.Drums)
         {
@@ -2578,7 +3181,7 @@ public partial class ChartEditor : CanvasLayer
                 _ => new Color(0.65f, 0.7f, 0.8f, 0.6f),
             };
 
-            _timeline.DrawRect(new Rect2(x - 1f, drumY, 2f, 5f), drumColour);
+            _timeline.DrawRect(new Rect2(x - 1f, drumY, 2f, 4f), drumColour);
         }
 
         DrawSpectrum(start, end);
@@ -2670,24 +3273,41 @@ public partial class ChartEditor : CanvasLayer
     /// <summary>Position dot + direction arrow for the selected note, dragged by mouse.</summary>
     private void DrawGizmo(Chart chart)
     {
-        if (SelectedNote(chart) is not { } note)
+        if (SelectedNote(chart) is { } note)
+        {
+            // Local space of the gizmo control, which sits at the playfield origin.
+            Vector2 centre = new(note.X * FieldSize.X, note.Y * FieldSize.Y);
+            Vector2 tip = centre + new Vector2(MathF.Cos(note.Angle), MathF.Sin(note.Angle)) * 44f;
+
+            var accent = new Color(1f, 0.95f, 0.55f, 0.95f);
+
+            _gizmo.DrawArc(centre, 13f, 0f, MathF.Tau, 28, accent, 1.5f, true);
+            _gizmo.DrawCircle(centre, 4.5f, accent);
+            _gizmo.DrawLine(centre, tip, accent, 2f);
+            _gizmo.DrawLine(tip, tip + new Vector2(MathF.Cos(note.Angle + 2.6f), MathF.Sin(note.Angle + 2.6f)) * 9f,
+                accent, 2f);
+            _gizmo.DrawLine(tip, tip + new Vector2(MathF.Cos(note.Angle - 2.6f), MathF.Sin(note.Angle - 2.6f)) * 9f,
+                accent, 2f);
+            return;
+        }
+
+        if (SelectedBossCue(chart) is not { } cue)
         {
             return;
         }
 
-        // Local space of the gizmo control, which sits at the playfield origin.
-        Vector2 centre = new(note.X * FieldSize.X, note.Y * FieldSize.Y);
-        Vector2 tip = centre + new Vector2(MathF.Cos(note.Angle), MathF.Sin(note.Angle)) * 44f;
+        Vector2 bossCentre = new(cue.X * FieldSize.X, cue.Y * FieldSize.Y);
+        Color bossAccent = cue.Kind switch
+        {
+            BossCueKind.Patrol => new Color(0.72f, 0.52f, 1f, 0.95f),
+            BossCueKind.Stay => new Color(0.4f, 0.92f, 0.82f, 0.95f),
+            _ => new Color(1f, 0.82f, 0.35f, 0.95f),
+        };
 
-        var accent = new Color(1f, 0.95f, 0.55f, 0.95f);
-
-        _gizmo.DrawArc(centre, 13f, 0f, MathF.Tau, 28, accent, 1.5f, true);
-        _gizmo.DrawCircle(centre, 4.5f, accent);
-        _gizmo.DrawLine(centre, tip, accent, 2f);
-        _gizmo.DrawLine(tip, tip + new Vector2(MathF.Cos(note.Angle + 2.6f), MathF.Sin(note.Angle + 2.6f)) * 9f,
-            accent, 2f);
-        _gizmo.DrawLine(tip, tip + new Vector2(MathF.Cos(note.Angle - 2.6f), MathF.Sin(note.Angle - 2.6f)) * 9f,
-            accent, 2f);
+        _gizmo.DrawArc(bossCentre, 14f, 0f, MathF.Tau, 28, bossAccent, 2f, true);
+        _gizmo.DrawLine(bossCentre + new Vector2(-9f, 0f), bossCentre + new Vector2(9f, 0f), bossAccent, 1.5f);
+        _gizmo.DrawLine(bossCentre + new Vector2(0f, -9f), bossCentre + new Vector2(0f, 9f), bossAccent, 1.5f);
+        _gizmo.DrawCircle(bossCentre, 5f, bossAccent);
     }
 
     /// <summary>
@@ -2774,6 +3394,10 @@ public partial class ChartEditor : CanvasLayer
                     {
                         ClosePatternPanel();
                     }
+                    else if (_bossPanel.Visible)
+                    {
+                        CloseBossPanel();
+                    }
                     else
                     {
                         Close();
@@ -2814,16 +3438,49 @@ public partial class ChartEditor : CanvasLayer
                     GetViewport().SetInputAsHandled();
                 }
             }
+            else if (button.Pressed && SelectedBossCue(chart) is { } cue)
+            {
+                Vector2 centre = FieldOrigin + new Vector2(cue.X * FieldSize.X, cue.Y * FieldSize.Y);
+
+                if (button.Position.DistanceTo(centre) <= 18f)
+                {
+                    _draggingBoss = true;
+                    PushUndo();
+                    cue.Block = string.Empty;
+                    _music.MarkChartEdited();
+                    GetViewport().SetInputAsHandled();
+                }
+            }
             else
             {
                 _draggingDot = false;
                 _draggingArrow = false;
+                _draggingBoss = false;
             }
 
             return;
         }
 
-        if (@event is not InputEventMouseMotion || SelectedNote(chart) is not { } dragged)
+        if (@event is not InputEventMouseMotion motion)
+        {
+            return;
+        }
+
+        if (_draggingBoss && SelectedBossCue(chart) is { } bossCue)
+        {
+            bossCue.X = Math.Clamp((motion.Position.X - FieldOrigin.X) / FieldSize.X, 0f, 1f);
+            bossCue.Y = Math.Clamp((motion.Position.Y - FieldOrigin.Y) / FieldSize.Y, 0f, 1f);
+            bossCue.Block = string.Empty;
+            _music.MarkChartEdited();
+            _music.Player.Seek(Playhead);
+            RefreshBossPanelList();
+            _timeline.QueueRedraw();
+            _gizmo.QueueRedraw();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+
+        if (SelectedNote(chart) is not { } dragged)
         {
             return;
         }

@@ -53,14 +53,31 @@ public partial class ResultScreen : Control
         _song.Text = result.Song;
         _score.Text = result.Score.ToString("N0", n);
 
-        string penalty = result.HitPenalty > 0 ? "-" + result.HitPenalty.ToString("N0", n) : "0";
+        string hitPenalty = result.HitPenalty > 0 ? "-" + result.HitPenalty.ToString("N0", n) : "0";
+        string continuePenalty = result.ContinuePenalty > 0 ? "-" + result.ContinuePenalty.ToString("N0", n) : "0";
+        string perfection = result.PerfectionBonus > 0 ? "+" + result.PerfectionBonus.ToString("N0", n) : "0";
+        string perfectNote = result.PerfectionBonus > 0
+            ? "  (0 bombs, 0 hits!)"
+            : (result.BombsUsed == 0 && result.Hits > 0
+                ? "  (no bombs, but took hits)"
+                : (result.BombsUsed > 0 && result.Hits == 0
+                    ? "  (no hits, but used bombs)"
+                    : "  (used " + result.BombsUsed.ToString(n) + " bomb(s), " + result.Hits.ToString(n) + " hit(s))"));
 
         _stats.Text =
-            "damage   " + result.DamagePoints.ToString("N0", n) + "\n" +
-            "hits     " + result.Hits.ToString(n) + "   (" + penalty + ")\n" +
-            "graze    " + result.GrazeCount.ToString(n) + "   (+" + result.Graze.ToString("N0", n) + ")\n" +
-            "breaks   " + result.Breaks.ToString(n) + "\n" +
-            "damage/s " + result.DamagePerSecond.ToString("N0", n);
+            "SCORE BREAKDOWN\n" +
+            "  damage dealt    +" + result.DamagePoints.ToString("N0", n) + "\n" +
+            "  graze           +" + result.Graze.ToString("N0", n) +
+            "   (" + result.GrazeCount.ToString(n) + " grazes)\n" +
+            "  kills / breaks  +" + result.Bonus.ToString("N0", n) + "\n" +
+            "  hit penalties   " + hitPenalty +
+            "   (damage taken: " + result.Hits.ToString(n) + " hit" + (result.Hits == 1 ? "" : "s") + ")\n" +
+            "  continue fees   " + continuePenalty +
+            "   (" + result.Continues.ToString(n) + " continue" + (result.Continues == 1 ? "" : "s") + ")\n" +
+            "  perfect bonus   " + perfection + perfectNote + "\n" +
+            "  --------------------------------------------\n" +
+            "  FINAL SCORE     " + result.Score.ToString("N0", n) + "\n" +
+            "  " + result.Breaks.ToString(n) + " breaks    " + result.DamagePerSecond.ToString("N0", n) + " damage/s";
 
         _library = new SongLibrary();
         _next.Disabled = _library.Count < 2;
