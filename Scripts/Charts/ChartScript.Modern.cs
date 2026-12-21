@@ -36,8 +36,16 @@ namespace SoundOfBullets.Charts;
 /// <c>break</c>, <c>continue</c>. Functions: <c>shot(from, angle, named...)</c>,
 /// <c>shot_aimed(from, target, named...)</c>, <c>sleep seconds</c>. Named arguments
 /// include color, size, sprite, speed, form, count, spread, gap, offset, x, y,
-/// curve, turn, life, width, warn. Existing variables: <c>len</c>, <c>start</c>,
-/// <c>end</c>, <c>time</c>, <c>beat</c>, <c>color</c>, <c>size</c>, <c>speed</c>.
+/// curve, turn, life, width, warn. Built-in variables: <c>len</c> (block length),
+/// <c>start</c>/<c>end</c> (block bounds in chart time), <c>time</c> (seconds since
+/// the chart/song started playing, absolute chart time - e.g.
+/// <c>a += 10.6+sin(time/6)*6</c>), <c>beat</c> (beats since the block start),
+/// <c>color</c>, <c>size</c>, <c>speed</c>.
+/// Bullet motion scripts: <c>shot(..., motion=motion(move(0.25), speed(0.1, 1.0),
+/// move()))</c>. Segments: <c>move([s])</c>, <c>speed(factor[, s])</c>,
+/// <c>stop([s])</c>, <c>hold()</c> (wait for <c>release(name)</c> on bullets with
+/// <c>group=name</c>), <c>turn(deg[, s[, factor]])</c> and
+/// <c>curve(deg, s[, factor])</c>.
 /// If a pattern has no <c>default</c> and no <c>start</c>, its statements loop as
 /// the default.</para>
 /// </summary>
@@ -1164,6 +1172,7 @@ public static partial class ChartScript
         Percent,
         Pixels,
         BossOffset,
+        PlayerOffset,
     }
 
     private readonly struct MValue
@@ -1173,25 +1182,40 @@ public static partial class ChartScript
         private readonly MVecKind _vec;
         private readonly double _vx;
         private readonly double _vy;
+        private readonly object? _obj;
 
-        private MValue(double num, string? text, MVecKind vec = MVecKind.None, double vx = 0, double vy = 0)
+        private MValue(double num, string? text, MVecKind vec = MVecKind.None, double vx = 0, double vy = 0,
+            object? obj = null)
         {
             _num = num;
             _text = text;
             _vec = vec;
             _vx = vx;
             _vy = vy;
+            _obj = obj;
         }
 
         public bool IsText => _text != null;
 
         public bool IsVector => _vec != MVecKind.None;
 
+        public bool IsObject => _obj != null;
+
+        public bool IsMotionSegment => _obj is BulletMotionSegment;
+
+        public bool IsMotion => _obj is BulletMotion;
+
+        public BulletMotionSegment? SegmentObj => _obj as BulletMotionSegment;
+
+        public BulletMotion? MotionObj => _obj as BulletMotion;
+
         public bool IsPercentVector => _vec == MVecKind.Percent;
 
         public bool IsPixelVector => _vec == MVecKind.Pixels;
 
         public bool IsBossOffset => _vec == MVecKind.BossOffset;
+
+        public bool IsPlayerOffset => _vec == MVecKind.PlayerOffset;
 
         public double VecX => _vx;
 
@@ -1201,7 +1225,7 @@ public static partial class ChartScript
         {
             get
             {
-                if (IsVector)
+                if (IsVector || _obj != null)
                 {
                     return 0.0;
                 }
@@ -1219,9 +1243,10 @@ public static partial class ChartScript
 
         public string AsText => IsVector
             ? Fmt(_vx) + "," + Fmt(_vy)
-            : (_text ?? _num.ToString("0.######", CultureInfo.InvariantCulture));
+            : (_obj != null ? "motion" : (_text ?? _num.ToString("0.######", CultureInfo.InvariantCulture)));
 
-        public bool Truthy => _text != null ? _text.Length > 0 : (IsVector ? true : Math.Abs(_num) > 1e-9);
+        public bool Truthy => _obj != null ? true
+            : (_text != null ? _text.Length > 0 : (IsVector ? true : Math.Abs(_num) > 1e-9));
 
         public static MValue Of(double value) => new(value, null);
 
@@ -1232,6 +1257,10 @@ public static partial class ChartScript
         public static MValue OfPixels(double x, double y) => new(0, null, MVecKind.Pixels, x, y);
 
         public static MValue OfBossOffset(double x, double y) => new(0, null, MVecKind.BossOffset, x, y);
+
+        public static MValue OfPlayerOffset(double x, double y) => new(0, null, MVecKind.PlayerOffset, x, y);
+
+        public static MValue OfObject(object value) => new(0, null, MVecKind.None, 0, 0, value);
     }
 
     private sealed class ModernContext
@@ -1240,6 +1269,14 @@ public static partial class ChartScript
         public required ChartBlock Block;
         public required Pattern Pattern;
         public readonly Dictionary<string, MValue> Env = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// Per-coroutine local variables for the runner currently executing: loop
+        /// counters and variables first created inside a default are independent
+        /// between concurrent defaults; variables defined in start/top-level stay
+        /// shared in <see cref="Env"/>.
+        /// </summary>
+        public Dictionary<string, MValue>? Locals;
         public double Now;
         public int Steps;
         public long Order;
@@ -1257,6 +1294,11 @@ public static partial class ChartScript
 
             case MName name:
             {
+                if (ctx.Locals != null && ctx.Locals.TryGetValue(name.Name, out MValue local))
+                {
+                    return local;
+                }
+
                 if (ctx.Env.TryGetValue(name.Name, out MValue found))
                 {
                     return found;
@@ -1479,6 +1521,20 @@ public static partial class ChartScript
             return true;
         }
 
+        if (l.IsText && l.AsText.Equals("player", StringComparison.OrdinalIgnoreCase) && r.IsVector)
+        {
+            (double rx, double ry) = ToPixels(r);
+            result = MValue.OfPlayerOffset(sign * rx, sign * ry);
+            return true;
+        }
+
+        if (l.IsPlayerOffset && r.IsVector)
+        {
+            (double rx, double ry) = ToPixels(r);
+            result = MValue.OfPlayerOffset(l.VecX + sign * rx, l.VecY + sign * ry);
+            return true;
+        }
+
         if (l.IsPixelVector && r.IsPixelVector)
         {
             result = MValue.OfPixels(l.VecX + sign * r.VecX, l.VecY + sign * r.VecY);
@@ -1502,6 +1558,7 @@ public static partial class ChartScript
         {
             var positional = new List<MValue>();
             var named = new Dictionary<string, MValue>(StringComparer.OrdinalIgnoreCase);
+            MExpr? motionExpr = null;
 
             foreach (MExpr arg in call.Positional)
             {
@@ -1510,10 +1567,18 @@ public static partial class ChartScript
 
             foreach ((string argName, MExpr value) in call.Named)
             {
+                if (argName.Equals("motion", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Deferred so a multi-bullet shot can evaluate it once per bullet,
+                    // giving each bullet its own random values.
+                    motionExpr = value;
+                    continue;
+                }
+
                 named[argName] = EvalModern(value, ctx);
             }
 
-            FireShot(ctx, name == "shot_aimed", positional, named);
+            FireShot(ctx, name == "shot_aimed", positional, named, motionExpr);
             return MValue.Of(0.0);
         }
 
@@ -1521,6 +1586,110 @@ public static partial class ChartScript
         {
             AddBossCommand(ctx, name, call, positional: null);
             return MValue.Of(0.0);
+        }
+
+        if (name == "release")
+        {
+            var releaseArgs = new List<MValue>();
+
+            foreach (MExpr arg in call.Positional)
+            {
+                releaseArgs.Add(EvalModern(arg, ctx));
+            }
+
+            if (releaseArgs.Count > 0)
+            {
+                string group = releaseArgs[0].AsText.Trim();
+
+                if (group.Length > 0)
+                {
+                    ctx.Chart.Releases.Add(new ChartRelease
+                    {
+                        Time = (float)ctx.Now,
+                        Group = group,
+                        Block = ctx.Block.Id,
+                    });
+                }
+            }
+
+            return MValue.Of(0.0);
+        }
+
+        if (name == "motion")
+        {
+            // Flatten nested motion(...) arguments too, so programs can be composed.
+            var program = new BulletMotion();
+
+            foreach (MExpr arg in call.Positional)
+            {
+                MValue value = EvalModern(arg, ctx);
+
+                if (value.SegmentObj is BulletMotionSegment segment)
+                {
+                    program.Segments.Add(segment.Clone());
+                }
+                else if (value.MotionObj is BulletMotion nested)
+                {
+                    foreach (BulletMotionSegment inner in nested.Segments)
+                    {
+                        program.Segments.Add(inner.Clone());
+                    }
+                }
+            }
+
+            return MValue.OfObject(program);
+        }
+
+        if (name is "move" or "speed" or "stop" or "hold" or "turn" or "curve")
+        {
+            var motionArgs = new List<double>();
+
+            foreach (MExpr arg in call.Positional)
+            {
+                motionArgs.Add(EvalModern(arg, ctx).AsNumber);
+            }
+
+            double first = motionArgs.Count > 0 ? motionArgs[0] : 1.0;
+            double second = motionArgs.Count > 1 ? motionArgs[1] : double.NaN;
+            double third = motionArgs.Count > 2 ? motionArgs[2] : 1.0;
+            var seg = new BulletMotionSegment();
+
+            switch (name)
+            {
+                case "move":
+                    seg.Kind = BulletMotionKind.Move;
+                    seg.Duration = motionArgs.Count > 0 ? first : -1.0;
+                    seg.Value = 1.0;
+                    seg.Factor = 1.0;
+                    break;
+                case "speed":
+                    seg.Kind = BulletMotionKind.Speed;
+                    seg.Value = motionArgs.Count > 0 ? first : 1.0;
+                    seg.Duration = motionArgs.Count > 1 ? second : -1.0;
+                    seg.Factor = seg.Value;
+                    break;
+                case "stop":
+                    seg.Kind = BulletMotionKind.Stop;
+                    seg.Duration = motionArgs.Count > 0 ? first : -1.0;
+                    seg.Value = 0.0;
+                    seg.Factor = 0.0;
+                    break;
+                case "hold":
+                    seg.Kind = BulletMotionKind.Hold;
+                    seg.Duration = -1.0;
+                    seg.Value = 0.0;
+                    seg.Factor = 0.0;
+                    break;
+                case "turn":
+                case "curve":
+                    seg.Kind = BulletMotionKind.Turn;
+                    seg.Value = motionArgs.Count > 0 ? first : 0.0;
+                    seg.Duration = motionArgs.Count > 1 ? second : 0.0;
+                    seg.Factor = motionArgs.Count > 2 ? third : 1.0;
+                    break;
+            }
+
+            return MValue.OfObject(seg);
         }
 
         var args = new List<double>();
@@ -1630,7 +1799,7 @@ public static partial class ChartScript
     }
 
     private static void FireShot(ModernContext ctx, bool aimed, List<MValue> positional,
-        Dictionary<string, MValue> named)
+        Dictionary<string, MValue> named, MExpr? motionExpr = null)
     {
         if (ctx.Chart.Notes.Count > 80000)
         {
@@ -1659,6 +1828,7 @@ public static partial class ChartScript
         string from = source.IsVector ? "boss" : source.AsText;
         bool vectorSource = source.IsVector;
         bool bossOffsetSource = source.IsBossOffset;
+        bool playerOffsetSource = source.IsPlayerOffset;
         bool pixelSource = source.IsPixelVector;
         double sourceX = source.IsVector ? source.VecX : 0.0;
         double sourceY = source.IsVector ? source.VecY : 0.0;
@@ -1746,12 +1916,17 @@ public static partial class ChartScript
             fields["angle"] = Fmt(radians);
         }
 
-        foreach (string numeric in new[] { "curve", "turn", "life", "width", "warn" })
+        foreach (string numeric in new[] { "curve", "turn", "life", "width", "warn", "cull_margin" })
         {
             if (named.TryGetValue(numeric, out MValue value))
             {
                 fields[numeric] = Fmt(value.AsNumber);
             }
+        }
+
+        if (named.TryGetValue("bounce", out MValue bounceValue))
+        {
+            fields["bounce"] = bounceValue.AsText.ToLowerInvariant();
         }
 
         bool hasX = named.ContainsKey("x");
@@ -1762,6 +1937,12 @@ public static partial class ChartScript
             // boss + <dx, dy>: still emitted by the boss, shifted by pixels.
             fields["from"] = "boss";
             fields["boss_offset"] = Fmt(sourceX) + "," + Fmt(sourceY);
+        }
+        else if (playerOffsetSource && !hasX && !hasY)
+        {
+            // player + <dx, dy>: emitted from the player's position at fire time.
+            fields["from"] = "player";
+            fields["player_offset"] = Fmt(sourceX) + "," + Fmt(sourceY);
         }
         else if (vectorSource)
         {
@@ -1808,6 +1989,9 @@ public static partial class ChartScript
                     fields["x"] = "0.5";
                     fields["y"] = "0.5";
                     break;
+                case "player":
+                    fields["from"] = "player";
+                    break;
                 default:
                     fields["from"] = "boss";
                     break;
@@ -1817,6 +2001,49 @@ public static partial class ChartScript
         ChartNote note = ChartText.BuildNote(fields, out int streamCount, out float noteGap);
         note.Time = (float)ctx.Now;
         note.Block = ctx.Block.Id;
+
+        if (named.TryGetValue("group", out MValue groupValue))
+        {
+            string group = groupValue.AsText.Trim();
+
+            if (group.Length > 0)
+            {
+                note.Group = group;
+            }
+        }
+
+        if (motionExpr != null)
+        {
+            int bulletCount = Math.Clamp(streamCount, 1, 128);
+            var variants = new List<BulletMotion>(bulletCount);
+
+            for (int i = 0; i < bulletCount; i++)
+            {
+                MValue evaluated = EvalModern(motionExpr, ctx);
+
+                if (evaluated.MotionObj is BulletMotion program)
+                {
+                    // Each evaluation creates a fresh program; clone defensively in
+                    // case the expression refers to a shared motion variable.
+                    var copy = new BulletMotion();
+
+                    foreach (BulletMotionSegment segment in program.Segments)
+                    {
+                        copy.Segments.Add(segment.Clone());
+                    }
+
+                    variants.Add(copy);
+                }
+                else
+                {
+                    variants.Add(new BulletMotion());
+                }
+            }
+
+            note.Motion = variants[0];
+            note.MotionVariants = variants;
+        }
+
         Add(ctx.Chart, note, streamCount, noteGap, (float)ctx.Now);
     }
 
@@ -1845,12 +2072,52 @@ public static partial class ChartScript
     {
         public List<MStmt> Body = new();
         public readonly List<MFrame> Stack = new();
+        public readonly Dictionary<string, MValue> Locals = new(StringComparer.OrdinalIgnoreCase);
+        public bool GlobalScope;
         public bool Loop;
         public double NextTime;
         public long Order;
         public bool Finished;
         public bool HasYielded;
         public int ZeroTimeLoops;
+    }
+
+    private static MValue GetVariable(ModernContext ctx, string name)
+    {
+        if (ctx.Locals != null && ctx.Locals.TryGetValue(name, out MValue local))
+        {
+            return local;
+        }
+
+        if (ctx.Env.TryGetValue(name, out MValue global))
+        {
+            return global;
+        }
+
+        return MValue.Of(name);
+    }
+
+    private static void SetVariable(ModernContext ctx, string name, MValue value)
+    {
+        if (ctx.Locals == null)
+        {
+            ctx.Env[name] = value;
+            return;
+        }
+
+        if (ctx.Locals.ContainsKey(name))
+        {
+            ctx.Locals[name] = value;
+            return;
+        }
+
+        if (ctx.Env.ContainsKey(name))
+        {
+            ctx.Env[name] = value;
+            return;
+        }
+
+        ctx.Locals[name] = value;
     }
 
     private static void AssignModern(ModernContext ctx, MAssign assign)
@@ -1860,46 +2127,44 @@ public static partial class ChartScript
         switch (assign.Op)
         {
             case "=":
-                ctx.Env[assign.Name] = value;
+                SetVariable(ctx, assign.Name, value);
                 break;
 
             case "+=":
             {
-                MValue old = EvalModern(new MName { Name = assign.Name }, ctx);
+                MValue old = GetVariable(ctx, assign.Name);
 
                 if (old.IsText && value.IsText)
                 {
-                    ctx.Env[assign.Name] = MValue.Of(old.AsText + value.AsText);
+                    SetVariable(ctx, assign.Name, MValue.Of(old.AsText + value.AsText));
                 }
                 else
                 {
-                    ctx.Env[assign.Name] = MValue.Of(old.AsNumber + value.AsNumber);
+                    SetVariable(ctx, assign.Name, MValue.Of(old.AsNumber + value.AsNumber));
                 }
 
                 break;
             }
 
             case "-=":
-                ctx.Env[assign.Name] = MValue.Of(
-                    EvalModern(new MName { Name = assign.Name }, ctx).AsNumber - value.AsNumber);
+                SetVariable(ctx, assign.Name, MValue.Of(GetVariable(ctx, assign.Name).AsNumber - value.AsNumber));
                 break;
 
             case "*=":
-                ctx.Env[assign.Name] = MValue.Of(
-                    EvalModern(new MName { Name = assign.Name }, ctx).AsNumber * value.AsNumber);
+                SetVariable(ctx, assign.Name, MValue.Of(GetVariable(ctx, assign.Name).AsNumber * value.AsNumber));
                 break;
 
             case "/=":
             {
                 double divisor = value.AsNumber;
-                ctx.Env[assign.Name] = MValue.Of(divisor == 0 ? 0 : EvalModern(new MName { Name = assign.Name }, ctx).AsNumber / divisor);
+                SetVariable(ctx, assign.Name, MValue.Of(divisor == 0 ? 0 : GetVariable(ctx, assign.Name).AsNumber / divisor));
                 break;
             }
 
             case "%=":
             {
                 double divisor = value.AsNumber;
-                ctx.Env[assign.Name] = MValue.Of(divisor == 0 ? 0 : EvalModern(new MName { Name = assign.Name }, ctx).AsNumber % divisor);
+                SetVariable(ctx, assign.Name, MValue.Of(divisor == 0 ? 0 : GetVariable(ctx, assign.Name).AsNumber % divisor));
                 break;
             }
         }
@@ -1950,6 +2215,7 @@ public static partial class ChartScript
     {
         List<MFrame> stack = runner.Stack;
         ctx.Now = now;
+        ctx.Locals = runner.GlobalScope ? null : runner.Locals;
         ctx.Env["time"] = MValue.Of(now);
         ctx.Env["beat"] = MValue.Of((now - ctx.Block.Start) / Math.Max(0.001, ctx.Chart.BeatSeconds));
 
@@ -2161,6 +2427,7 @@ public static partial class ChartScript
             var init = new MRunner
             {
                 Loop = false,
+                GlobalScope = true,
                 NextTime = block.Start,
                 Order = ctx.Order++,
             };

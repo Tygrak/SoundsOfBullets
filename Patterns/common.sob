@@ -1,0 +1,196 @@
+# Pattern library file (common): same pattern ... end syntax as charts.
+# Library properties go inside each block before the script: colors, tags, desc.
+
+pattern calm_double_ring_rain
+colors:#9fd0ff,#b7e3ff,#ff7fd2
+tags:common,calm,rain
+desc:"Calm double ring (wave + droplet) with aimed side droplets and slow rain from the top."
+default:
+  shot(boss, 0, form=ring, count=14, speed=1.6, sprite=wave, color={color1})
+  shot(boss, 0, form=ring, count=14, speed=1.6, sprite=droplet, color={color1})
+  shot_aimed(boss, player, offset=16, speed=2.4, sprite=droplet, color={color2})
+  shot_aimed(boss, player, offset=-16, speed=2.4, sprite=droplet, color={color2})
+  sleep 2.186
+default2:
+  shot(boss, 0, x=rand(0.005,0.995), y=0.01, speed=rand(1.1,2.2), sprite=droplet, color={color1})
+  shot(boss, 0, x=rand(0.025,0.975), y=0.02, speed=rand(0.9,1.9), sprite=droplet, color={color1})
+  sleep 0.14
+end
+
+pattern crystal_lace_counter_spiral
+colors:#ffe04a,#9ad7ff,#ff7fd2
+tags:common,spiral
+desc:"Three-arm crystal spiral rotating the opposite way every 0.34 s - a decorative lace layer."
+start:
+  b = 0
+  c = 0
+default:
+  shot(boss, b, speed=2.0, sprite=crystal, color={color1})
+  shot(boss, b + 120, speed=2.0, sprite=crystal, color={color2})
+  shot(boss, b + 240, speed=2.0, sprite=crystal, color={color1})
+  b -= 17.17+sin(time)
+  sleep 0.03378
+default2:
+  shot(boss, c, speed=2.0, sprite=bigball, color={color3}, motion=motion(move(0.25), speed(rand(0.7, 1.25), 2.0), move()))
+  shot(boss, c+60, speed=2.0, sprite=bigball, color={color3}, motion=motion(move(0.25), speed(rand(0.7, 1.25), 2.0), move()))
+  shot(boss, c+120, speed=2.0, sprite=bigball, color={color3}, motion=motion(move(0.25), speed(rand(0.7, 1.25), 2.0), move()))
+  shot(boss, c+240, speed=2.0, sprite=bigball, color={color3}, motion=motion(move(0.25), speed(rand(0.7, 1.25), 2.0), move()))
+  shot(boss, c+300, speed=2.0, sprite=bigball, color={color3}, motion=motion(move(0.25), speed(rand(0.7, 1.25), 2.0), move()))
+  c -= 17
+  sleep 0.33378
+end
+
+pattern full_width_slow_rain  
+colors:#9fd0ff,#b7e3ff,#ff7fd2
+tags:common,calm,rain
+desc:"Slow full-width rain: a wave ring with two aimed side droplets, plus a steady drizzle falling from random positions across the top edge."
+default:
+  shot(boss, 0, form=ring, count=14, speed=1.6, sprite=wave, color={color1})
+  shot_aimed(boss, player, offset=16, speed=2.4, sprite=droplet, color={color2})
+  shot_aimed(boss, player, offset=-16, speed=2.4, sprite=droplet, color={color2})
+  sleep 2.186
+default2:
+  shot(boss, 0, x=rand(-0.005,1.005), y=0.01, speed=rand(1.1,2.2), sprite=droplet, color={color1})
+  shot(boss, 0, x=rand(0.005,0.995), y=0.01, speed=rand(1.1,2.2), sprite=droplet, color={color1})
+  shot(boss, 0, x=rand(0.005,0.995), y=0.00, speed=rand(0.9,1.9), sprite=droplet, color={color1})
+  sleep 0.11
+end
+
+pattern rising_spiral
+colors:#9ad7ff,#ffb86c,#ff7fd2,#d45087
+tags:common,spiral
+desc:"Two opposing big bullets rotating steadily (14.6 degrees every 0.09 s) - a fast two-arm spiral."
+start:
+  a = -90
+  b = 90
+default:
+  shot(boss, a, speed=2.8, sprite=bigball, color={color1})
+  shot(boss, a + 180, speed=2.8, sprite=bigball, color={color1})
+  shot(boss, a+90, speed=2.8, sprite=ball, color={color2})
+  shot(boss, a+270, speed=2.8, sprite=ball, color={color2})
+  a += 10.6
+  sleep 0.09
+default2:
+  shot(boss, b, speed=3.8, sprite=plainball, color={color1})
+  shot(boss, b+180, speed=3.8, sprite=plainball, color={color2})
+  shot(boss, b+90, speed=3.8, sprite=plainball, color={color3})
+  shot(boss, b+270, speed=3.8, sprite=plainball, color={color4})
+  b -= 8.16
+  sleep 0.08
+end
+
+pattern spiraling_time_rays
+colors:#ff3c3c,#30304a,#9ad7ff
+tags:common,spiral
+start:
+  a = 69
+default:
+  shot(boss, 0 + a, speed=2.4, sprite=rice, color={color1})
+  shot(boss, 60 + a, speed=2.4, sprite=rice, color={color2})
+  shot(boss, 120 + a, speed=2.4, sprite=rice, color={color3})
+  shot(boss, 180 + a, speed=2.4, sprite=rice, color={color1})
+  shot(boss, 240 + a, speed=2.4, sprite=rice, color={color2})
+  shot(boss, 300 + a, speed=2.4, sprite=rice, color={color3})
+  a += 10.6+sin(time/6)*6
+  sleep 0.03+sin(time/13)*0.005
+end
+
+pattern motion_slow_speed_change
+colors:#9ad7ff,#ffb86c,#ff7fd2
+tags:common,motion,speed
+default:
+  for (i = 0; i < 150; i++) {
+    shot(boss, 0+i*7.17, form=ring, count=3, speed=1.8, sprite=flea, color={color1}, motion=motion(move(0.25), speed(0.1, 1.0), move()))
+    sleep 0.016
+  }
+  for (i = 0; i < 19; i++) {
+    shot(boss, 0+i*6.17, form=ring, count=10, speed=3.0, sprite=plainball, color={color2})
+    sleep 0.016
+  }
+  sleep 2.25
+  for (i = 0; i < 19; i++) {
+    shot(boss, 0-i*6.17, form=ring, count=10, speed=3.0, sprite=plainball, color={color3})
+    sleep 0.016
+  }
+  sleep 0.7
+end
+
+pattern motion_group_release
+colors:#ff5c7a,#ffe066,#9ad7ff
+tags:common,motion,group,hold
+default:
+  for (i = 0; i < 4; i++) {
+    shot(boss, 60, form=fan, count=2, spread=70, speed=2.4, sprite=rice, color={color1}, group=wave1, motion=motion(move(rand(0.4, 0.6)), hold(), move()))
+    shot(boss, 0, form=fan, count=3, spread=70, speed=2.4, sprite=rice, color={color2}, group=wave2, motion=motion(move(rand(0.4, 0.6)), hold(), move()))
+    shot(boss, -60, form=fan, count=2, spread=70, speed=2.4, sprite=rice, color={color3}, group=wave3, motion=motion(move(rand(0.4, 0.6)), hold(), move()))
+    shot(boss, 40, form=fan, count=3, spread=70, speed=2.4, sprite=rice, color={color1}, group=wave1, motion=motion(move(rand(0.4, 0.6)), hold(), move()))
+    shot(boss, 20, form=fan, count=2, spread=70, speed=2.4, sprite=rice, color={color2}, group=wave2, motion=motion(move(rand(0.4, 0.6)), hold(), move()))
+    shot(boss, -20, form=fan, count=3, spread=70, speed=2.4, sprite=rice, color={color2}, group=wave2, motion=motion(move(rand(0.4, 0.6)), hold(), move()))
+    shot(boss, -40, form=fan, count=2, spread=70, speed=2.4, sprite=rice, color={color3}, group=wave3, motion=motion(move(rand(0.4, 0.6)), hold(), move()))
+    sleep 0.1
+  }
+  sleep 0.8
+  release(wave1)
+  sleep 0.1
+  release(wave2)
+  sleep 0.2
+  release(wave3)
+  sleep 3.0
+default2:
+  for (j = 0; j < 10; j++) {
+    for (i = 0; i < 4; i++) {
+      shot(boss, 60, form=fan, count=15, spread=150, speed=2.4, sprite=rice, color={color1}, group=wave4, motion=motion(move(rand(0.4, 0.6)), hold(), move()))
+      shot(boss, 0, form=fan, count=15, spread=150, speed=2.4, sprite=rice, color={color2}, group=wave4, motion=motion(move(rand(0.4, 0.6)), hold(), move()))
+      shot(boss, -60, form=fan, count=15, spread=150, speed=2.4, sprite=rice, color={color3}, group=wave4, motion=motion(move(rand(0.4, 0.6)), hold(), move()))
+      sleep 0.1
+    }
+    sleep 0.4
+    release(wave4)
+    sleep 0.1
+  }
+  sleep 1.75
+end
+
+pattern motion_timed_turns
+colors:#9ad7ff,#ff7fd2,#ffe066
+tags:common,motion,turn
+start:
+  a = 0
+default:
+  for (i = 0; i < 10; i++) {
+    shot(boss, 0, form=fan, count=36, spread=360, speed=2.2, sprite=flea, color={color1}, motion=motion(move(rand(0.4, 0.6)), turn(18), move(rand(0.4, 0.6)), turn(-rand(34.0, 80.0)), move()))
+    sleep 0.1
+  }
+  sleep 0.65
+  for (i = 0; i < 10; i++) {
+    shot(boss, 0, form=fan, count=36, spread=360, speed=2.6, sprite=flea, color={color2}, motion=motion(move(rand(0.4, 0.6)), turn(-18), move(rand(0.4, 0.6)), turn(rand(34.0, 80.0)), move()))
+    sleep 0.1
+  }
+  sleep 1.8
+default2:
+  shot(boss, a, speed=1.4, count=3, form=ring, sprite=ball, color={color1})
+  shot(boss, a + 160, speed=1.4, count=3, form=ring, sprite=ball, color={color1})
+  shot(boss, a+220, speed=1.4, count=3, form=ring, sprite=ball, color={color2})
+  shot(boss, a+270, speed=1.4, count=3, form=ring, sprite=ball, color={color2})
+  a += 7.6
+  sleep 0.59
+end
+
+pattern motion_curved_arcs
+colors:#8be9fd,#ff7fd2,#ffe066
+tags:common,motion,curve
+start:
+  a = 0
+default:
+  shot(boss, 0, form=fan, count=32, spread=360, speed=1.0, sprite=ball, color={color3}, motion=motion(curve(70, 1.2), move(1.5)))
+  sleep 2.0
+default2:
+  shot_aimed(boss, player, form=fan, count=60, spread=360, speed=1.4, sprite=ball, color={color3}, motion=motion(move(0.3), curve(-120, 1.5, 0.7), move()))
+  sleep 2.0
+default3:
+  shot(boss, 0+a, form=fan, count=20, spread=170, speed=1.8, sprite=plainball, color={color1}, motion=motion(move(0.3), curve(-120, 1.5, 0.7), move()))
+  sleep 0.2
+  shot(boss, 180+i, form=fan, count=20, spread=170, speed=1.8, sprite=plainball, color={color2}, motion=motion(move(0.3), curve(-120, 1.5, 0.7), move()))
+  a+=37
+  sleep 0.7
+end

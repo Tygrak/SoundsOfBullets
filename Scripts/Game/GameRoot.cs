@@ -105,11 +105,42 @@ public partial class GameRoot : Node2D
     private DeathScreen DeathMenu = null!;
     private bool _deathActive;
 
+    // Pattern test room mode (started from the main menu): no music, no score;
+    // plays a library pattern on a loop for one minute so it can be previewed.
+    private const float RoomDuration = 60f;
+    private bool _patternRoomMode;
+    private int _framePhase;
+    private PatternRoom? _patternRoom;
+    private Chart? _roomChart;
+    private float _roomTime;
+    private float _roomBpm = 120f;
+    private int _roomDrumBeat;
+    private int _roomDrumCount;
+    private int _roomDrumCursor;
+    private int _roomDrumPlays;
+    private int _roomBossMode;
+
+    /// <summary>Test/diagnostic access to the pattern test room state.</summary>
+    public string RoomPatternForTest => _roomChart?.Name ?? string.Empty;
+    public int RoomNoteCountForTest => _roomChart?.Notes.Count ?? 0;
+    public float RoomTimeForTest => _roomTime;
+    public float RoomBpmForTest => _roomBpm;
+    public int RoomDrumBeatForTest => _roomDrumBeat;
+    public int RoomDrumCountForTest => _roomDrumCount;
+    public int RoomDrumPlaysForTest => _roomDrumPlays;
+    public int RoomEntryCountForTest => _patternRoom?.EntryCount ?? 0;
+    public int RoomBossModeForTest => _roomBossMode;
+
     /// <summary>Where music-driven patterns are emitted from (the "conductor" fairy).</summary>
     public Cx ConductorPos
     {
         get
         {
+            if (_patternRoomMode && _roomChart != null)
+            {
+                return BossTrack.Evaluate(_roomChart.BossCues, _roomTime);
+            }
+
             if (Music?.Chart != null)
             {
                 return BossTrack.Evaluate(Music.Chart.BossCues, Music.Player.Clock);
@@ -144,6 +175,7 @@ public partial class GameRoot : Node2D
     private StageScript _stage = null!;
     private bool _classicActive;
     private const int RestartHoldFrames = 45;
+    private const int RestartHoldTicks = RestartHoldFrames * Sim.TicksPerLegacyFrame;
 
     private int _restartHold;
 
@@ -233,8 +265,11 @@ public partial class GameRoot : Node2D
             GD.Print("audio muted for this run (SOB_SOUND=1 to hear it)");
         }
 
-        // The menu hands over which track to load and whether to open the editor.
-        Music = new MusicSystem(this, _musicPlayer, Session.SongPath);
+        // The menu hands over which track to load and whether to open the editor
+        // or the pattern test room.
+        bool startInPatternRoom = Session.PatternRoom
+                                  || OS.GetEnvironment("SOB_PATTERNROOM").Length > 0;
+        Music = new MusicSystem(this, _musicPlayer, Session.SongPath, loadTrack: !startInPatternRoom);
         Music.Player.Lasers = Lasers;
 
         bool startInEditor = Session.StartInEditor;
@@ -316,6 +351,27 @@ public partial class GameRoot : Node2D
             CallDeferred(nameof(RunEditorFixTest));
         }
 
+        if (OS.GetEnvironment("SOB_LIBRARYTEST") == "1")
+        {
+            CallDeferred(nameof(RunLibraryTest));
+        }
+
+        if (OS.GetEnvironment("SOB_ROOMTEST") == "1")
+        {
+            CallDeferred(nameof(RunRoomTest));
+        }
+
+        _patternRoomMode = startInPatternRoom;
+
+        if (_patternRoomMode)
+        {
+            _patternRoom = GetNode<PatternRoom>("PatternRoom");
+            _patternRoom.Bind(this);
+            Hud.Visible = false;
+            _patternRoom.Activate();
+            return;
+        }
+
         // A track is always loading at this point (unless there is no music at all),
         // so the loading overlay is up before the first rendered frame and the song
         // banner only appears once decoding/analysis is done.
@@ -327,6 +383,196 @@ public partial class GameRoot : Node2D
         {
             ShowSongBanner();
         }
+    }
+
+    /// <summary>Builds a 60-second loop of one library pattern for the test room.</summary>
+    public void PreviewPattern(PatternLibraryEntry entry, Color c1, Color c2, Color c3)
+    {
+        PreviewPattern(entry, c1, c2, c3, 120f, 0, PatternRoomBossModes.Patrol);
+    }
+
+    /// <summary>
+    /// Builds a 60-second loop of one library pattern for the test room with the
+    /// chosen tempo, common drum beat (kick/snare/hat onsets for drum-triggered
+    /// patterns) and boss movement mode (default patrol or static).
+    /// </summary>
+    public void PreviewPattern(PatternLibraryEntry entry, Color c1, Color c2, Color c3,
+        float bpm, int drumBeat, int bossMode = PatternRoomBossModes.Patrol)
+    {
+        if (!_patternRoomMode)
+        {
+            return;
+        }
+
+        bpm = Mathf.Clamp(bpm, 40f, 300f);
+        drumBeat = Math.Clamp(drumBeat, 0, PatternRoomDrums.Beats.Length - 1);
+        bossMode = Mathf.Clamp(bossMode, 0, PatternRoomBossModes.Names.Length - 1);
+
+        var chart = new Chart
+        {
+            Name = entry.Name,
+            Generator = "pattern-library",
+            Bpm = bpm,
+        };
+        var pattern = new ChartScript.Pattern { Name = entry.Name };
+        pattern.Lines.AddRange(entry.RenderLines(c1, c2, c3));
+
+        foreach ((string key, string value) in entry.Defaults)
+        {
+            pattern.Fields[key] = value;
+        }
+
+        chart.Patterns.Add(pattern);
+        chart.Blocks.Add(new ChartBlock
+        {
+            Start = 0f,
+            End = RoomDuration,
+            Pattern = entry.Name,
+            Id = "room",
+        });
+
+        List<(float Time, string Kind)> drumEvents = PatternRoomDrums.Build(bpm, drumBeat, RoomDuration);
+        chart.Drums.AddRange(drumEvents);
+
+        ChartScript.Compile(chart);
+
+        if (bossMode == PatternRoomBossModes.Static)
+        {
+            // Static preview: ignore any pattern boss commands and hold the boss at
+            // the default patrol anchor (top-centre, 240,96).
+            chart.BossCues.Clear();
+            chart.BossCues.Add(new BossCue { Time = 0f, Kind = BossCueKind.Stay });
+        }
+
+        chart.Sort();
+
+        _roomChart = chart;
+        _roomTime = 0f;
+        _roomBpm = bpm;
+        _roomDrumBeat = drumBeat;
+        _roomDrumCount = drumEvents.Count;
+        _roomDrumCursor = 0;
+        _roomDrumPlays = 0;
+        _roomBossMode = bossMode;
+        Music.Player.Load(chart, 0f);
+        ResetPatternRoomField();
+    }
+
+    /// <summary>
+    /// Physics runs at 120 Hz; legacy 60 Hz frame counters (Frame) advance on the
+    /// first tick of each pair, while movement/spawning use every tick.
+    /// </summary>
+    private void AdvanceClock()
+    {
+        _framePhase ^= 1;
+
+        if (_framePhase == 1)
+        {
+            Frame++;
+        }
+    }
+
+    private void ResetPatternRoomField()
+    {
+        Bullets.ClearAll();
+        Lasers.Clear();
+        Fx.Clear();
+        Enemies.Clear();
+        _conductor = null;
+        _bombAge = 0;
+        Bullets.ResetLogicClock();
+        Player.Frame = Frame;
+        Player.ResetPlayer();
+        Player.Frozen = false;
+        Player.Visible = true;
+    }
+
+    /// <summary>
+    /// Called when the test room's "Take hits" toggle changes. Resets the player's
+    /// lives/bombs and cancels any pending hit so the new mode starts clean.
+    /// </summary>
+    public void SetPatternRoomHits(bool enabled)
+    {
+        if (!_patternRoomMode)
+        {
+            return;
+        }
+
+        Player.ResetPlayer();
+        Player.Frozen = false;
+        Player.Visible = true;
+
+        if (enabled)
+        {
+            // No spawn grace period in the test room: hits can register right away.
+            Player.InvulnerableUntil = Frame;
+        }
+    }
+
+    private void StepPatternRoom(double delta)
+    {
+        if (_roomChart == null)
+        {
+            _patternRoom?.UpdateTimer(0f, RoomDuration);
+            return;
+        }
+
+        AdvanceClock();
+        Bullets.Frame = Frame;
+        Player.Frame = Frame;
+
+        _roomTime += (float)delta;
+
+        if (_roomTime >= RoomDuration)
+        {
+            _roomTime = 0f;
+            _roomDrumCursor = 0;
+            Music.Player.Load(_roomChart, 0f);
+            ResetPatternRoomField();
+        }
+
+        // Play the synthetic drum onsets through the sample player so drum
+        // patterns and the chosen beat are audible without a music track.
+        List<(float Time, string Kind)> drums = _roomChart.Drums;
+
+        while (_roomDrumCursor < drums.Count && drums[_roomDrumCursor].Time <= _roomTime)
+        {
+            Sfx.Drum(drums[_roomDrumCursor].Kind);
+            _roomDrumPlays++;
+            _roomDrumCursor++;
+        }
+
+        // Watch the pattern without dying by default: the player can move around to
+        // test dodging with collisions off. The room's "Take hits" toggle enables
+        // real collisions (0.15 s hit delay, bombs, lives, respawn) for testing.
+        bool takeHits = _patternRoom?.HitsEnabled ?? false;
+
+        if (!takeHits)
+        {
+            Player.InvulnerableUntil = Frame + 5;
+        }
+
+        Player.Update();
+
+        if (takeHits && Player.GameOver)
+        {
+            // In the test room, running out of lives auto-continues instead of
+            // opening the death screen; the preview keeps rolling.
+            Player.ContinueAfterDeath();
+        }
+
+        Music.Player.Frame = Frame;
+        Music.Player.Update(_roomTime, Player.Pos);
+        SyncConductor();
+        Enemies.Update();
+
+        Lasers.SetFrame(Frame);
+        Lasers.Update(Player, Frame, OnBulletGraze, collidePlayer: takeHits);
+        Bullets.Update(Player, Enemies.Enemies, OnBulletGraze, collidePlayer: takeHits);
+        Fx.Update(delta);
+        UpdateBomb();
+        _patternRoom?.UpdateTimer(_roomTime, RoomDuration);
+        TryCapture();
     }
 
     /// <summary>Shows the track's name as the level banner (never the game title).</summary>
@@ -381,7 +627,9 @@ public partial class GameRoot : Node2D
     /// </summary>
     private void SyncConductor()
     {
-        if (!Music.IsDriving)
+        bool roomChartActive = _patternRoomMode && _roomChart != null;
+
+        if (!Music.IsDriving && !roomChartActive)
         {
             if (_conductor != null)
             {
@@ -392,12 +640,14 @@ public partial class GameRoot : Node2D
             return;
         }
 
+        Chart? activeChart = roomChartActive ? _roomChart : Music.Chart;
+
         if (_conductor == null || !_conductor.Alive)
         {
             // The conductor is the boss: it can be shot for score, and its bar is
             // sized from the chart so a full track is a full fight. Emptying it
             // refills the bar and pays a bonus instead of ending the song.
-            int notes = Music.Chart?.Notes.Count ?? 300;
+            int notes = activeChart?.Notes.Count ?? 300;
             double hp = 2500 + 25.0 * notes;
 
             _conductor = Enemies.Spawn(
@@ -423,11 +673,13 @@ public partial class GameRoot : Node2D
             return;
         }
 
-        _conductor.Name = Music.SongName;
+        _conductor.Name = roomChartActive ? (activeChart?.Name ?? "pattern") : Music.SongName;
         _conductor.Pos = ConductorPos;
 
         // Pulse on the beat: the body scale breathes with the track's intensity.
-        float pulse = Music.Analysis == null ? 0f : Music.Analysis.LoudnessAt(Music.SongProgress * (Music.Analysis.Duration));
+        float pulse = roomChartActive || Music.Analysis == null
+            ? 0f
+            : Music.Analysis.LoudnessAt(Music.SongProgress * (Music.Analysis.Duration));
         _conductor.Pulse = 1f + 0.12f * pulse;
     }
 
@@ -500,6 +752,11 @@ public partial class GameRoot : Node2D
             if (OS.GetEnvironment("SOB_EDITORPATTERN") == "1")
             {
                 Editor.PressForTest("PatternButton");
+            }
+
+            if (OS.GetEnvironment("SOB_EDITORLIBRARY") == "1")
+            {
+                Editor.PressForTest("LibraryButton");
             }
 
             string seek = OS.GetEnvironment("SOB_EDITSEEK");
@@ -840,6 +1097,307 @@ public partial class GameRoot : Node2D
     }
 
     /// <summary>
+    /// Scripted pattern test-room check (<c>SOB_ROOMTEST=1</c>): the room starts on
+    /// a library pattern, runs it, switches pattern, and recolours live.
+    /// </summary>
+    private async void RunRoomTest()
+    {
+        for (int i = 0; i < 600 && string.IsNullOrEmpty(RoomPatternForTest); i++)
+        {
+            await Frames(1);
+        }
+
+        string first = RoomPatternForTest;
+        int firstNotes = RoomNoteCountForTest;
+        await Frames(24);
+        float time1 = RoomTimeForTest;
+        bool running = firstNotes > 0 && time1 > 0.05f;
+        PatternRoom? room = GetNodeOrNull<PatternRoom>("PatternRoom");
+
+        if (room == null)
+        {
+            GD.Print($"ROOMTEST first={first} notes={firstNotes} running={running} room=null");
+            return;
+        }
+
+        room.SelectPatternForTest("void_phase07_top_rain_and_walls");
+        await Frames(4);
+        string second = RoomPatternForTest;
+        int secondNotes = RoomNoteCountForTest;
+        float time2 = RoomTimeForTest;
+        room.SetColoursForTest(new Color("#ff0000"), new Color("#00ff00"), new Color("#0000ff"));
+        await Frames(4);
+        string secondAfter = RoomPatternForTest;
+        int beforeArrow = room.SelectedIndex;
+        bool noFocus = GetViewport().GuiGetFocusOwner() == null;
+        Input.ParseInputEvent(new InputEventKey { Keycode = Key.Up, PhysicalKeycode = Key.Up, Pressed = true });
+        await Frames(2);
+        Input.ParseInputEvent(new InputEventKey { Keycode = Key.Up, PhysicalKeycode = Key.Up, Pressed = false });
+        await Frames(2);
+        bool arrowStays = room.SelectedIndex == beforeArrow && RoomPatternForTest == secondAfter;
+        bool defaultNoDrums = RoomDrumBeatForTest == PatternRoomDrums.DefaultBeatIndex
+                              && RoomDrumCountForTest == 0;
+        int drumsBefore = RoomDrumCountForTest;
+        float bpmBefore = RoomBpmForTest;
+        room.SetTimingForTest(180f, 4);
+        await Frames(4);
+        bool timingChanged = Math.Abs(RoomBpmForTest - 180f) < 0.1f && RoomDrumBeatForTest == 4
+                             && RoomDrumCountForTest > drumsBefore && RoomDrumCountForTest > 0
+                             && RoomPatternForTest == secondAfter && RoomTimeForTest >= 0f
+                             && RoomDrumPlaysForTest > 0;
+
+        // Editing a pattern library file while the room is open reloads the list and
+        // recompiles the selected pattern automatically (keeping colour tweaks).
+        string tempPatternPath = ProjectSettings.GlobalizePath("user://Patterns/zz_room_reload_test.sob");
+        bool reloadOk = false;
+
+        try
+        {
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(tempPatternPath)!);
+            System.IO.File.WriteAllText(tempPatternPath,
+                "pattern zz_room_reload_test\n" +
+                "colors:#ff0000,#00ff00,#0000ff\n" +
+                "tags:test,reload\n" +
+                "desc:\"test pattern for live reload\"\n" +
+                "default:\n" +
+                "  shot(boss, 0, form=fan, count=1, spread=0, speed=2, color={color1})\n" +
+                "  sleep 1\n" +
+                "end\n");
+            await Frames(24);
+            room.SelectPatternForTest("zz_room_reload_test");
+            await Frames(3);
+            string loadedName = RoomPatternForTest;
+            int beforeEditNotes = RoomNoteCountForTest;
+            room.SetColoursForTest(new Color("#112233"), new Color("#445566"), new Color("#778899"));
+            await Frames(2);
+            System.IO.File.WriteAllText(tempPatternPath,
+                "pattern zz_room_reload_test\n" +
+                "colors:#ff0000,#00ff00,#0000ff\n" +
+                "tags:test,reload\n" +
+                "desc:\"test pattern for live reload (edited)\"\n" +
+                "default:\n" +
+                "  shot(boss, 0, form=fan, count=4, spread=24, speed=2, color={color1})\n" +
+                "  sleep 0.5\n" +
+                "end\n");
+            await Frames(24);
+            int afterEditNotes = RoomNoteCountForTest;
+            Color keptColour = room.Colour1ForTest;
+            reloadOk = loadedName == "zz_room_reload_test"
+                       && afterEditNotes > beforeEditNotes
+                       && RoomPatternForTest == "zz_room_reload_test"
+                       && Math.Abs(keptColour.R - new Color("#112233").R) < 0.001f;
+        }
+        finally
+        {
+            if (System.IO.File.Exists(tempPatternPath))
+            {
+                System.IO.File.Delete(tempPatternPath);
+            }
+
+            await Frames(24);
+        }
+
+        // File picker: the pattern list is grouped per .sob file and switching file
+        // shows only that file's patterns; selecting by name switches file too.
+        bool filePickerOk = false;
+
+        if (room != null)
+        {
+            int common2Count = 0;
+
+            foreach (PatternLibraryEntry entry in PatternLibrary.LoadAll())
+            {
+                if (entry.File.EndsWith("common2.sob", StringComparison.OrdinalIgnoreCase))
+                {
+                    common2Count++;
+                }
+            }
+
+            room.SelectFileForTest("common2.sob");
+            await Frames(2);
+            bool inCommon2 = room.SelectedFileForTest.Contains("common2.sob", StringComparison.OrdinalIgnoreCase)
+                             && room.EntryCount == common2Count && common2Count > 0;
+            room.SelectPatternForTest("sakuya_time_stop");
+            await Frames(2);
+            bool pickedCommon2 = RoomPatternForTest == "sakuya_time_stop"
+                                 && room.SelectedFileForTest.Contains("common2.sob", StringComparison.OrdinalIgnoreCase);
+            room.SelectPatternForTest("full_width_slow_rain");
+            await Frames(2);
+            bool pickedCommon = RoomPatternForTest == "full_width_slow_rain"
+                                && room.SelectedFileForTest.Contains("common.sob", StringComparison.OrdinalIgnoreCase);
+            filePickerOk = room.FileCountForTest >= 3 && inCommon2 && pickedCommon2 && pickedCommon;
+        }
+
+        // Boss movement mode: default sine patrol vs static at the top-centre anchor.
+        bool bossModesOk = false;
+
+        if (room != null)
+        {
+            Cx patrolA = ConductorPos;
+            await Frames(20);
+            Cx patrolB = ConductorPos;
+            bool patrolMoves = (patrolB - patrolA).Abs > 1.0;
+            room.SetBossModeForTest(PatternRoomBossModes.Static);
+            await Frames(3);
+            Cx staticA = ConductorPos;
+            await Frames(20);
+            Cx staticB = ConductorPos;
+            bool staticStays = (staticB - staticA).Abs < 0.01
+                               && Math.Abs(staticA.X - 240.0) < 0.5
+                               && Math.Abs(staticA.Y - 96.0) < 0.5;
+            bossModesOk = room.BossModeForTest == PatternRoomBossModes.Static
+                          && RoomBossModeForTest == PatternRoomBossModes.Static
+                          && patrolMoves && staticStays;
+            room.SetBossModeForTest(PatternRoomBossModes.Patrol);
+            await Frames(2);
+        }
+
+        // "Take hits" toggle: off by default (invulnerable); when enabled, hits go
+        // through the normal 0.15 s delay and consume a life.
+        bool hitsOk = false;
+
+        if (room != null)
+        {
+            bool offByDefault = !room.HitsEnabled;
+            await Frames(2);
+            bool invulnerableByDefault = Player.InvulnerableUntil > Frame;
+            int livesBeforeHits = Player.Lives;
+            int hitsBefore = HitsTaken;
+            room.SetHitsEnabledForTest(true);
+            await Frames(2);
+            Player.InvulnerableUntil = 0;
+            Player.Hit();
+            await Frames(4);
+            bool pendingWhenOn = Player.HitPending && room.HitsEnabled;
+            await Frames(12);
+            bool tookHit = (Player.Lives < livesBeforeHits || HitsTaken > hitsBefore)
+                           && Player.Lives == livesBeforeHits - 1;
+            room.SetHitsEnabledForTest(false);
+            await Frames(2);
+            bool offAgain = !room.HitsEnabled && Player.Lives == Constants.PlayerStartLives;
+            hitsOk = offByDefault && invulnerableByDefault && pendingWhenOn && tookHit && offAgain;
+        }
+
+        GD.Print($"ROOMTEST first={first} notes={firstNotes} running={running} time={time1:0.00} " +
+                 $"entries={RoomEntryCountForTest} second={second} secondNotes={secondNotes} " +
+                 $"afterColour={secondAfter} time2={time2:0.00} noFocus={noFocus} arrowStays={arrowStays} " +
+                 $"bpm={bpmBefore}->{RoomBpmForTest} drums={drumsBefore}->{RoomDrumCountForTest} " +
+                 $"noDrumsDefault={defaultNoDrums} hits={hitsOk} bossModes={bossModesOk} filePicker={filePickerOk} " +
+                 $"drumPlays={RoomDrumPlaysForTest} timing={timingChanged} reload={reloadOk} " +
+                 $"ok={second == "void_phase07_top_rain_and_walls" && secondNotes > 0 && timingChanged && reloadOk && defaultNoDrums && hitsOk && bossModesOk && filePickerOk}");
+        GD.Print("ROOMTEST done");
+    }
+
+    /// <summary>
+    /// Scripted pattern-library check (<c>SOB_LIBRARYTEST=1</c>): every library entry
+    /// loads, renders with custom colours, and compiles to a chart with notes.
+    /// </summary>
+    private async void RunLibraryTest()
+    {
+        await Frames(2);
+        List<PatternLibraryEntry> entries = PatternLibrary.LoadAll();
+        var failed = new List<string>();
+        int totalNotes = 0;
+        bool coloursOk = true;
+        bool phase9Ok = false;
+        int phase9Notes = 0;
+        var custom1 = new Color("#112233");
+        var custom2 = new Color("#445566");
+        var custom3 = new Color("#778899");
+
+        foreach (PatternLibraryEntry entry in entries)
+        {
+            List<string> rendered = entry.RenderLines(custom1, custom2, custom3);
+
+            if (entry.Lines.Exists(l => l.Contains("{color1}", StringComparison.Ordinal)))
+            {
+                int color1Lines = rendered.FindAll(l => l.Contains("{color", StringComparison.Ordinal)
+                                                         && !l.Contains("{color4", StringComparison.Ordinal)).Count;
+                coloursOk &= rendered.Exists(l => l.Contains("#112233", StringComparison.OrdinalIgnoreCase))
+                             && color1Lines == 0;
+            }
+
+            var chart = new Chart { Name = entry.Name };
+            var pattern = new ChartScript.Pattern { Name = entry.Name };
+            pattern.Lines.AddRange(rendered);
+            chart.Patterns.Add(pattern);
+            var block = new ChartBlock { Start = 0f, End = 60f, Pattern = entry.Name, Id = "lib" };
+            chart.Blocks.Add(block);
+
+            // Synthetic drum loop so kick/snare/hat-triggered patterns fire too.
+            string[] kinds = { "K", "S", "H", "O" };
+
+            for (int i = 0; i < 120; i++)
+            {
+                chart.Drums.Add((0.25f + i * 0.5f, kinds[i % kinds.Length]));
+            }
+
+            try
+            {
+                ChartScript.CompileBlock(chart, block);
+                int notes = chart.Notes.Count;
+
+                if (notes == 0)
+                {
+                    failed.Add(entry.Name + "(0 notes)");
+                }
+                else
+                {
+                    totalNotes += notes;
+                }
+
+                if (entry.Name == "void_phase09_player_ring_pulses")
+                {
+                    phase9Notes = notes;
+
+                    int CountAt(float t)
+                    {
+                        int count = 0;
+
+                        foreach (ChartNote note in chart.Notes)
+                        {
+                            if (Math.Abs(note.Time - t) < 0.02f)
+                            {
+                                count++;
+                            }
+                        }
+
+                        return count;
+                    }
+
+                    phase9Ok = notes > 0
+                               && chart.Notes.TrueForAll(n => n.FromPlayer)
+                               && CountAt(0.5f) == 15 && CountAt(2.25f) == 18
+                               && CountAt(4.0f) == 23 && CountAt(12.75f) == 27
+                               && CountAt(32.5f) == 4
+                               && chart.Notes.FindAll(n => Math.Abs(n.Time - 0.5f) < 0.02f)
+                                   .TrueForAll(n => !n.AimPlayer && Math.Abs(n.Speed - 0.95f) < 0.001f)
+                               && chart.Notes.FindAll(n => Math.Abs(n.Time - 12.75f) < 0.02f
+                                                           && n.CullMargin > 0f)
+                                   .TrueForAll(n => n.AimPlayer && Math.Abs(n.Speed - 1.45f) < 0.001f)
+                               && chart.Notes.Exists(n => Math.Abs(n.Time - 32.5f) < 0.02f
+                                                          && n.CullMargin > 300f);
+                }
+            }
+            catch (Exception ex)
+            {
+                failed.Add(entry.Name + "(" + ex.Message + ")");
+            }
+        }
+
+        PatternLibraryEntry? first = entries.Find(e => e.Name == "full_width_slow_rain");
+        bool metaOk = first != null
+                      && first.Description.Contains("Slow full-width rain", StringComparison.Ordinal)
+                      && first.Tags.Contains("calm", StringComparison.Ordinal)
+                      && Math.Abs(first.Colors[0].R - new Color("#9fd0ff").R) < 0.001f
+                      && Math.Abs(first.Colors[2].B - new Color("#ff7fd2").B) < 0.001f
+                      && first.Defaults.Count == 0;
+        GD.Print($"LIBRARYTEST entries={entries.Count} totalNotes={totalNotes} colours={coloursOk} " +
+                 $"meta={metaOk} phase9={phase9Ok}({phase9Notes}) failed=[{string.Join(", ", failed)}]");
+        GD.Print("LIBRARYTEST done");
+    }
+
+    /// <summary>
     /// Scripted editor check (<c>SOB_EDITFIXTEST=1</c>): Add block lands exactly at
     /// the play head, blocks can live on 8 lanes, shift-click keeps the previous
     /// block selected, and the selected block wins when resizing near another block.
@@ -931,7 +1489,9 @@ public partial class GameRoot : Node2D
         await Frames(4);
         bool deletedAdded = chart.Blocks.Count == originalBlocks;
         int lanesAfterDelete = Editor.VisibleBlockLanesForTest;
-        bool laneExpandOk = lanesAtOpen == 4 && lanesWhileHigh == 8 && lanesAfterDelete == 4
+        bool laneExpandOk = lanesAtOpen >= 4 && lanesAtOpen <= 12
+                            && lanesWhileHigh == Math.Min(12, Math.Max(8, lanesAtOpen))
+                            && lanesAfterDelete == lanesAtOpen
                             && lanesAfterAdd >= 4 && lanesAfterAdd <= 12;
 
         // 2. Shift-clicking a second block keeps the first one selected.
@@ -973,11 +1533,178 @@ public partial class GameRoot : Node2D
         Drag(edge, edge + new Vector2(20f, 0f));
         await Frames(3);
         bool priority = Math.Abs(over.Start - overStart) < 0.001f && under.Start > underStart + 0.05f;
+
+        // 3b. Box selection: drag on empty note-lane space selects notes inside the
+        // box; drag on empty block-lane space selects blocks it overlaps.
+        Editor.SeekForTest(282f);
+        await Frames(3);
+        var boxNoteA = new ChartNote
+        {
+            Time = 280.5f, Kind = NoteKind.Stream, Count = 1, Speed = 2f, Proto = "rice", Block = "",
+        };
+        var boxNoteB = new ChartNote
+        {
+            Time = 281.5f, Kind = NoteKind.Stream, Count = 1, Speed = 2f, Proto = "ball", Block = "",
+        };
+        chart.Notes.Add(boxNoteA);
+        chart.Notes.Add(boxNoteB);
+        chart.Sort();
+        await Frames(2);
+        float boxStart = -1f;
+
+        for (float candidate = 278.0f; candidate < 279.9f; candidate += 0.05f)
+        {
+            int nearIndex = chart.NoteIndexAfter(candidate - 0.2f);
+            bool blockedNote = false;
+
+            while (nearIndex < chart.Notes.Count && chart.Notes[nearIndex].Time <= candidate + 0.2f)
+            {
+                if (chart.Notes[nearIndex].Block.Length == 0
+                    && Math.Abs(chart.Notes[nearIndex].Time - candidate) < 0.14f)
+                {
+                    blockedNote = true;
+                    break;
+                }
+
+                nearIndex++;
+            }
+
+            if (!blockedNote)
+            {
+                boxStart = candidate;
+                break;
+            }
+        }
+
+        bool noteBoxOk = false;
+
+        if (boxStart > 0f)
+        {
+            Drag(Editor.NoteLanePointForTest(boxStart), Editor.NoteLanePointForTest(281.9f));
+            await Frames(2);
+            int boxNoteIndexA = chart.Notes.IndexOf(boxNoteA);
+            int boxNoteIndexB = chart.Notes.IndexOf(boxNoteB);
+            noteBoxOk = Editor.PickedNoteCountForTest >= 2
+                        && Editor.IsNoteHighlightedForTest(boxNoteIndexA)
+                        && Editor.IsNoteHighlightedForTest(boxNoteIndexB)
+                        && Editor.PickedBlockCountForTest == 0;
+        }
+
+        var boxBlock = new ChartBlock { Start = 280.4f, End = 281.4f, Pattern = "riff", Lane = 3, Id = "tmpBox" };
+        chart.Blocks.Add(boxBlock);
+        await Frames(2);
+        Vector2 timelineOrigin = Editor.TimelinePointForTest(0f, 0f);
+        float blockLaneY = Editor.BlockPointForTest(3, boxBlock.Start).Y;
+        float boxBlockStartX = Editor.BlockPointForTest(3, boxBlock.Start).X - timelineOrigin.X;
+        float boxBlockEndX = Editor.BlockPointForTest(3, boxBlock.End).X - timelineOrigin.X;
+        float blockDragStartX = -1f;
+        float blockDragEndX = boxBlockEndX + 6f;
+
+        for (float x = boxBlockStartX - 10f; x > 4f; x -= 4f)
+        {
+            if (!Editor.BlockHitAtLocalForTest(3, x))
+            {
+                blockDragStartX = x;
+                break;
+            }
+        }
+
+        bool blockBoxOk = false;
+
+        if (blockDragStartX < 0f)
+        {
+            blockDragStartX = boxBlockEndX + 10f;
+            blockDragEndX = boxBlockStartX - 6f;
+
+            for (float x = blockDragStartX; x < 500f; x += 4f)
+            {
+                if (!Editor.BlockHitAtLocalForTest(3, x))
+                {
+                    blockDragStartX = x;
+                    break;
+                }
+            }
+        }
+
+        if (blockDragStartX > 0f)
+        {
+            Drag(Editor.TimelinePointForTest(blockDragStartX, blockLaneY - timelineOrigin.Y),
+                Editor.TimelinePointForTest(blockDragEndX, blockLaneY - timelineOrigin.Y));
+            await Frames(2);
+            int boxBlockIndex = chart.Blocks.IndexOf(boxBlock);
+            blockBoxOk = Editor.PickedBlockCountForTest >= 1
+                         && Editor.IsBlockHighlightedForTest(boxBlockIndex)
+                         && Editor.PickedNoteCountForTest == 0;
+        }
+
+        Editor.SelectBlockForTest(-1);
+        chart.Notes.Remove(boxNoteA);
+        chart.Notes.Remove(boxNoteB);
+        chart.Blocks.Remove(boxBlock);
+        chart.Sort();
+        Editor.SeekForTest(282f);
+        await Frames(2);
+        bool boxSelectOk = noteBoxOk && blockBoxOk;
+
+        // 4. Adding a library pattern copies it (with chosen colours) into the chart
+        // as an independent pattern definition + block. The library panel has a
+        // searchable visible list instead of a cramped dropdown.
+        Editor.PressForTest("LibraryButton");
+        await Frames(2);
+        Editor.SetLibrarySearchForTest("full_width");
+        await Frames(2);
+        bool libSearchOk = Editor.LibraryVisibleCountForTest >= 1
+                           && Editor.LibrarySelectedNameForTest.Contains("full_width", StringComparison.OrdinalIgnoreCase);
+        Editor.SetLibrarySearchForTest("no_such_pattern_zz");
+        await Frames(2);
+        bool libFilterEmptyOk = Editor.LibraryVisibleCountForTest == 0;
+        Editor.SetLibrarySearchForTest("");
+        await Frames(2);
+        bool libListOk = Editor.LibraryVisibleCountForTest == Editor.LibraryCountForTest
+                         && Editor.LibraryCountForTest >= 1;
+        Editor.GetNode<Button>("LibraryPanel/LibCloseButton").EmitSignal(BaseButton.SignalName.Pressed);
+        await Frames(1);
+
+        int libPatternsBefore = chart.Patterns.Count;
+        int libBlocksBefore = chart.Blocks.Count;
+        int libNotesBefore = chart.Notes.Count;
+        bool libAdded = Editor.AddLibraryPatternForTest("full_width_slow_rain",
+            new Color("#ff0000"), new Color("#00ff00"), new Color("#0000ff"));
+        await Frames(3);
+        ChartScript.Pattern? libPattern = chart.Patterns.Find(p =>
+            p.Name.StartsWith("full_width_slow_rain", StringComparison.OrdinalIgnoreCase));
+        bool libOk = libAdded && chart.Patterns.Count == libPatternsBefore + 1
+                     && chart.Blocks.Count == libBlocksBefore + 1
+                     && libPattern != null && libPattern.IsModern
+                     && libPattern.Lines.Exists(l => l.Contains("#ff0000", StringComparison.OrdinalIgnoreCase))
+                     && !libPattern.Lines.Exists(l => l.Contains("{color", StringComparison.Ordinal))
+                     && chart.Notes.Count > libNotesBefore;
+
+        // A second copy gets its own name and colours, and both survive a save/load
+        // round trip as ordinary chart patterns (independent of the library).
+        bool libAdded2 = Editor.AddLibraryPatternForTest("full_width_slow_rain",
+            new Color("#00ffff"), new Color("#ffff00"), new Color("#ff00ff"));
+        await Frames(3);
+        ChartScript.Pattern? libPattern2 = chart.Patterns.Find(p =>
+            p.Name.StartsWith("full_width_slow_rain", StringComparison.OrdinalIgnoreCase) && p != libPattern);
+        bool libIndependent = libAdded2 && libPattern2 != null && libPattern2.Name != libPattern?.Name
+                              && libPattern != null
+                              && libPattern.Lines.Exists(l => l.Contains("#ff0000", StringComparison.OrdinalIgnoreCase))
+                              && !libPattern.Lines.Exists(l => l.Contains("#00ffff", StringComparison.OrdinalIgnoreCase))
+                              && libPattern2.Lines.Exists(l => l.Contains("#00ffff", StringComparison.OrdinalIgnoreCase));
+        var reloaded = new Chart { Name = chart.Name };
+        ChartText.Parse(ChartText.Write(chart), reloaded);
+        bool libRoundtrip = reloaded.Patterns.Exists(p => p.Name == libPattern?.Name && p.IsModern
+                                                           && p.Lines.Exists(l => l.Contains("#ff0000", StringComparison.OrdinalIgnoreCase)))
+                            && reloaded.Blocks.Exists(b => b.Pattern == libPattern?.Name);
         GD.Print($"EDITFIXTEST add={added} exactStart={exactStart} lane7={laneSeven} deleted={deletedAdded} " +
                  $"lanes={lanesAtOpen}->{lanesAfterAdd}->{lanesWhileHigh}->{lanesAfterDelete} laneOk={laneExpandOk} " +
                  $"bossPreview={bossPreview} bossCue={bossCueAdded} bossGizmo={bossGizmo} bossDel={bossCueDeleted} " +
                  $"selectedA={selectedA} shiftKeeps={shiftKeeps} shiftToggleOff={shiftToggleOff} " +
-                 $"priority={priority} under={underStart:0.000}->{under.Start:0.000} over={overStart:0.000}->{over.Start:0.000}");
+                 $"priority={priority} under={underStart:0.000}->{under.Start:0.000} over={overStart:0.000}->{over.Start:0.000} " +
+                 $"box={boxSelectOk}({noteBoxOk}/{blockBoxOk}) " +
+                 $"libAdd={libOk} libIndependent={libIndependent} libRoundtrip={libRoundtrip} " +
+                 $"libUi={libSearchOk && libFilterEmptyOk && libListOk}");
 
         Editor.Close();
         await Frames(2);
@@ -1451,6 +2178,7 @@ public partial class GameRoot : Node2D
             "  p = <10, 20>",
             "  shot(boss + p, 90, color=teal)",
             "  shot(<240, 0>, 0, speed=2)",
+            "  shot(player + <10, -20>, 0, color=blue, cull_margin=170)",
             "  sleep 0.5",
         });
         chart.Patterns.Add(offsets);
@@ -1464,19 +2192,305 @@ public partial class GameRoot : Node2D
                                         && MathF.Abs(n.BossOffsetY - 20f) < 0.001f);
         ChartNote? absPx = n6.Find(n => !n.FromBoss && MathF.Abs(n.X - 0.5f) < 0.001f
                                         && MathF.Abs(n.Y) < 0.001f);
+        ChartNote? offP = n6.Find(n => n.FromPlayer && MathF.Abs(n.PlayerOffsetX - 10f) < 0.001f
+                                        && MathF.Abs(n.PlayerOffsetY + 20f) < 0.001f
+                                        && MathF.Abs(n.CullMargin - 170f) < 0.001f);
         var roundTripChart = new Chart { Name = "offset_roundtrip" };
         roundTripChart.Notes.Add(new ChartNote
         {
             Time = 1f, Kind = NoteKind.Stream, Count = 1, Speed = 2f, Proto = "rice",
             FromBoss = true, BossOffsetX = 5f, BossOffsetY = -3f,
         });
+        roundTripChart.Notes.Add(new ChartNote
+        {
+            Time = 2f, Kind = NoteKind.Stream, Count = 1, Speed = 2f, Proto = "ball",
+            FromPlayer = true, PlayerOffsetX = 62f, PlayerOffsetY = -18f, CullMargin = 170f,
+        });
         Chart reparsedOffset = Chart.Parse(roundTripChart.Serialise(), "offset_roundtrip");
-        bool offsetRoundTrip = reparsedOffset.Notes.Count == 1
+        bool offsetRoundTrip = reparsedOffset.Notes.Count == 2
                                && reparsedOffset.Notes[0].FromBoss
                                && MathF.Abs(reparsedOffset.Notes[0].BossOffsetX - 5f) < 0.001f
-                               && MathF.Abs(reparsedOffset.Notes[0].BossOffsetY + 3f) < 0.001f;
-        bool offsetsOk = n6.Count == 3 && offA != null && offB != null && absPx != null
+                               && MathF.Abs(reparsedOffset.Notes[0].BossOffsetY + 3f) < 0.001f
+                               && reparsedOffset.Notes[1].FromPlayer
+                               && MathF.Abs(reparsedOffset.Notes[1].PlayerOffsetX - 62f) < 0.001f
+                               && MathF.Abs(reparsedOffset.Notes[1].PlayerOffsetY + 18f) < 0.001f
+                               && MathF.Abs(reparsedOffset.Notes[1].CullMargin - 170f) < 0.001f;
+        bool offsetsOk = n6.Count == 4 && offA != null && offB != null && absPx != null && offP != null
                          && MathF.Abs(MathF.Cos(offB.Angle) + 1f) < 0.001f && offsetRoundTrip;
+
+        // `time` is seconds since the chart/song started (absolute chart time, not
+        // relative to the block), and can be used inside `+=` expressions.
+        var timed = new ChartScript.Pattern { Name = "timed" };
+        timed.Lines.AddRange(new[]
+        {
+            "start:",
+            "  a = 0",
+            "default:",
+            "  a += 10.6+sin(time/6)*6",
+            "  shot(boss, a, spread=0, speed=2, color=red)",
+            "  sleep 0.5",
+        });
+        chart.Patterns.Add(timed);
+        var bTime = new ChartBlock { Start = 60f, End = 62f, Pattern = "timed", Id = "bTime" };
+        chart.Blocks.Add(bTime);
+        ChartScript.CompileBlock(chart, bTime);
+        List<ChartNote> nTime = chart.Notes.FindAll(n => n.Block == "bTime");
+        double expectedA0 = 10.6 + Math.Sin(60.0 / 6.0) * 6.0;
+        double expectedA1 = expectedA0 + 10.6 + Math.Sin(60.5 / 6.0) * 6.0;
+        double expectedAngle0 = Math.PI * 0.5 + expectedA0 * Math.PI / 180.0;
+        double expectedAngle1 = Math.PI * 0.5 + expectedA1 * Math.PI / 180.0;
+        bool timeOk = nTime.Count == 5
+                      && MathF.Abs(nTime[0].Time - 60f) < 0.001f
+                      && MathF.Abs(nTime[1].Time - 60.5f) < 0.001f
+                      && MathF.Abs(nTime[4].Time - 62f) < 0.001f
+                      && Math.Cos(nTime[0].Angle - expectedAngle0) > 0.9999
+                      && Math.Cos(nTime[1].Angle - expectedAngle1) > 0.9999;
+
+        // Sub-frame spawn smoothing: a note due half a frame into the tick is
+        // spawned so that after the tick's normal movement it sits at fractional
+        // age 0.5 instead of a full frame ahead, removing 1/2-frame kinks.
+        var linearBullet = new Bullet
+        {
+            Pos = new Cx(100, 100),
+            Move = MoveParams.Linear(new Cx(3, 4)),
+        };
+        BulletField.AdjustSpawnTime(linearBullet, 0.5);
+        linearBullet.Move.Update(ref linearBullet.Pos);
+        bool linearSubframe = (linearBullet.Pos - new Cx(101.5, 102)).Abs < 0.0001;
+
+        var burstBullet = new Bullet
+        {
+            Pos = Cx.Zero,
+            Move = MoveParams.AsymptoticSimple(new Cx(2, 0), 1.8),
+        };
+        BulletField.AdjustSpawnTime(burstBullet, 0.5);
+        burstBullet.Move.Update(ref burstBullet.Pos);
+        bool burstSubframe = Math.Abs(burstBullet.Pos.X - 2.900311) < 0.001
+                             && Math.Abs(burstBullet.Move.Velocity.X - 5.219938) < 0.001;
+        bool subframeOk = linearSubframe && burstSubframe;
+
+        // Two 120 Hz ticks must cover the same trajectory as one legacy 60 Hz frame.
+        var twoTickBullet = new Bullet
+        {
+            Pos = Cx.Zero,
+            Move = MoveParams.AsymptoticSimple(new Cx(2, 0), 1.8),
+        };
+        twoTickBullet.Move.Update(ref twoTickBullet.Pos);
+        twoTickBullet.Move.Update(ref twoTickBullet.Pos);
+        bool physics120 = Engine.PhysicsTicksPerSecond == Sim.TicksPerSecond;
+        bool twoTickOk = physics120
+                         && Math.Abs(twoTickBullet.Pos.X - 5.6) < 0.001
+                         && Math.Abs(twoTickBullet.Move.Velocity.X - 4.88) < 0.001;
+
+        // Bullet motion timelines: timed speed changes, group hold/release, turns and curves.
+        var motionPattern = new ChartScript.Pattern { Name = "motiontest" };
+        motionPattern.Lines.AddRange(new[]
+        {
+            "start:",
+            "  a = 0",
+            "default:",
+            "  shot(boss, a, form=fan, count=2, spread=30, speed=2, motion=motion(move(0.25), speed(0.1, 1.0), move()))",
+            "  shot(boss, a + 90, speed=2, group=wave1, motion=motion(move(rand(0.4, 0.6)), hold(), move()))",
+            "  shot(boss, a + 180, speed=2, motion=motion(move(0.5), turn(18), move(0.5), turn(-36), move()))",
+            "  shot(boss, a + 270, speed=2, motion=motion(move(0.3), curve(-120, 1.5, 0.7), move()))",
+            "  shot(boss, a + 45, form=fan, count=12, spread=360, speed=2, motion=motion(move(rand(0.4, 0.6)), turn(rand(5, 10)), move()))",
+            "  sleep 1.0",
+            "default2:",
+            "  sleep 1.5",
+            "  release(wave1)",
+        });
+        chart.Patterns.Add(motionPattern);
+        var bMotion = new ChartBlock { Start = 14f, End = 17f, Pattern = "motiontest", Id = "bMotion" };
+        chart.Blocks.Add(bMotion);
+        ChartScript.CompileBlock(chart, bMotion);
+        List<ChartNote> motionNotes = chart.Notes.FindAll(n => n.Block == "bMotion");
+        ChartNote? slowNote = motionNotes.Find(n => n.Motion != null && n.Motion.Segments.Count == 3
+                                                    && n.Motion.Segments[0].Kind == BulletMotionKind.Move
+                                                    && n.Motion.Segments[1].Kind == BulletMotionKind.Speed
+                                                    && n.Motion.Segments[1].Value == 0.1
+                                                    && n.Group.Length == 0);
+        ChartNote? holdNote = motionNotes.Find(n => n.Group == "wave1" && n.Motion != null
+                                                    && n.Motion.Segments.Exists(s => s.Kind == BulletMotionKind.Hold));
+        ChartNote? turnNote = motionNotes.Find(n => n.Motion != null && n.Motion.Segments.Count == 5
+                                                    && n.Motion.Segments[1].Kind == BulletMotionKind.Turn
+                                                    && n.Motion.Segments[1].Duration == 0.0);
+        ChartNote? curveNote = motionNotes.Find(n => n.Motion != null && n.Motion.Segments.Count == 3
+                                                     && n.Motion.Segments[1].Kind == BulletMotionKind.Turn
+                                                     && n.Motion.Segments[1].Duration > 1.0
+                                                     && Math.Abs(n.Motion.Segments[1].Factor - 0.7) < 0.001);
+        ChartNote? randomMotionNote = motionNotes.Find(n => n.MotionVariants != null && n.MotionVariants.Count == 12);
+        bool randomPerBulletOk = false;
+
+        if (randomMotionNote?.MotionVariants != null)
+        {
+            var durations = new HashSet<double>();
+            var angles = new HashSet<double>();
+
+            foreach (BulletMotion variant in randomMotionNote.MotionVariants)
+            {
+                if (variant.Segments.Count >= 3)
+                {
+                    durations.Add(Math.Round(variant.Segments[0].Duration, 4));
+                    angles.Add(Math.Round(variant.Segments[1].Value, 4));
+                }
+            }
+
+            randomPerBulletOk = durations.Count >= 2 && angles.Count >= 2;
+        }
+
+        var waveRelease = chart.Releases.Find(r => r.Block == "bMotion" && r.Group == "wave1");
+        bool motionParseOk = slowNote != null && holdNote != null && turnNote != null && curveNote != null
+                             && randomPerBulletOk
+                             && waveRelease != null && Math.Abs(waveRelease.Time - 15.5f) < 0.001f
+                             && motionNotes.FindAll(n => n.Group == "wave1").Count >= 3;
+
+        // Simulate the slow segment timeline: base speed -> 0.1x for 1 s -> base speed.
+        var slowState = new BulletMotionState
+        {
+            Program = slowNote!.Motion!,
+            BaseSpeed = 2.0,
+            Direction = 0.0,
+        };
+        double motionClock = 0.0;
+        double slowFactorEarly = 0.0;
+        double slowFactorMid = 0.0;
+        double slowFactorLate = 0.0;
+
+        for (int tick = 1; tick <= 200; tick++)
+        {
+            motionClock = tick / 120.0;
+            BulletMotionRunner.Advance(slowState, 1.0 / 120.0, motionClock, (_, _) => false);
+
+            if (tick == 12)
+            {
+                slowFactorEarly = slowState.SpeedFactor;
+            }
+            else if (tick == 60)
+            {
+                slowFactorMid = slowState.SpeedFactor;
+            }
+            else if (tick == 180)
+            {
+                slowFactorLate = slowState.SpeedFactor;
+            }
+        }
+
+        bool slowMotionOk = Math.Abs(slowFactorEarly - 1.0) < 1e-6
+                            && Math.Abs(slowFactorMid - 0.1) < 1e-6
+                            && Math.Abs(slowFactorLate - 1.0) < 1e-6
+                            && Math.Abs(slowState.Direction) < 1e-9;
+
+        // Group hold: enters hold after its 0.4-0.6 s move, stops there, then resumes on release.
+        var holdState = new BulletMotionState
+        {
+            Program = holdNote!.Motion!,
+            BaseSpeed = 2.0,
+            Direction = 0.0,
+            GroupKey = "bMotion\u0001wave1",
+        };
+        bool released = false;
+        double holdClock = 0.0;
+        bool reachedHold = false;
+        bool heldStill = false;
+        bool resumed = false;
+
+        for (int tick = 1; tick <= 300; tick++)
+        {
+            holdClock = tick / 120.0;
+            BulletMotionRunner.Advance(holdState, 1.0 / 120.0, holdClock,
+                (key, start) => released && key == "bMotion\u0001wave1" && holdClock >= 1.8 && start <= 1.8);
+
+            if (tick == 80)
+            {
+                reachedHold = holdState.Holding && Math.Abs(holdState.SpeedFactor) < 1e-9;
+            }
+
+            if (tick == 160)
+            {
+                heldStill = holdState.Holding && Math.Abs(holdState.SpeedFactor) < 1e-9;
+                released = true;
+            }
+
+            if (tick == 220)
+            {
+                resumed = !holdState.Holding && Math.Abs(holdState.SpeedFactor - 1.0) < 1e-6;
+            }
+        }
+
+        bool groupMotionOk = reachedHold && heldStill && resumed;
+
+        // Timed turns: +18 degrees at 0.5 s, then -36 at 1.0 s.
+        var turnState = new BulletMotionState
+        {
+            Program = turnNote!.Motion!,
+            BaseSpeed = 2.0,
+            Direction = 0.0,
+        };
+
+        for (int tick = 1; tick <= 72; tick++)
+        {
+            BulletMotionRunner.Advance(turnState, 1.0 / 120.0, tick / 120.0, (_, _) => false);
+        }
+
+        double directionAfterFirstTurn = turnState.Direction;
+
+        for (int tick = 73; tick <= 145; tick++)
+        {
+            BulletMotionRunner.Advance(turnState, 1.0 / 120.0, tick / 120.0, (_, _) => false);
+        }
+
+        bool turnMotionOk = Math.Abs(directionAfterFirstTurn - 18.0 * Math.PI / 180.0) < 0.01
+                            && Math.Abs(turnState.Direction + 18.0 * Math.PI / 180.0) < 0.01;
+
+        // Curve: -120 degrees over 1.5 s at 0.7x speed; halfway should be -60 degrees.
+        var curveState = new BulletMotionState
+        {
+            Program = curveNote!.Motion!,
+            BaseSpeed = 2.0,
+            Direction = 0.0,
+        };
+
+        for (int tick = 1; tick <= 126; tick++)
+        {
+            BulletMotionRunner.Advance(curveState, 1.0 / 120.0, tick / 120.0, (_, _) => false);
+        }
+
+        bool curveMotionOk = Math.Abs(curveState.Direction + 60.0 * Math.PI / 180.0) < 0.05
+                             && Math.Abs(curveState.SpeedFactor - 0.7) < 1e-6;
+        bool motionOk = motionParseOk && slowMotionOk && groupMotionOk && turnMotionOk && curveMotionOk;
+
+        // Concurrent defaults get independent local loop variables (start/top-level
+        // variables stay shared), so two for-loops using `i` don't corrupt each other.
+        var scopePattern = new ChartScript.Pattern { Name = "loopscope" };
+        scopePattern.Lines.AddRange(new[]
+        {
+            "default:",
+            "  for (i = 0; i < 3; i++) {",
+            "    shot(boss, 0, speed=2)",
+            "    sleep 0.1",
+            "  }",
+            "  sleep 0.5",
+            "  release(first)",
+            "  sleep 2.0",
+            "default2:",
+            "  for (i = 0; i < 2; i++) {",
+            "    shot(boss, 90, speed=2)",
+            "    sleep 0.1",
+            "  }",
+            "  sleep 0.3",
+            "  release(second)",
+            "  sleep 2.0",
+        });
+        chart.Patterns.Add(scopePattern);
+        var bScope = new ChartBlock { Start = 20f, End = 23f, Pattern = "loopscope", Id = "bScope" };
+        chart.Blocks.Add(bScope);
+        ChartScript.CompileBlock(chart, bScope);
+        ChartRelease? relFirst = chart.Releases.Find(r => r.Block == "bScope" && r.Group == "first");
+        ChartRelease? relSecond = chart.Releases.Find(r => r.Block == "bScope" && r.Group == "second");
+        int scopeNotes = chart.Notes.FindAll(n => n.Block == "bScope" && Math.Abs(n.Time - 20f) < 1.1f).Count;
+        bool loopScopeOk = scopeNotes == 5
+                           && relFirst != null && Math.Abs(relFirst.Time - 20.8f) < 0.01f
+                           && relSecond != null && Math.Abs(relSecond.Time - 20.5f) < 0.01f;
 
         // Boss movement: pattern commands produce cues, and BossTrack evaluates
         // patrol / stay / move-to positions at any time.
@@ -1575,7 +2589,8 @@ public partial class GameRoot : Node2D
                  $"flow={controlFlow} (notes={n2.Count} start={startNotes.Count} loop={loopNotes.Count}) " +
                  $"implicit={implicitOk} ({n3.Count}) inherited={inheritedOk} ({n4.Count}) " +
                  $"vector={vectorOk} (notes={n5.Count} x={minX:0.00}-{maxX:0.00} speed={minSpeed:0.00}-{maxSpeed:0.00}) " +
-                 $"offsets={offsetsOk} (notes={n6.Count} roundtrip={offsetRoundTrip}) " +
+                 $"offsets={offsetsOk} (notes={n6.Count} roundtrip={offsetRoundTrip}) time={timeOk} " +
+                 $"subframe={subframeOk} twoTick={twoTickOk} hz={Engine.PhysicsTicksPerSecond} motion={motionOk} loopScope={loopScopeOk} " +
                  $"noBlank={noBlankAfterHeader} ordered={orderOk} " +
                  $"blocks=[{string.Join(",", blockStarts)}] notes=[{string.Join(",", noteStarts)}] " +
                  $"boss={bossOk} bossSerialise={bossSerialise}");
@@ -1920,6 +2935,12 @@ public partial class GameRoot : Node2D
     {
         _frameTimer.Restart();
 
+        if (_patternRoomMode)
+        {
+            StepPatternRoom(delta);
+            return;
+        }
+
         // Decoding and analysing a track happen behind an opaque loading screen: the
         // player cannot move, shoot, bomb, pause or restart until the chart is ready.
         if (Music.IsLoading && !Editor.Active)
@@ -1990,7 +3011,7 @@ public partial class GameRoot : Node2D
                 {
                     _restartHold++;
 
-                    if (_restartHold >= RestartHoldFrames)
+                    if (_restartHold >= RestartHoldTicks)
                     {
                         _restartHold = 0;
                         _restartLocked = true;
@@ -1999,7 +3020,7 @@ public partial class GameRoot : Node2D
                         return;
                     }
 
-                    Hud.SetRestartHold((float)_restartHold / RestartHoldFrames);
+                    Hud.SetRestartHold((float)_restartHold / RestartHoldTicks);
                 }
             }
             else
@@ -2057,7 +3078,7 @@ public partial class GameRoot : Node2D
         Player.Frozen = false;
         Player.Visible = true;
 
-        Frame++;
+        AdvanceClock();
         Bullets.Frame = Frame;
         Player.Frame = Frame;
 
@@ -2147,7 +3168,7 @@ public partial class GameRoot : Node2D
     /// </summary>
     private void StepEditorPreview(double delta)
     {
-        Frame++;
+        AdvanceClock();
         Bullets.Frame = Frame;
         Player.Frame = Frame;
 
@@ -2446,7 +3467,7 @@ public partial class GameRoot : Node2D
             {
                 _restartHold++;
 
-                if (_restartHold >= RestartHoldFrames)
+                if (_restartHold >= RestartHoldTicks)
                 {
                     _restartHold = 0;
                     _restartLocked = true;
@@ -2455,7 +3476,7 @@ public partial class GameRoot : Node2D
                     return;
                 }
 
-                Hud.SetRestartHold((float)_restartHold / RestartHoldFrames);
+                Hud.SetRestartHold((float)_restartHold / RestartHoldTicks);
             }
         }
         else
@@ -2528,7 +3549,9 @@ public partial class GameRoot : Node2D
         _resultShown = false;
         _breaks = 0;
         Bullets.Frame = 0;
+        Bullets.ResetLogicClock();
         Frame = 0;
+        _framePhase = 0;
         DamageDealt = 0;
         HitsTaken = 0;
         HitPenaltyTotal = 0;
@@ -2679,10 +3702,11 @@ public partial class GameRoot : Node2D
 
         _bombAge++;
 
-        double radius = _bombAge * BombSpeed;
+        // BombSpeed is authored per legacy 60 Hz frame; _bombAge counts 120 Hz ticks.
+        double radius = _bombAge * BombSpeed * Sim.TickScale;
         Bullets.ClearEnemyBullets(_bombOrigin, radius);
 
-        if (!_bombDamaged && _bombAge >= BombFrames - 6)
+        if (!_bombDamaged && _bombAge >= Sim.ToTicks(BombFrames - 6))
         {
             _bombDamaged = true;
 
@@ -2700,7 +3724,7 @@ public partial class GameRoot : Node2D
             }
         }
 
-        if (_bombAge > BombFrames)
+        if (_bombAge > Sim.ToTicks(BombFrames))
         {
             _bombAge = 0;
         }

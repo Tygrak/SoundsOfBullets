@@ -79,6 +79,9 @@ public sealed class Bullet
     /// <summary>Index of the MultiMesh batch this bullet is drawn in.</summary>
     public int Batch;
 
+    /// <summary>Current animation frame for animated prototypes.</summary>
+    public int AnimationFrame;
+
     /// <summary>Half the largest sprite side, added to the viewport cull test.</summary>
     public double CullMargin;
 
@@ -110,6 +113,12 @@ public sealed class Bullet
     /// Called before movement, with the projectile's age in frames.
     /// </summary>
     public Action<Bullet, int>? Rule;
+
+    /// <summary>
+    /// Optional per-physics-tick motion script callback (see <see cref="BulletMotion"/>).
+    /// Called before movement with the elapsed time in seconds (1/120 at the normal tick rate).
+    /// </summary>
+    public Action<Bullet, double>? MotionRule;
 
     public void CacheSpawnValues(BulletProto proto)
     {

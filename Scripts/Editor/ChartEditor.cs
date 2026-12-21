@@ -103,8 +103,10 @@ public partial class ChartEditor : CanvasLayer
 
     private static readonly string[] Protos =
     {
-        "ball", "bigball", "bullet", "card", "crystal", "diamond", "droplet",
-        "flea", "plainball", "rice", "soul", "thickrice", "wave", "pointer", "pill",
+        "apple", "arrow", "ball", "bigball", "bullet", "butterfly", "card", "crystal",
+        "diamond", "droplet", "flea", "fire", "heart", "knife", "kunai", "pill",
+        "plainball", "pointer", "rice", "scale", "soul", "star", "star_small",
+        "thickrice", "wave",
     };
 
     private static readonly (string Name, Color Colour)[] Colours =
@@ -184,6 +186,17 @@ public partial class ChartEditor : CanvasLayer
     private bool _draggingBoss;
     private bool _bindingBoss;
 
+    // Pattern library panel (adds an independent copy of a library pattern to the chart).
+    private Control _libraryPanel = null!;
+    private ItemList _libList = null!;
+    private LineEdit _libSearch = null!;
+    private Label _libDesc = null!;
+    private ColorPickerButton _libColor1 = null!;
+    private ColorPickerButton _libColor2 = null!;
+    private ColorPickerButton _libColor3 = null!;
+    private int _libSelectedEntry = -1;
+    private readonly List<PatternLibraryEntry> _libraryEntries = new();
+
     /// <summary>Pattern currently loaded in the text editor (null when closed).</summary>
     private ChartScript.Pattern? _editingPattern;
 
@@ -229,6 +242,16 @@ public partial class ChartEditor : CanvasLayer
     // timeline drag state
     private bool _draggingMarker;
     private bool _draggingTimeline;
+
+    // Marquee (box) selection: mouse-down on empty note/block lane space, then drag.
+    private const float MarqueeThreshold = 5f;
+    private bool _marqueePending;
+    private bool _marqueeActive;
+    private bool _marqueeShift;
+    private Vector2 _marqueeStart;
+    private Vector2 _marqueeCurrent;
+    private readonly HashSet<ChartNote> _marqueeBaseNotes = new();
+    private readonly HashSet<ChartBlock> _marqueeBaseBlocks = new();
     private float _dragStartTime;
     private float _dragStartMouse;
 
@@ -337,6 +360,37 @@ public partial class ChartEditor : CanvasLayer
 
     /// <summary>Test hook: number of blocks in the shift-click multi-selection.</summary>
     public int PickedBlockCountForTest => _pickedBlocks.Count;
+
+    /// <summary>Test hook: number of notes in the multi-selection.</summary>
+    public int PickedNoteCountForTest => _pickedNotes.Count;
+
+    /// <summary>Test hook: timeline-local point converted to viewport coordinates.</summary>
+    public Vector2 TimelinePointForTest(float localX, float localY) =>
+        _timeline.GetGlobalTransformWithCanvas().Origin + new Vector2(localX, localY);
+
+    /// <summary>Test hook: viewport point in the middle of the note lane at a given time.</summary>
+    public Vector2 NoteLanePointForTest(float time) =>
+        TimelinePointForTest(XAt(time), (NoteTop + NoteBottom) * 0.5f);
+
+    /// <summary>Test hook: whether a block lane is occupied at a timeline-local x.</summary>
+    public bool BlockHitAtLocalForTest(int lane, float localX)
+    {
+        Chart? chart = _music.Chart;
+        return chart != null && BlockAt(chart, lane, localX, out _, out _) >= 0;
+    }
+
+    /// <summary>Test hook: whether a note is currently highlighted (selected or picked).</summary>
+    public bool IsNoteHighlightedForTest(int index)
+    {
+        Chart? chart = _music.Chart;
+
+        if (chart == null || index < 0 || index >= chart.Notes.Count)
+        {
+            return false;
+        }
+
+        return index == _selected || _pickedNotes.Contains(chart.Notes[index]);
+    }
 
     /// <summary>Test hook: whether a block is currently selected or shift-picked.</summary>
     public bool IsBlockHighlightedForTest(int index)
@@ -450,6 +504,14 @@ public partial class ChartEditor : CanvasLayer
         _bossModePick.AddItem("Stay");
         _bossModePick.AddItem("Move");
 
+        _libraryPanel = GetNode<Control>("LibraryPanel");
+        _libList = GetNode<ItemList>("LibraryPanel/LibList");
+        _libSearch = GetNode<LineEdit>("LibraryPanel/LibSearch");
+        _libDesc = GetNode<Label>("LibraryPanel/LibDesc");
+        _libColor1 = GetNode<ColorPickerButton>("LibraryPanel/LibColor1");
+        _libColor2 = GetNode<ColorPickerButton>("LibraryPanel/LibColor2");
+        _libColor3 = GetNode<ColorPickerButton>("LibraryPanel/LibColor3");
+
         _timeline.GuiInput += OnTimelineInput;
         _timeline.Draw += OnTimelineDraw;
         _gizmo.Draw += OnGizmoDraw;
@@ -518,6 +580,13 @@ public partial class ChartEditor : CanvasLayer
         _bossSpeed.ValueChanged += OnBossSpinChanged;
         _bossTime.ValueChanged += OnBossSpinChanged;
 
+        GetNode<Button>("LibraryButton").Pressed += OpenLibraryPanel;
+        _libSearch.TextChanged += _ => OnLibrarySearchChanged();
+        _libList.ItemSelected += OnLibraryItemSelected;
+        _libList.ItemActivated += _ => AddLibraryPatternToChart();
+        GetNode<Button>("LibraryPanel/LibAddButton").Pressed += AddLibraryPatternToChart;
+        GetNode<Button>("LibraryPanel/LibCloseButton").Pressed += CloseLibraryPanel;
+
         Visible = false;
         ResetStatusHint();
     }
@@ -561,9 +630,14 @@ public partial class ChartEditor : CanvasLayer
         _blockIdSerial = _music.Chart?.Blocks.Count ?? 0;
         _patternPanel.Visible = false;
         _bossPanel.Visible = false;
+        _libraryPanel.Visible = false;
         _editingPattern = null;
         _selectedBossCue = -1;
         _draggingBoss = false;
+        _marqueePending = false;
+        _marqueeActive = false;
+        _draggingTimeline = false;
+        _draggingMarker = false;
         RefreshPatternList();
         RefreshPatternEditorList();
         RefreshBossPanelList();
@@ -600,6 +674,10 @@ public partial class ChartEditor : CanvasLayer
         // Never leave the game playing at an editing speed.
         _music.PlaybackSpeed = 1f;
         _speedButton.Text = "1x";
+        _marqueePending = false;
+        _marqueeActive = false;
+        _draggingMarker = false;
+        _draggingTimeline = false;
         _game.Playfield.Scale = Vector2.One;
         _game.Playfield.Position = Vector2.Zero;
 
@@ -848,6 +926,7 @@ public partial class ChartEditor : CanvasLayer
         public readonly List<ChartBlock> Blocks = new();
         public readonly List<ChartScript.Pattern> Patterns = new();
         public readonly List<BossCue> BossCues = new();
+        public readonly List<ChartRelease> Releases = new();
     }
 
     private static ChartScript.Pattern CopyPattern(ChartScript.Pattern pattern)
@@ -908,6 +987,11 @@ public partial class ChartEditor : CanvasLayer
         foreach (BossCue cue in chart.BossCues)
         {
             snapshot.BossCues.Add(cue.Clone());
+        }
+
+        foreach (ChartRelease release in chart.Releases)
+        {
+            snapshot.Releases.Add(release.Clone());
         }
 
         return snapshot;
@@ -978,6 +1062,13 @@ public partial class ChartEditor : CanvasLayer
         foreach (BossCue cue in snapshot.BossCues)
         {
             chart.BossCues.Add(cue.Clone());
+        }
+
+        chart.Releases.Clear();
+
+        foreach (ChartRelease release in snapshot.Releases)
+        {
+            chart.Releases.Add(release.Clone());
         }
 
         chart.Sort();
@@ -1833,6 +1924,7 @@ public partial class ChartEditor : CanvasLayer
         }
 
         _bossPanel.Visible = false;
+        _libraryPanel.Visible = false;
         _patternPanel.Visible = true;
         RefreshPatternEditorList();
         LoadPatternIntoEditor();
@@ -2041,15 +2133,18 @@ public partial class ChartEditor : CanvasLayer
     private static readonly string[] CompletionFields =
     {
         "form=", "from=", "aim=", "offset=", "count=", "speed=", "angle=", "spread=", "gap=",
-        "sprite=", "color=", "curve=", "turn=", "life=", "width=", "warn=", "x=", "y=",
+        "sprite=", "color=", "curve=", "turn=", "life=", "width=", "warn=", "x=", "y=", "bounce=",
     };
 
     private static readonly string[] CompletionValues =
     {
         "ring", "fan", "stream", "homing", "bloom", "spiral", "laser", "sweep", "curve",
         "splitter", "waver", "bouncer", "grower", "boss", "player", "fixed",
-        "ball", "bigball", "bullet", "card", "crystal", "diamond", "droplet", "flea",
-        "plainball", "rice", "soul", "thickrice", "wave", "pointer", "pill",
+        "all", "sides", "no_bottom",
+        "apple", "arrow", "ball", "bigball", "bullet", "butterfly", "card", "crystal",
+        "diamond", "droplet", "flea", "fire", "heart", "knife", "kunai", "pill",
+        "plainball", "pointer", "rice", "scale", "soul", "star", "star_small",
+        "thickrice", "wave",
         "red", "crimson", "orange", "yellow", "green", "lime", "teal", "cyan", "blue", "violet",
         "purple", "pink", "magenta", "amber", "white", "black", "gray",
         "small", "medium", "big", "large", "tiny", "huge",
@@ -2151,6 +2246,7 @@ public partial class ChartEditor : CanvasLayer
         }
 
         _patternPanel.Visible = false;
+        _libraryPanel.Visible = false;
         _editingPattern = null;
         _bossPanel.Visible = true;
         RefreshBossPanelList();
@@ -2391,6 +2487,277 @@ public partial class ChartEditor : CanvasLayer
         return best;
     }
 
+    // ---------------------------------------------------------------------
+    // Pattern library (adds an independent copy into the chart)
+    // ---------------------------------------------------------------------
+
+    /// <summary>Test hook: number of entries currently loaded in the library panel.</summary>
+    public int LibraryCountForTest => _libraryEntries.Count;
+
+    private void OpenLibraryPanel()
+    {
+        if (_music.Chart == null)
+        {
+            return;
+        }
+
+        _patternPanel.Visible = false;
+        _bossPanel.Visible = false;
+        _libraryPanel.Visible = true;
+        _libSearch.Text = string.Empty;
+        RefreshLibraryPanel();
+        _libSearch.ReleaseFocus();
+        _libList.ReleaseFocus();
+    }
+
+    private void CloseLibraryPanel()
+    {
+        _libraryPanel.Visible = false;
+        _timeline.QueueRedraw();
+    }
+
+    private void RefreshLibraryPanel()
+    {
+        string? previous = _libSelectedEntry >= 0 && _libSelectedEntry < _libraryEntries.Count
+            ? _libraryEntries[_libSelectedEntry].Name
+            : null;
+        _libraryEntries.Clear();
+        _libraryEntries.AddRange(PatternLibrary.LoadAll());
+        _libSelectedEntry = -1;
+        FilterLibraryList(previous);
+    }
+
+    private void OnLibrarySearchChanged()
+    {
+        string? previous = _libSelectedEntry >= 0 && _libSelectedEntry < _libraryEntries.Count
+            ? _libraryEntries[_libSelectedEntry].Name
+            : null;
+        FilterLibraryList(previous);
+    }
+
+    private void FilterLibraryList(string? keepName)
+    {
+        string query = _libSearch.Text.Trim();
+        _libList.Clear();
+        int selectRow = -1;
+
+        for (int i = 0; i < _libraryEntries.Count; i++)
+        {
+            PatternLibraryEntry entry = _libraryEntries[i];
+
+            if (query.Length > 0
+                && !entry.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
+                && !entry.Tags.Contains(query, StringComparison.OrdinalIgnoreCase)
+                && !entry.Description.Contains(query, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            int row = _libList.ItemCount;
+            _libList.AddItem(entry.Name);
+            _libList.SetItemMetadata(row, i);
+
+            if (keepName != null && string.Equals(entry.Name, keepName, StringComparison.OrdinalIgnoreCase))
+            {
+                selectRow = row;
+            }
+        }
+
+        if (_libList.ItemCount == 0)
+        {
+            _libSelectedEntry = -1;
+            _libDesc.Text = _libraryEntries.Count == 0
+                ? "No patterns found in Patterns/ (project) or user://Patterns."
+                : "No patterns match that search.";
+            return;
+        }
+
+        if (selectRow < 0)
+        {
+            selectRow = 0;
+        }
+
+        _libList.Select(selectRow);
+        _libSelectedEntry = _libList.GetItemMetadata(selectRow).AsInt32();
+        LoadLibraryEntry();
+    }
+
+    private void OnLibraryItemSelected(long index)
+    {
+        if (index < 0 || index >= _libList.ItemCount)
+        {
+            return;
+        }
+
+        _libSelectedEntry = _libList.GetItemMetadata((int)index).AsInt32();
+        LoadLibraryEntry();
+    }
+
+    private void LoadLibraryEntry()
+    {
+        int index = _libSelectedEntry;
+
+        if (index < 0 || index >= _libraryEntries.Count)
+        {
+            return;
+        }
+
+        PatternLibraryEntry entry = _libraryEntries[index];
+        string tags = entry.Tags.Length > 0 ? $"  [{entry.Tags}]" : string.Empty;
+        _libDesc.Text = entry.Description + tags;
+        _libColor1.Color = entry.Colors[0];
+        _libColor2.Color = entry.Colors[1];
+        _libColor3.Color = entry.Colors[2];
+    }
+
+    private void AddLibraryPatternToChart()
+    {
+        int index = _libSelectedEntry;
+
+        if (index < 0 || index >= _libraryEntries.Count)
+        {
+            return;
+        }
+
+        // Snapshot the colours now; the chart gets a concrete independent copy.
+        AddLibraryEntryToChart(_libraryEntries[index], _libColor1.Color, _libColor2.Color, _libColor3.Color);
+    }
+
+    /// <summary>Test hook: filter the library list as if typed in the search box.</summary>
+    public void SetLibrarySearchForTest(string query)
+    {
+        _libSearch.Text = query;
+        OnLibrarySearchChanged();
+    }
+
+    public int LibraryVisibleCountForTest => _libList.ItemCount;
+
+    public string LibrarySelectedNameForTest =>
+        _libSelectedEntry >= 0 && _libSelectedEntry < _libraryEntries.Count
+            ? _libraryEntries[_libSelectedEntry].Name
+            : string.Empty;
+
+    /// <summary>Test hook: add a library entry by name with explicit colours.</summary>
+    public bool AddLibraryPatternForTest(string name, Color c1, Color c2, Color c3)
+    {
+        PatternLibraryEntry? entry = PatternLibrary.Find(name);
+
+        if (entry == null)
+        {
+            return false;
+        }
+
+        return AddLibraryEntryToChart(entry, c1, c2, c3);
+    }
+
+    private bool AddLibraryEntryToChart(PatternLibraryEntry entry, Color c1, Color c2, Color c3)
+    {
+        Chart? chart = _music.Chart;
+
+        if (chart == null)
+        {
+            return false;
+        }
+
+        string baseName = entry.Name;
+        string name = baseName;
+        int suffix = 2;
+
+        while (chart.Patterns.Exists(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)))
+        {
+            name = baseName + "_" + suffix++;
+        }
+
+        PushUndo();
+
+        var pattern = new ChartScript.Pattern { Name = name };
+        pattern.Lines.AddRange(entry.RenderLines(c1, c2, c3));
+
+        foreach ((string key, string value) in entry.Defaults)
+        {
+            pattern.Fields[key] = value;
+        }
+
+        chart.Patterns.Add(pattern);
+
+        // Same placement rules as Add block: exact play head and the first free lane.
+        float start = Math.Max(0f, Playhead);
+        float length = Math.Max(2f, chart.BeatSeconds * 8f);
+        float end = start + length;
+        int lane = 0;
+        float bestEnd = float.MaxValue;
+
+        for (int candidate = 0; candidate < MaxBlockLanes; candidate++)
+        {
+            float laneEnd = 0f;
+
+            foreach (ChartBlock existing in chart.Blocks)
+            {
+                if (existing.Lane == candidate && existing.End > laneEnd)
+                {
+                    laneEnd = existing.End;
+                }
+            }
+
+            bool overlaps = chart.Blocks.Exists(existing => existing.Lane == candidate
+                                                             && start < existing.End && end > existing.Start);
+
+            if (!overlaps)
+            {
+                lane = candidate;
+                bestEnd = -1f;
+                break;
+            }
+
+            if (laneEnd < bestEnd)
+            {
+                bestEnd = laneEnd;
+                lane = candidate;
+            }
+        }
+
+        var block = new ChartBlock
+        {
+            Start = start,
+            End = end,
+            Pattern = name,
+            Lane = lane,
+            Id = $"b{++_blockIdSerial}",
+        };
+        chart.Blocks.Add(block);
+        ChartScript.CompileBlock(chart, block);
+        chart.Sort();
+
+        _music.MarkChartEdited();
+        _music.Player.Seek(Playhead);
+        _selectedBlock = chart.Blocks.IndexOf(block);
+        _selected = -1;
+        _selectedBossCue = -1;
+        _pickedNotes.Clear();
+        _pickedBlocks.Clear();
+
+        RefreshPatternList();
+        RefreshPatternEditorList();
+        RefreshBossPanelList();
+        SyncVisibleBlockLanes();
+
+        // Select the new pattern copy in the dropdown for quick access.
+        for (int i = 0; i < _patternPick.ItemCount; i++)
+        {
+            if (string.Equals(_patternPick.GetItemText(i), name, StringComparison.OrdinalIgnoreCase))
+            {
+                _patternPick.Selected = i;
+                break;
+            }
+        }
+
+        RefreshAll();
+        _timeline.QueueRedraw();
+        _libraryPanel.Visible = false;
+        SetStatus($"added library pattern '{name}' at {start:0.00}s on lane {lane + 1} - tweak it in Patterns");
+        return true;
+    }
+
     private void SetStatus(string text)
     {
         _statusAge = 0f;
@@ -2418,18 +2785,39 @@ public partial class ChartEditor : CanvasLayer
     private float XAt(float time) =>
         TimelineLeft + (0.5f + (time - _viewCentre) / _viewSeconds) * (TimelineRight - TimelineLeft);
 
-    /// <summary>Nearest note tick to a click in the note lane, if the click is close enough.</summary>
+    /// <summary>Nearest hand-placed note tick to a click in the note lane, if any is close enough.</summary>
     private int MarkerAt(Chart chart, float x)
     {
         float time = TimeAt(x);
-        int nearest = chart.NearestIndex(time);
+        float window = MarkerGrab * _viewSeconds / (TimelineRight - TimelineLeft);
+        int startIndex = chart.NoteIndexAfter(time - window);
+        int best = -1;
+        float bestDistance = MarkerGrab + 0.0001f;
 
-        if (nearest < 0)
+        for (int i = startIndex; i < chart.Notes.Count; i++)
         {
-            return -1;
+            ChartNote note = chart.Notes[i];
+
+            if (note.Time > time + window)
+            {
+                break;
+            }
+
+            if (note.Block.Length > 0)
+            {
+                continue;
+            }
+
+            float distance = MathF.Abs(XAt(note.Time) - x);
+
+            if (distance <= bestDistance)
+            {
+                bestDistance = distance;
+                best = i;
+            }
         }
 
-        return MathF.Abs(XAt(chart.Notes[nearest].Time) - x) <= MarkerGrab ? nearest : -1;
+        return best;
     }
 
     private void OnTimelineInput(InputEvent @event)
@@ -2577,9 +2965,44 @@ public partial class ChartEditor : CanvasLayer
                 }
 
                 _draggingMarker = false;
+                _draggingTimeline = false;
+
+                // Empty space in the note or block lanes: a click scrubs like before,
+                // while dragging paints a selection box over notes and blocks. The
+                // seek is deferred to release so a box drag never recentres the view.
+                if (py >= NoteTop && py < BlockAreaBottom)
+                {
+                    _marqueePending = true;
+                    _marqueeActive = false;
+                    _marqueeShift = button.ShiftPressed;
+                    _marqueeStart = new Vector2(Math.Clamp(px, TimelineLeft, TimelineRight), py);
+                    _marqueeCurrent = _marqueeStart;
+                    return;
+                }
+
                 _draggingTimeline = true;
                 SeekTo(TimeAt(px));
                 RefreshAll();
+                return;
+            }
+
+            if (_marqueeActive)
+            {
+                ApplyMarqueeSelection(chart);
+                _marqueeActive = false;
+                _marqueePending = false;
+                FinishMarqueeStatus();
+                RefreshAll();
+                _timeline.QueueRedraw();
+                return;
+            }
+
+            if (_marqueePending)
+            {
+                SeekTo(TimeAt(_marqueeStart.X));
+                _marqueePending = false;
+                RefreshAll();
+                _timeline.QueueRedraw();
                 return;
             }
 
@@ -2596,6 +3019,30 @@ public partial class ChartEditor : CanvasLayer
 
         if (@event is InputEventMouseMotion motion)
         {
+            if (_marqueePending || _marqueeActive)
+            {
+                Vector2 pos = new(Math.Clamp(motion.Position.X, TimelineLeft, TimelineRight),
+                    Math.Clamp(motion.Position.Y, 0f, LyricBottom));
+
+                if (!_marqueeActive)
+                {
+                    if ((pos - _marqueeStart).Length() < MarqueeThreshold)
+                    {
+                        return;
+                    }
+
+                    BeginMarqueeSelection(chart);
+                    _marqueeActive = true;
+                    _marqueePending = false;
+                }
+
+                _marqueeCurrent = pos;
+                ApplyMarqueeSelection(chart);
+                SetStatus($"{_pickedNotes.Count} note(s), {_pickedBlocks.Count} block(s) in box");
+                _timeline.QueueRedraw();
+                return;
+            }
+
             if (_blockDragIndex >= 0 && _blockDragIndex < chart.Blocks.Count)
             {
                 ChartBlock block = chart.Blocks[_blockDragIndex];
@@ -2660,6 +3107,112 @@ public partial class ChartEditor : CanvasLayer
             Edited();
             RefreshFields(chart);
         }
+    }
+
+    private Rect2 MarqueeRect() => new(
+        MathF.Min(_marqueeStart.X, _marqueeCurrent.X),
+        MathF.Min(_marqueeStart.Y, _marqueeCurrent.Y),
+        MathF.Abs(_marqueeCurrent.X - _marqueeStart.X),
+        MathF.Abs(_marqueeCurrent.Y - _marqueeStart.Y));
+
+    /// <summary>
+    /// Called once the box drag actually starts: snapshots the existing shift-picked
+    /// items when Shift is held, otherwise clears the selection before box picking.
+    /// </summary>
+    private void BeginMarqueeSelection(Chart chart)
+    {
+        _marqueeBaseNotes.Clear();
+        _marqueeBaseBlocks.Clear();
+        _selectedBossCue = -1;
+        RefreshBossFields();
+
+        if (_marqueeShift)
+        {
+            FoldSelectionIntoPicks(chart);
+            _marqueeBaseNotes.UnionWith(_pickedNotes);
+            _marqueeBaseBlocks.UnionWith(_pickedBlocks);
+        }
+        else
+        {
+            _pickedNotes.Clear();
+            _pickedBlocks.Clear();
+        }
+
+        _selected = -1;
+        _selectedBlock = -1;
+    }
+
+    /// <summary>
+    /// Recomputes the multi-selection from the current marquee rectangle. The box
+    /// picks hand-placed notes when it overlaps the note lane and visible pattern
+    /// blocks it overlaps (in both time and lane) when it overlaps the block lanes.
+    /// </summary>
+    private void ApplyMarqueeSelection(Chart chart)
+    {
+        Rect2 rect = MarqueeRect();
+        float timeA = TimeAt(rect.Position.X);
+        float timeB = TimeAt(rect.End.X);
+
+        if (timeA > timeB)
+        {
+            (timeA, timeB) = (timeB, timeA);
+        }
+
+        float y0 = rect.Position.Y;
+        float y1 = rect.End.Y;
+        _pickedNotes.Clear();
+        _pickedNotes.UnionWith(_marqueeBaseNotes);
+        _pickedBlocks.Clear();
+        _pickedBlocks.UnionWith(_marqueeBaseBlocks);
+
+        if (y0 <= NoteBottom && y1 >= NoteTop)
+        {
+            foreach (ChartNote note in chart.Notes)
+            {
+                // Notes generated by a block are edited through the block, not one by one.
+                if (note.Block.Length > 0)
+                {
+                    continue;
+                }
+
+                if (note.Time >= timeA - 0.0001f && note.Time <= timeB + 0.0001f)
+                {
+                    _pickedNotes.Add(note);
+                }
+            }
+        }
+
+        if (y0 <= BlockAreaBottom && y1 >= BlockTop)
+        {
+            foreach (ChartBlock block in chart.Blocks)
+            {
+                if (block.Lane < 0 || block.Lane >= _visibleBlockLanes)
+                {
+                    continue;
+                }
+
+                float laneTop = LaneTop(block.Lane);
+                float laneBottom = laneTop + LaneHeight(block.Lane);
+
+                if (y1 < laneTop || y0 > laneBottom)
+                {
+                    continue;
+                }
+
+                if (block.End >= timeA - 0.0001f && block.Start <= timeB + 0.0001f)
+                {
+                    _pickedBlocks.Add(block);
+                }
+            }
+        }
+
+        _selected = _pickedNotes.Count > 0 ? AnyPickedNoteIndex(chart) : -1;
+        _selectedBlock = -1;
+    }
+
+    private void FinishMarqueeStatus()
+    {
+        SetStatus($"{_pickedNotes.Count} note(s), {_pickedBlocks.Count} block(s) selected");
     }
 
     /// <summary>
@@ -3212,6 +3765,13 @@ public partial class ChartEditor : CanvasLayer
                 new Vector2(headX, 7f),
             },
             new Color(1f, 0.55f, 0.6f));
+
+        if (_marqueeActive)
+        {
+            Rect2 box = MarqueeRect();
+            _timeline.DrawRect(box, new Color(0.35f, 0.8f, 1f, 0.14f));
+            _timeline.DrawRect(box, new Color(0.65f, 0.95f, 1f, 0.85f), false, 1.5f);
+        }
     }
 
     private static Color BlockColour(string name)
@@ -3396,6 +3956,10 @@ public partial class ChartEditor : CanvasLayer
                     else if (_bossPanel.Visible)
                     {
                         CloseBossPanel();
+                    }
+                    else if (_libraryPanel.Visible)
+                    {
+                        CloseLibraryPanel();
                     }
                     else
                     {

@@ -63,15 +63,20 @@ public sealed class Enemy
     public Sprite2D? Body;
     public Sprite2D? Circle;
 
-    public void Update()
+    /// <summary>Advances movement every tick; age, flash and behaviour once per legacy 60 Hz frame.</summary>
+    public void Update(bool logicTick)
     {
         PrevPos = Pos;
         Move.Update(ref Pos);
-        Age++;
 
-        if (HitFlash > 0)
+        if (logicTick)
         {
-            HitFlash--;
+            Age++;
+
+            if (HitFlash > 0)
+            {
+                HitFlash--;
+            }
         }
     }
 

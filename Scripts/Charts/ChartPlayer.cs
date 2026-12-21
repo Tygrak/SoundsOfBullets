@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 using SoundOfBullets.Core;
 using SoundOfBullets.Game;
@@ -19,6 +20,9 @@ public sealed class ChartPlayer
     private Chart? _chart;
     private int _cursor;
     private double _clock;
+    private int _releaseCursor;
+    private double _clockNow;
+    private readonly Dictionary<string, double> _lastReleaseTime = new(StringComparer.OrdinalIgnoreCase);
 
     public ChartPlayer(BulletField field)
     {
@@ -50,8 +54,28 @@ public sealed class ChartPlayer
     {
         _chart = chart;
         _cursor = chart?.NoteIndexAfter(startTime) ?? 0;
+        _releaseCursor = FindReleaseIndex(chart, startTime);
+        _lastReleaseTime.Clear();
         _clock = startTime;
+        _clockNow = startTime;
         FiredNotes = 0;
+    }
+
+    private static int FindReleaseIndex(Chart? chart, float time)
+    {
+        if (chart == null)
+        {
+            return 0;
+        }
+
+        int index = 0;
+
+        while (index < chart.Releases.Count && chart.Releases[index].Time < time - 0.0001f)
+        {
+            index++;
+        }
+
+        return index;
     }
 
     /// <summary>
@@ -61,7 +85,10 @@ public sealed class ChartPlayer
     public void Seek(float time)
     {
         _clock = time;
+        _clockNow = time;
         _cursor = _chart?.NoteIndexAfter(time) ?? 0;
+        _releaseCursor = FindReleaseIndex(_chart, time);
+        _lastReleaseTime.Clear();
     }
 
     /// <summary>Advances to <paramref name="time"/> and fires every due note.</summary>
@@ -75,11 +102,27 @@ public sealed class ChartPlayer
         }
 
         float due = time + Lead;
+        _clockNow = due;
+
+        while (_releaseCursor < _chart.Releases.Count && _chart.Releases[_releaseCursor].Time <= due + 0.0001f)
+        {
+            ChartRelease release = _chart.Releases[_releaseCursor++];
+
+            if (release.Group.Length > 0)
+            {
+                _lastReleaseTime[ReleaseKey(release.Block, release.Group)] = release.Time;
+            }
+        }
+
         int guard = 0;
 
         while (_cursor < _chart.Notes.Count && _chart.Notes[_cursor].Time <= due && guard++ < 128)
         {
-            Spawn(_chart.Notes[_cursor], playerPos);
+            // How far into this 60 Hz frame the note actually came due. Spawning at
+            // the exact fractional age keeps short-sleep patterns smooth instead of
+            // alternating 1- and 2-frame emission gaps.
+            double ageFrames = Math.Clamp((due - _chart.Notes[_cursor].Time) * 60.0, 0.0, 8.0);
+            Spawn(_chart.Notes[_cursor], playerPos, ageFrames);
             _cursor++;
             FiredNotes++;
         }
@@ -130,19 +173,218 @@ public sealed class ChartPlayer
     // Note spawning
     // ---------------------------------------------------------------------
 
-    private void Spawn(ChartNote note, Cx playerPos)
+    /// <summary>
+    /// Moves a bullet that has a compiled <see cref="BulletMotion"/> timeline by
+    /// advancing its segments, updating direction/speed and releasing group holds.
+    /// </summary>
+    private void UpdateControlledMotion(Bullet bullet, BulletMotionState state, double dtSeconds)
+    {
+        BulletMotionRunner.Advance(state, dtSeconds, _clockNow, IsGroupReleasedAfter);
+        // Applied before this tick's movement (MoveParams.Update scales the legacy
+        // speed by Sim.TickScale).
+        bullet.Move.Velocity = Cx.FromPolar(state.BaseSpeed * state.SpeedFactor, state.Direction);
+        bullet.Move.Acceleration = Cx.Zero;
+        bullet.Move.Retention = Cx.One;
+        bullet.Move.Attraction = Cx.Zero;
+        bullet.Move.AttractionPoint = Cx.Zero;
+    }
+
+    private static string ReleaseKey(string block, string group) => block + "\u0001" + group;
+
+    private bool IsGroupReleasedAfter(string groupKey, double holdStartClock)
+    {
+        if (groupKey.Length == 0)
+        {
+            return false;
+        }
+
+        if (!_lastReleaseTime.TryGetValue(groupKey, out double releaseTime))
+        {
+            return false;
+        }
+
+        return releaseTime >= holdStartClock - 0.0005 && releaseTime <= _clockNow + 0.0005;
+    }
+
+    private void SpawnControlled(ChartNote note, Cx origin, BulletProto proto, Cx playerPos, double ageFrames)
+    {
+        BulletMotion motion = note.Motion!;
+        int count = Math.Clamp(note.Count, 1, 96);
+        var directions = new List<double>(count);
+
+        switch (note.Kind)
+        {
+            case NoteKind.Ring:
+                for (int i = 0; i < count; i++)
+                {
+                    directions.Add(note.Angle + Math.Tau * i / count);
+                }
+
+                break;
+
+            case NoteKind.Fan:
+            {
+                Cx aim = note.AimPlayer && Target?.Invoke() is Cx live
+                    ? live
+                    : origin + Cx.FromPolar(100, note.Angle);
+
+                if (note.AimOffset != 0f)
+                {
+                    aim = origin + Cx.FromPolar(100, (aim - origin).Arg + note.AimOffset);
+                }
+
+                double baseAngle = (aim - origin).Arg;
+
+                for (int i = 0; i < count; i++)
+                {
+                    double t = count == 1 ? 0.5 : i / (double)(count - 1);
+                    directions.Add(baseAngle - note.Spread * 0.5 + note.Spread * t);
+                }
+
+                break;
+            }
+
+            case NoteKind.Bloom:
+                for (int i = 0; i < count; i++)
+                {
+                    directions.Add(Math.Tau * i / count + note.Angle);
+                }
+
+                break;
+
+            case NoteKind.Spiral:
+                for (int i = 0; i < count; i++)
+                {
+                    directions.Add(note.Angle + note.Spread * i);
+                }
+
+                break;
+
+            case NoteKind.Homing:
+            {
+                Cx aim = Target?.Invoke() ?? playerPos;
+
+                for (int i = 0; i < count; i++)
+                {
+                    double t = count == 1 ? 0.5 : i / (double)(count - 1);
+                    directions.Add((aim - origin).Arg + note.AimOffset
+                                   - note.Spread * 0.5 + note.Spread * t);
+                }
+
+                break;
+            }
+
+            case NoteKind.Stream:
+            {
+                double baseAngle = note.Angle;
+
+                if (note.AimPlayer && Target?.Invoke() is Cx streamAim)
+                {
+                    baseAngle = (streamAim - origin).Arg;
+                }
+
+                baseAngle += note.AimOffset;
+
+                for (int i = 0; i < count; i++)
+                {
+                    directions.Add(baseAngle + _rng.RandfRange(-note.Spread * 0.5f, note.Spread * 0.5f));
+                }
+
+                break;
+            }
+
+            default:
+            {
+                double baseAngle = note.Angle + note.AimOffset;
+
+                if (note.AimPlayer && Target?.Invoke() is Cx aimLive)
+                {
+                    baseAngle = (aimLive - origin).Arg + note.AimOffset;
+                }
+
+                for (int i = 0; i < count; i++)
+                {
+                    double t = count == 1 ? 0.5 : i / (double)(count - 1);
+                    directions.Add(baseAngle - note.Spread * 0.5 + note.Spread * t);
+                }
+
+                break;
+            }
+        }
+
+        BulletFlags flags = note.Kind is NoteKind.Stream or NoteKind.Bloom or NoteKind.Spiral
+            ? BulletFlags.NoGraze
+            : BulletFlags.None;
+        string groupKey = note.Group.Length > 0 ? ReleaseKey(note.Block, note.Group) : string.Empty;
+
+        for (int bulletIndex = 0; bulletIndex < directions.Count; bulletIndex++)
+        {
+            double direction = directions[bulletIndex];
+            BulletMotion bulletMotion = note.MotionVariants != null && bulletIndex < note.MotionVariants.Count
+                ? note.MotionVariants[bulletIndex]
+                : motion;
+            Bullet? bullet = _field.Spawn(proto, origin, MoveParams.Linear(Cx.FromPolar(note.Speed, direction)),
+                note.ColorValue, flags: flags);
+
+            if (bullet == null)
+            {
+                continue;
+            }
+
+            if (note.CullMargin > 0f)
+            {
+                bullet.CullMargin = Math.Max(bullet.CullMargin, note.CullMargin);
+            }
+
+            BulletField.AdjustSpawnTime(bullet, ageFrames);
+            // A motion script can turn the bullet; its heading is no longer fixed.
+            bullet.StaticAngle = false;
+
+            var state = new BulletMotionState
+            {
+                Program = bulletMotion,
+                Direction = direction,
+                BaseSpeed = note.Speed,
+                SpeedFactor = 1.0,
+                GroupKey = groupKey,
+            };
+
+            bullet.MotionRule = (b, dt) => UpdateControlledMotion(b, state, dt);
+        }
+    }
+
+    private void Spawn(ChartNote note, Cx playerPos, double ageFrames)
     {
         BulletProto proto = BulletProto.ByName(note.Proto);
-        Cx origin = note.FromBoss && Emitter?.Invoke() is Cx boss
-            ? boss + new Cx(note.BossOffsetX, note.BossOffsetY)
-            : note.Origin;
+        Cx origin;
+
+        if (note.FromBoss && Emitter?.Invoke() is Cx boss)
+        {
+            origin = boss + new Cx(note.BossOffsetX, note.BossOffsetY);
+        }
+        else if (note.FromPlayer)
+        {
+            origin = playerPos + new Cx(note.PlayerOffsetX, note.PlayerOffsetY);
+        }
+        else
+        {
+            origin = note.Origin;
+        }
+
+        if (note.Motion != null)
+        {
+            SpawnControlled(note, origin, proto, playerPos, ageFrames);
+            return;
+        }
+
         int count = Math.Clamp(note.Count, 1, 96);
 
         switch (note.Kind)
         {
             case NoteKind.Ring:
             {
-                Patterns.Ring(_field, origin, count, note.Speed, note.ColorValue, note.Angle, proto, boost: 1.8);
+                Patterns.Ring(_field, origin, count, note.Speed, note.ColorValue, note.Angle, proto, boost: 1.8,
+                    cullMargin: note.CullMargin, spawnAgeFrames: ageFrames);
                 break;
             }
 
@@ -157,7 +399,8 @@ public sealed class ChartPlayer
                     aim = origin + Cx.FromPolar(100, (aim - origin).Arg + note.AimOffset);
                 }
 
-                Patterns.Fan(_field, origin, aim, count, note.Spread, note.Speed, note.ColorValue, proto, boost: 1.6);
+                Patterns.Fan(_field, origin, aim, count, note.Spread, note.Speed, note.ColorValue, proto, boost: 1.6,
+                    cullMargin: note.CullMargin, spawnAgeFrames: ageFrames);
                 break;
             }
 
@@ -183,13 +426,20 @@ public sealed class ChartPlayer
                 for (int i = 0; i < count; i++)
                 {
                     double angle = baseAngle + _rng.RandfRange(-note.Spread * 0.5f, note.Spread * 0.5f);
-                    _field.Spawn(
+                    Bullet? bullet = _field.Spawn(
                         proto,
                         origin,
                         MoveParams.Linear(Cx.FromPolar(note.Speed, angle)),
                         note.ColorValue,
                         flags: BulletFlags.NoGraze,
                         timeout: streamTimeout);
+
+                    if (bullet != null && note.CullMargin > 0f)
+                    {
+                        bullet.CullMargin = Math.Max(bullet.CullMargin, note.CullMargin);
+                    }
+
+                    BulletField.AdjustSpawnTime(bullet, ageFrames);
                 }
 
                 break;
@@ -206,7 +456,7 @@ public sealed class ChartPlayer
                     double angle = (aim - origin).Arg + note.AimOffset
                                    - note.Spread * 0.5 + note.Spread * t;
 
-                    Patterns.Steer(
+                    Bullet? steered = Patterns.Steer(
                         _field,
                         proto,
                         origin,
@@ -217,6 +467,7 @@ public sealed class ChartPlayer
                         homingFrames: (int)note.Life,
                         color: note.ColorValue,
                         timeout: (int)(note.Life * 2.5f));
+                    BulletField.AdjustSpawnTime(steered, ageFrames);
                 }
 
                 break;
@@ -238,8 +489,11 @@ public sealed class ChartPlayer
                     if (bullet != null && note.Curve != 0f)
                     {
                         double rate = (arm % 2 == 0 ? 1 : -1) * note.Curve;
+                        bullet.StaticAngle = false;
                         bullet.Rule = (b, _) => b.Move.Velocity *= Cx.Direction(rate);
                     }
+
+                    BulletField.AdjustSpawnTime(bullet, ageFrames);
                 }
 
                 break;
@@ -250,12 +504,13 @@ public sealed class ChartPlayer
                 for (int i = 0; i < count; i++)
                 {
                     double angle = note.Angle + note.Spread * i;
-                    _field.Spawn(
+                    Bullet? bullet = _field.Spawn(
                         proto,
                         origin,
                         MoveParams.Linear(Cx.FromPolar(note.Speed, angle)),
                         note.ColorValue,
                         flags: BulletFlags.NoGraze);
+                    BulletField.AdjustSpawnTime(bullet, ageFrames);
                 }
 
                 break;
@@ -271,8 +526,11 @@ public sealed class ChartPlayer
 
             case NoteKind.Splitter:
             {
-                // Each bullet bursts into a small ring when its timer runs out.
+                // Each bullet bursts into a small ring after `life` frames (default 45).
                 int pieces = Math.Clamp(note.Count, 2, 16);
+                int burstFrames = (int)Math.Clamp(note.Life > 0f ? note.Life : 45f, 6f, 600f);
+                int pieceTimeout = (int)Math.Clamp(
+                    Math.Ceiling(720.0 / Math.Max(0.2, note.Speed * 0.8)) + 30.0, 150.0, 1600.0);
 
                 for (int i = 0; i < Math.Max(1, count / 4); i++)
                 {
@@ -286,9 +544,11 @@ public sealed class ChartPlayer
                         continue;
                     }
 
+                    BulletField.AdjustSpawnTime(bullet, ageFrames);
+
                     bullet.Rule = (b, t) =>
                     {
-                        if (t < 45)
+                        if (t < burstFrames)
                         {
                             return;
                         }
@@ -301,11 +561,11 @@ public sealed class ChartPlayer
                             _field.Spawn(proto, b.Pos,
                                 MoveParams.Linear(Cx.FromPolar(note.Speed * 0.8, a)),
                                 note.ColorValue,
-                                timeout: 200);
+                                timeout: pieceTimeout);
                         }
                     };
 
-                    bullet.Timeout = 46;
+                    bullet.Timeout = burstFrames + 1;
                 }
 
                 break;
@@ -327,8 +587,11 @@ public sealed class ChartPlayer
                         continue;
                     }
 
+                    BulletField.AdjustSpawnTime(bullet, ageFrames);
+
                     double phase = _rng.Randf() * Math.Tau;
                     double wobble = 0.55 + note.Curve * 40.0;
+                    bullet.StaticAngle = false;
 
                     bullet.Rule = (b, t) =>
                     {
@@ -356,8 +619,18 @@ public sealed class ChartPlayer
                         continue;
                     }
 
+                    BulletField.AdjustSpawnTime(bullet, ageFrames);
+
                     // Reflect off the playfield walls; Taisei has no bouncing bullet,
                     // so this is original, but it is worth having for variety.
+                    // bounce=sides only reflects left/right walls (bullets leave
+                    // through top/bottom); bounce=no_bottom also reflects the top.
+                    bool bounceVertical = !string.Equals(note.Bounce, "sides", StringComparison.OrdinalIgnoreCase);
+                    bool bounceBottom = !string.Equals(note.Bounce, "no_bottom", StringComparison.OrdinalIgnoreCase)
+                                        && bounceVertical;
+                    // Bounces change the velocity direction, so the sprite angle must follow it.
+                    bullet.StaticAngle = false;
+
                     bullet.Rule = (b2, _) =>
                     {
                         Cx v = b2.Move.Velocity;
@@ -368,8 +641,12 @@ public sealed class ChartPlayer
                             v = new Cx(-v.X, v.Y);
                         }
 
-                        if (b2.Pos.Y < margin && v.Y < 0
-                            || b2.Pos.Y > Constants.ViewportH - margin && v.Y > 0)
+                        if (bounceVertical && b2.Pos.Y < margin && v.Y < 0)
+                        {
+                            v = new Cx(v.X, -v.Y);
+                        }
+
+                        if (bounceBottom && b2.Pos.Y > Constants.ViewportH - margin && v.Y > 0)
                         {
                             v = new Cx(v.X, -v.Y);
                         }
@@ -395,6 +672,8 @@ public sealed class ChartPlayer
                     {
                         continue;
                     }
+
+                    BulletField.AdjustSpawnTime(bullet, ageFrames);
 
                     double growth = note.Curve > 0 ? note.Curve * 30.0 : 0.012;
 

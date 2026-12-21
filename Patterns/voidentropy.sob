@@ -1,0 +1,301 @@
+# Pattern library file (voidentropy): same pattern ... end syntax as charts.
+# Library properties go inside each block before the script: colors, tags, desc.
+
+pattern void_phase00_snipe
+colors:#9ad7ff,#ff7fd2,#ffe04a
+tags:voidentropy,phase0,aimed
+desc:"Voidentropy phase 0: a single slow aimed bullet from the boss every 3.3 s."
+default:
+  shot_aimed(boss, player, speed=1.7, sprite=ball, color={color1})
+  sleep 3.3
+end
+
+pattern void_phase01_aimed_fan_barrage
+colors:#9ad7ff,#ff5c7a,#ffe04a
+tags:voidentropy,phase1,aimed,fan
+desc:"Voidentropy phase 1: a 23-bullet aimed fan (+-22 deg) and a 5-bullet fast fan every 3.3 s."
+default:
+  shot_aimed(boss, player, form=fan, count=23, spread=44, speed=2.75, sprite=rice, color={color1})
+  shot_aimed(boss, player, form=fan, count=5, spread=44.4444, speed=3.15, sprite=bullet, color={color2})
+  sleep 3.3
+end
+
+pattern void_phase02_pinwheel_stream
+colors:#9ad7ff,#ffb86c,#ff7fd2
+tags:voidentropy,phase2,aimed,stream
+desc:"Voidentropy phase 2: a centered aimed bullet followed by nine pairs of side-offset streams fanning out at +-3.5 deg steps, every 4.5 s."
+default:
+  shot_aimed(boss, player, speed=2.75, sprite=ball, color={color1})
+  for (i = 1; i < 10; i++) {
+    sleep 0.45
+    shot_aimed(boss + <i*5, 0>, player, offset=-i*3.5, speed=2.75 - i*0.1, sprite=rice, color={color2})
+    shot_aimed(boss - <i*5, 0>, player, offset=i*3.5, speed=2.75 - i*0.1, sprite=rice, color={color2})
+  }
+  sleep 0.45
+end
+
+pattern void_phase03_steady_aimed_stream
+colors:#9ad7ff,#ffb86c,#ff7fd2
+tags:voidentropy,phase3,aimed,stream
+desc:"Voidentropy phase 3: one aimed bullet every 0.25 s from slightly right of the boss."
+default:
+  shot_aimed(boss + <6, 0>, player, speed=2.95, sprite=rice, color={color1})
+  sleep 0.25
+end
+
+pattern void_phase04_composite_barrage
+colors:#9ad7ff,#ff5c7a,#ffe04a
+tags:voidentropy,phase4,mix
+desc:"Voidentropy phase 4: fast 13-bullet aimed fans, alternating slow four-way big shots, and dense rings."
+default:
+  shot_aimed(boss, player, form=fan, count=13, spread=22, speed=2.85, sprite=bullet, color={color1})
+  sleep 1.3
+default2:
+  shot(boss, 260, speed=1.75, sprite=bigball, color={color2})
+  shot(boss, 100, speed=1.75, sprite=bigball, color={color2})
+  sleep 1.35
+  shot(boss, 285, speed=1.75, sprite=bigball, color={color2})
+  shot(boss, 75, speed=1.75, sprite=bigball, color={color2})
+  sleep 1.35
+default3:
+  shot(boss, 0, form=ring, count=30, speed=1.95, sprite=rice, color={color3})
+  sleep 3.6
+end
+
+pattern void_phase05_rotating_ring_layers
+colors:#9ad7ff,#ff5c7a,#ffe04a
+tags:voidentropy,phase5,rings
+desc:"Voidentropy phase 5: layered rings of 4, 8, 12, 15 and 18 bullets at different speeds and periods."
+default:
+  shot(boss, 0, form=ring, count=18, speed=2.75, sprite=bullet, color={color1})
+  sleep 1.25
+default2:
+  shot(boss, 0, form=ring, count=12, speed=2.55, sprite=rice, color={color2})
+  sleep 1.35
+default3:
+  shot(boss, 0, form=ring, count=8, speed=2.35, sprite=ball, color={color3})
+  sleep 0.95
+default4:
+  shot(boss, 0, form=ring, count=4, speed=2.45, sprite=diamond, color={color1})
+  sleep 0.45
+default5:
+  shot(boss, 0, form=ring, count=15, speed=2.75, sprite=bullet, color={color2})
+  sleep 2.5
+end
+
+pattern void_phase06_sweeping_spiral_streams
+colors:#9ad7ff,#ff5c7a,#ffe04a
+tags:voidentropy,phase6,spiral,stream
+desc:"Voidentropy phase 6: a single rotating stream plus a mirrored double stream sweeping the whole circle."
+start:
+  a = 165
+  b = 0
+default:
+  shot(boss, a, speed=2.05, sprite=rice, color={color1})
+  a += 3
+  sleep 0.05
+default2:
+  shot(boss, b, speed=2.05, sprite=bullet, color={color2})
+  shot(boss, 360 - b, speed=2.05, sprite=bullet, color={color2})
+  b += 7
+  sleep 0.05
+end
+
+pattern void_phase07_top_rain_and_walls
+colors:#9ad7ff,#ffb86c,#ffe04a
+tags:voidentropy,phase7,rain,walls
+desc:"Voidentropy phase 7: rain from both top corners, 8-bullet walls falling from random top positions, and huge slow drops."
+default:
+  shot({random_x(-2, 48), 0}, rand(-2, 2), speed=rand(2.4, 3.0), sprite=ball, color={color1})
+  shot({random_x(52, 102), 0}, rand(-2, 2), speed=rand(2.4, 3.0), sprite=ball, color={color2})
+  sleep 0.08
+default2:
+  cx = random(10, 90)
+  for (j = 1; j <= 8; j++) {
+    shot(boss, 0, x=(cx + (j - 4.5) * 4) / 100, y=0.02, speed=2.6, sprite=bullet, color={color3})
+  }
+  sleep 0.63
+default3:
+  shot({random_x(5, 95), 0}, 0, speed=random(2.4, 3.2), sprite=bigball, color={color2})
+  sleep 1.0
+end
+
+pattern void_phase08_escalating_top_rain
+colors:#9ad7ff,#ffb86c,#ffe04a
+tags:voidentropy,phase8,rain
+desc:"Voidentropy phase 8: fast big drops, staggered falling columns from random top positions, and mixed smaller rain."
+default:
+  shot({random_x(5, 95), 0}, 0, speed=random(2.9, 4.7), sprite=bigball, color={color1})
+  sleep 0.8
+default2:
+  cx = random_x(5, 95)
+  for (j = 0; j < 6; j++) {
+    shot(boss, 0, x=cx / 100, y=0.01, speed=3.1 - j * 0.3, sprite=bullet, color={color2})
+    sleep 0.14
+  }
+  sleep 1.5
+default3:
+  shot({random_x(5, 95), 0}, 0, speed=random(1.7, 2.4), sprite=rice, color={color3})
+  sleep 0.5
+default4:
+  shot({random_x(5, 95), 0}, 0, speed=random(1.9, 2.5), sprite=ball, color={color2})
+  sleep 0.9
+end
+
+pattern void_phase09_player_ring_pulses
+colors:#9ad7ff,#ffb86c,#ffe04a
+tags:voidentropy,phase9,player,rings,aimed
+desc:"Voidentropy phase 9: five bullet rings spawned around the player - staggered 15- and 18-bullet rotating rings plus 8-, 9- and 4-bullet rings aimed inward - each repeating every 3.5 s."
+start:
+  px = 56.4706
+  py = 57.1429
+default:
+  sleep 0.5
+  while (true) {
+    for (i = 0; i < 15; i++) {
+      a = (i * 24 + 13) * PI / 180
+      shot(player + <cos(a) * 1.1 * px, -sin(a) * 1.1 * py>, 270 - i * 24, spread=0, speed=0.95, sprite=bullet, color={color1})
+    }
+    sleep 3.5
+  }
+default2:
+  sleep 2.25
+  while (true) {
+    for (i = 0; i < 18; i++) {
+      a = i * 20 * PI / 180
+      shot(player + <cos(a) * 1.2 * px, -sin(a) * 1.2 * py>, 270 - i * 20, spread=0, speed=0.95, sprite=bullet, color={color1})
+    }
+    sleep 3.5
+  }
+default3:
+  sleep 4.0
+  while (true) {
+    for (i = 0; i < 8; i++) {
+      a = (i * 45 - 20) * PI / 180
+      shot_aimed(player + <cos(a) * 2.4 * px, -sin(a) * 2.4 * py>, player, spread=0, speed=1.45, sprite=ball, color={color2}, cull_margin=170)
+    }
+    sleep 3.5
+  }
+default4:
+  sleep 12.75
+  while (true) {
+    for (i = 0; i < 9; i++) {
+      a = (i * 40 + 10) * PI / 180
+      shot_aimed(player + <cos(a) * 2.4 * px, -sin(a) * 2.4 * py>, player, spread=0, speed=1.45, sprite=ball, color={color2}, cull_margin=170)
+    }
+    sleep 3.5
+  }
+default5:
+  sleep 32.5
+  while (true) {
+    for (i = 0; i < 4; i++) {
+      a = (i * 90 + 90) * PI / 180
+      shot_aimed(player + <cos(a) * 5.95 * px, -sin(a) * 5.95 * py>, player, spread=0, speed=1.45, sprite=bigball, color={color3}, cull_margin=367)
+    }
+    sleep 3.5
+  }
+end
+
+pattern void_phase10_twin_spirals_and_aimed_bursts
+colors:#9ad7ff,#ffb86c,#ffe04a
+tags:voidentropy,phase10,spirals,aimed
+desc:"Voidentropy phase 10: mirrored rotating streams, side-offset rapid aimed bursts, and slow four-way shots."
+start:
+  a = 0
+  side = 1
+default:
+  shot(boss, a, speed=2.35, sprite=rice, color={color1})
+  shot(boss, -a, speed=2.35, sprite=rice, color={color1})
+  a += 13.1415
+  sleep 0.1
+default2:
+  shot_aimed(boss + <side*70, 0>, player, form=stream, count=13, gap=0.025, speed=2.25, sprite=bullet, color={color2})
+  side = -side
+  sleep 4.8
+default3:
+  shot(boss, 15, speed=2.25, sprite=bullet, color={color3})
+  shot(boss, 165, speed=2.25, sprite=bullet, color={color3})
+  sleep 4.8
+end
+
+pattern void_phase11_orbiting_ring_drones
+colors:#9ad7ff,#ffb86c,#ffe04a
+tags:voidentropy,phase11,spiral,rings
+desc:"Voidentropy phase 11: paired rotating side streams and periodic 8-bullet ring bursts above the boss."
+start:
+  a = 195
+  b = 345
+default:
+  shot(boss + <-30, 40>, a, speed=2.15, sprite=ball, color={color1})
+  shot(boss + <30, 40>, b, speed=2.15, sprite=ball, color={color2})
+  a += 25
+  b -= 25
+  sleep 0.2
+default2:
+  shot(boss + <0, -60>, 0, form=ring, count=8, speed=1.6, sprite=rice, color={color3})
+  sleep 2.1
+end
+
+pattern void_phase12_opposed_fans_and_big_shots
+colors:#9ad7ff,#ff5c7a,#ffe04a
+tags:voidentropy,phase12,aimed,fan
+desc:"Voidentropy phase 12: two opposed sweeping streams, plus big aimed bullets surrounded by a 20-bullet aimed fan every 1.45 s."
+start:
+  a = -45
+  b = 225
+default:
+  shot(boss, a, speed=2.05, sprite=rice, color={color1})
+  shot(boss, b, speed=2.05, sprite=rice, color={color2})
+  a += 5
+  b -= 5
+  sleep 0.05
+default2:
+  shot_aimed(boss, player, speed=1.95, sprite=bigball, color={color2})
+  shot_aimed(boss, player, form=fan, count=20, spread=80, speed=2.05, sprite=rice, color={color3})
+  sleep 1.45
+end
+
+pattern void_phase13_heavy_curtains
+colors:#9ad7ff,#ffb86c,#ffe04a
+tags:voidentropy,phase13,curtains,rain
+desc:"Voidentropy phase 13: slow full-width curtains of droplets, random rice rain, and a giant slow orb from the top."
+default:
+  for (i = 0; i < 11; i++) {
+    shot(boss, 0, x=(i * 9 + 2) / 100, y=0.0, speed=1.75, sprite=droplet, color={color1})
+  }
+  sleep 5.25
+default2:
+  shot(boss, 0, x=random(0, 1), y=0.0, speed=random(1.5, 2.0), sprite=rice, color={color2})
+  sleep 0.55
+default3:
+  shot({50, 0}, 0, speed=1.25, sprite=bigball, color={color3})
+  sleep 5.25
+end
+
+pattern void_phase14_random_ring_fountains
+colors:#9ad7ff,#ffb86c,#ffe04a
+tags:voidentropy,phase14,rings,rain
+desc:"Voidentropy phase 14: rotating ring clusters spawned from random positions along the top edge."
+default:
+  cx = random_x(10, 90)
+  shot({cx, 0}, 0, form=ring, count=12, speed=2.2, sprite=rice, color={color1})
+  sleep 1.35
+default2:
+  cy = random_x(10, 90)
+  shot({cy, 0}, 0, form=ring, count=18, speed=2.0, sprite=droplet, color={color2})
+  sleep 1.4
+default3:
+  cz = random_x(10, 90)
+  shot({cz, 0}, 0, form=ring, count=8, speed=2.4, sprite=ball, color={color3})
+  sleep 1.7
+end
+
+pattern void_phase15_ending_aura
+colors:#9ad7ff,#ff7fd2,#ffe04a
+tags:voidentropy,phase15,ending,bloom
+desc:"Voidentropy phase 15 is the ending aura (no projectiles in the original); converted as a slow final bloom and ring."
+default:
+  shot(boss, 0, form=bloom, count=12, speed=1.2, curve=0.01, sprite=wave, color={color1})
+  shot(boss, 0, form=ring, count=20, speed=0.9, sprite=wave, color={color2})
+  sleep 4.0
+end

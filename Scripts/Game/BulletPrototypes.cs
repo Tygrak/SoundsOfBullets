@@ -23,6 +23,8 @@ public sealed class BulletProto
     public Cx CollisionSize { get; }
     public string TexturePath { get; }
     public double DrawScale { get; }
+    public int FrameCount { get; }
+    public double FrameRate { get; }
 
     /// <summary>Dense id, used to key the render batches cheaply.</summary>
     public int Id { get; }
@@ -31,10 +33,12 @@ public sealed class BulletProto
     public bool UsesBulletShader { get; }
 
     private Texture2D? _texture;
+    private readonly Dictionary<int, Texture2D> _frameTextures = new();
     private Vector2 _pixelSize = Vector2.Zero;
     private readonly Dictionary<Color, ShaderMaterial> _materials = new();
 
-    private BulletProto(string name, Cx size, Cx collisionSize, double drawScale, bool bulletShader)
+    private BulletProto(string name, Cx size, Cx collisionSize, double drawScale, bool bulletShader,
+        int frameCount = 1, double frameRate = 0.0)
     {
         Id = _nextId++;
         Name = name;
@@ -42,6 +46,8 @@ public sealed class BulletProto
         CollisionSize = collisionSize;
         DrawScale = drawScale;
         UsesBulletShader = bulletShader;
+        FrameCount = frameCount;
+        FrameRate = frameRate;
         TexturePath = $"res://Assets/Bullets/{name}.webp";
     }
 
@@ -60,6 +66,25 @@ public sealed class BulletProto
 
             return _texture;
         }
+    }
+
+    /// <summary>Texture for one frame of an animated bullet (static bullets return <see cref="Texture"/>).</summary>
+    public Texture2D TextureForFrame(int frame)
+    {
+        if (FrameCount <= 1 || frame <= 0)
+        {
+            return Texture;
+        }
+
+        frame %= FrameCount;
+
+        if (!_frameTextures.TryGetValue(frame, out Texture2D? texture))
+        {
+            texture = GD.Load<Texture2D>($"res://Assets/Bullets/{Name}_{frame}.png");
+            _frameTextures[frame] = texture;
+        }
+
+        return texture;
     }
 
     /// <summary>Source texture size in pixels (Taisei's sprites are authored at 4x).</summary>
@@ -130,6 +155,21 @@ public sealed class BulletProto
     public static readonly BulletProto Droplet = new("droplet", S(15, 20), S(6.00, 9.00), 0.25, true);
     public static readonly BulletProto Pill = new("pill", S(25, 62), S(10.00, 25.00), 0.25, true);
     public static readonly BulletProto Diamond = new("diamond", S(16, 24), S(6.00, 9.00), 0.25, true);
+    public static readonly BulletProto Apple = new("apple", S(32, 32), S(14.40, 14.40), 0.5715, true);
+
+    // Extra bullet art from Azulene (MIT, https://github.com/phsonh/azulene),
+    // converted from its coloured cells into Taisei-style R/G/B masks.
+    // fire is its 12-frame animated strip (fire.png is frame 0, fire_1..11.png
+    // are the remaining frames, each anchored in the same 96x96 cell).
+    public static readonly BulletProto Fire = new("fire", S(16, 26), S(8.00, 12.00), 0.29, true, 12, 15.0);
+    public static readonly BulletProto Knife = new("knife", S(14, 27), S(6.00, 18.00), 0.42, true);
+    public static readonly BulletProto Kunai = new("kunai", S(15, 26), S(6.50, 18.00), 0.8125, true);
+    public static readonly BulletProto Arrow = new("arrow", S(10, 26), S(5.00, 18.00), 0.43, true);
+    public static readonly BulletProto Heart = new("heart", S(23, 23), S(11.00, 11.00), 0.36, true);
+    public static readonly BulletProto Butterfly = new("butterfly", S(26, 26), S(12.00, 12.00), 0.42, true);
+    public static readonly BulletProto Star = new("star", S(25, 25), S(10.00, 10.00), 0.40, true);
+    public static readonly BulletProto StarSmall = new("star_small", S(15, 16), S(7.00, 7.00), 0.48, true);
+    public static readonly BulletProto Scale = new("scale", S(18, 18), S(7.00, 7.00), 0.56, true);
 
     // player.inc.h: PP_PLAYER(sprite, w, h) - collision size is unused (0, 0).
     public static readonly BulletProto Ofuda = new("ofuda", S(16, 26), Cx.Zero, 0.25, false);
@@ -138,8 +178,9 @@ public sealed class BulletProto
     /// <summary>Every enemy bullet, in a stable order (charts refer to these by name).</summary>
     public static readonly BulletProto[] EnemyBullets =
     {
-        Ball, BigBall, Bullet, Card, Crystal, Flea, PlainBall, Rice,
+        Apple, Ball, BigBall, Bullet, Card, Crystal, Flea, PlainBall, Rice,
         Soul, ThickRice, Wave, Pointer, Droplet, Pill, Diamond,
+        Fire, Knife, Kunai, Arrow, Heart, Butterfly, Star, StarSmall, Scale,
     };
 
     /// <summary>Looks a prototype up by its sprite name; falls back to <see cref="Ball"/>.</summary>

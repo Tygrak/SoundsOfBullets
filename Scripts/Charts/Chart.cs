@@ -82,6 +82,32 @@ public sealed class ChartNote
     public float BossOffsetX;
     public float BossOffsetY;
 
+    /// <summary>When true the note spawns from the player's current position instead of (X, Y).</summary>
+    public bool FromPlayer;
+
+    /// <summary>Pixel offset from the player (e.g. <c>player + &lt;62, 0&gt;</c>) when FromPlayer is set.</summary>
+    public float PlayerOffsetX;
+    public float PlayerOffsetY;
+
+    /// <summary>
+    /// Extra pixels beyond the playfield before bullets are culled (0 uses the
+    /// sprite's own margin). Used by patterns that fire from off-screen, e.g. the
+    /// player-centred rings converted from voidentropy.
+    /// </summary>
+    public float CullMargin;
+
+    /// <summary>Optional per-bullet motion timeline (from the pattern's <c>motion=</c>).</summary>
+    public BulletMotion? Motion;
+
+    /// <summary>
+    /// Per-bullet variants of <see cref="Motion"/> when a multi-bullet shot evaluates
+    /// a motion expression containing randomness: entry i belongs to bullet i.
+    /// </summary>
+    public List<BulletMotion>? MotionVariants;
+
+    /// <summary>Group name used by <c>hold()</c> segments and released by <c>release(name)</c>.</summary>
+    public string Group = string.Empty;
+
     /// <summary>
     /// Radians added to the aim direction. Aimed-but-offset bullets deliberately pass
     /// wide of a stationary player, so they have to be dodged by moving.
@@ -109,10 +135,27 @@ public sealed class ChartNote
     /// <summary>Frames of warning (thin line) before a laser becomes dangerous.</summary>
     public float Warn = 42f;
 
-    /// <summary>Frames a homing note keeps steering.</summary>
+    /// <summary>Frames a homing note keeps steering, a bouncer lives, or a splitter travels before bursting.</summary>
     public float Life = 150f;
 
-    public ChartNote Clone() => (ChartNote)MemberwiseClone();
+    /// <summary>
+    /// Which walls a <see cref="NoteKind.Bouncer"/> reflects from: <c>all</c> (default),
+    /// <c>sides</c> (left/right only; bullets leave through top/bottom), or
+    /// <c>no_bottom</c> (top and sides, but not the bottom edge).
+    /// </summary>
+    public string Bounce = "all";
+
+    public ChartNote Clone()
+    {
+        var copy = (ChartNote)MemberwiseClone();
+
+        if (MotionVariants != null)
+        {
+            copy.MotionVariants = new List<BulletMotion>(MotionVariants);
+        }
+
+        return copy;
+    }
 
     /// <summary>Id of the duration block that owns this note (empty for hand-placed notes).</summary>
     public string Block = string.Empty;
@@ -212,6 +255,9 @@ public sealed class Chart
     /// <summary>Boss-movement cues (default patrol when empty).</summary>
     public readonly List<BossCue> BossCues = new();
 
+    /// <summary>Group-release events emitted by pattern scripts' <c>release(...)</c> calls.</summary>
+    public readonly List<ChartRelease> Releases = new();
+
     /// <summary>The exact text the chart was loaded from, kept so an untouched chart
     /// can be saved back without expanding its patterns into individual notes.</summary>
     public string? SourceText;
@@ -283,6 +329,28 @@ public sealed class Chart
             for (int i = 0; i < cueOrder.Length; i++)
             {
                 BossCues[i] = cues[cueOrder[i]];
+            }
+        }
+
+        if (Releases.Count > 1)
+        {
+            ChartRelease[] releases = Releases.ToArray();
+            int[] releaseOrder = new int[releases.Length];
+
+            for (int i = 0; i < releaseOrder.Length; i++)
+            {
+                releaseOrder[i] = i;
+            }
+
+            Array.Sort(releaseOrder, (a, b) =>
+            {
+                int byTime = releases[a].Time.CompareTo(releases[b].Time);
+                return byTime != 0 ? byTime : a.CompareTo(b);
+            });
+
+            for (int i = 0; i < releaseOrder.Length; i++)
+            {
+                Releases[i] = releases[releaseOrder[i]];
             }
         }
 

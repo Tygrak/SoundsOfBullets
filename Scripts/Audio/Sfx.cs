@@ -16,13 +16,18 @@ namespace SoundOfBullets.Audio;
 /// </summary>
 public static class Sfx
 {
-    private const int Voices = 8;
+    private const int Voices = 12;
 
     private static readonly string[] Names =
     {
         "bomb_reimu_a",
         "enemydeath",
         "death",
+        "drum_kick",
+        "drum_snare",
+        "drum_hat",
+        "drum_openhat",
+        "drum_clap",
     };
 
     private static readonly Dictionary<string, AudioStream> Streams = new(StringComparer.OrdinalIgnoreCase);
@@ -34,6 +39,11 @@ public static class Sfx
         ["enemydeath"] = -9f,
         ["bomb_reimu_a"] = -4f,
         ["death"] = -3f,
+        ["drum_kick"] = -3f,
+        ["drum_snare"] = -6f,
+        ["drum_hat"] = -11f,
+        ["drum_openhat"] = -11f,
+        ["drum_clap"] = -6f,
     };
 
     public static bool Ready => Players[0] != null && GodotObject.IsInstanceValid(Players[0]);
@@ -65,6 +75,26 @@ public static class Sfx
     public static void EnemyDeath() => Play("enemydeath");
     public static void PlayerDeath() => Play("death");
 
+    /// <summary>Plays a test-room drum hit ("K" kick, "S" snare, "H" hat, "O" clap).</summary>
+    public static void Drum(string kind)
+    {
+        switch (kind.ToUpperInvariant())
+        {
+            case "K":
+                Play("drum_kick");
+                break;
+            case "S":
+                Play("drum_snare");
+                break;
+            case "H":
+                Play("drum_hat");
+                break;
+            case "O":
+                Play("drum_clap");
+                break;
+        }
+    }
+
     public static void Play(string name)
     {
         if (!Ready)
@@ -95,7 +125,9 @@ public static class Sfx
             return cached;
         }
 
-        string path = $"res://Assets/Sfx/{name}.ogg";
+        string path = name.StartsWith("drum_", StringComparison.OrdinalIgnoreCase)
+            ? $"res://Assets/Sfx/Drums/{name[5..]}.wav"
+            : $"res://Assets/Sfx/{name}.ogg";
         AudioStream? stream = ResourceLoader.Exists(path) ? GD.Load<AudioStream>(path) : null;
 
         if (stream == null)

@@ -180,10 +180,13 @@ public static class ChartText
                     openPattern = new ChartScript.Pattern { Name = tokens[1] };
                     patternDepth = 0;
 
-                    // Optional pattern-level defaults: `pattern spiral color=red speed=2.4`
-                    for (int i = 2; i < tokens.Length; i++)
+                    // Optional pattern-level defaults: `pattern spiral color=red speed=2.4`.
+                    // Values may be quoted when they contain spaces (`desc="..."`).
+                    List<string> headerTokens = SplitQuoted(line);
+
+                    for (int i = 2; i < headerTokens.Count; i++)
                     {
-                        if (TryField(tokens[i], out string headerKey, out string headerValue))
+                        if (TryField(headerTokens[i], out string headerKey, out string headerValue))
                         {
                             openPattern.Fields[headerKey] = headerValue;
                         }
@@ -536,6 +539,10 @@ public static class ChartText
             {
                 note.FromBoss = true;
             }
+            else if (from.Equals("player", StringComparison.OrdinalIgnoreCase))
+            {
+                note.FromPlayer = true;
+            }
             else
             {
                 string[] parts = from.Split(',');
@@ -557,6 +564,22 @@ public static class ChartText
                 note.BossOffsetX = ParseFloat(parts[0], 0f);
                 note.BossOffsetY = ParseFloat(parts[1], 0f);
             }
+        }
+
+        if (fields.TryGetValue("player_offset", out string? playerOffset))
+        {
+            string[] parts = playerOffset.Split(',');
+
+            if (parts.Length == 2)
+            {
+                note.PlayerOffsetX = ParseFloat(parts[0], 0f);
+                note.PlayerOffsetY = ParseFloat(parts[1], 0f);
+            }
+        }
+
+        if (fields.TryGetValue("cull_margin", out string? cullMargin))
+        {
+            note.CullMargin = ParseFloat(cullMargin, 0f);
         }
 
         if (fields.TryGetValue("x", out string? x))
@@ -628,6 +651,22 @@ public static class ChartText
         if (fields.TryGetValue("life", out string? life))
         {
             note.Life = ParseFloat(life, note.Life);
+        }
+        else if (note.Kind == NoteKind.Splitter)
+        {
+            // Historical splitter default: burst after 45 frames. Explicit
+            // life= now delays the burst without changing old charts.
+            note.Life = 45f;
+        }
+
+        if (fields.TryGetValue("bounce", out string? bounce))
+        {
+            note.Bounce = bounce.Trim().ToLowerInvariant() switch
+            {
+                "sides" or "side" or "horizontal" => "sides",
+                "no_bottom" or "nobottom" => "no_bottom",
+                _ => "all",
+            };
         }
 
         if (fields.TryGetValue("width", out string? width))
@@ -711,6 +750,65 @@ public static class ChartText
             case "generator": chart.Generator = value; break;
             case "volume": chart.Volume = Math.Clamp(ParseFloat(value, chart.Volume), 0f, 4f); break;
         }
+    }
+
+    /// <summary>
+    /// Splits a header line on whitespace, keeping quoted values together and removing
+    /// the quotes (so <c>desc="slow rain"</c> becomes one <c>desc=slow rain</c> token).
+    /// </summary>
+    private static List<string> SplitQuoted(string text)
+    {
+        var tokens = new List<string>();
+        var current = new StringBuilder();
+        bool quoted = false;
+        bool hasToken = false;
+
+        for (int i = 0; i < text.Length; i++)
+        {
+            char c = text[i];
+
+            if (quoted)
+            {
+                if (c == '\\' && i + 1 < text.Length)
+                {
+                    current.Append(text[++i]);
+                }
+                else if (c == '"')
+                {
+                    quoted = false;
+                }
+                else
+                {
+                    current.Append(c);
+                }
+            }
+            else if (c == '"')
+            {
+                quoted = true;
+                hasToken = true;
+            }
+            else if (char.IsWhiteSpace(c))
+            {
+                if (hasToken)
+                {
+                    tokens.Add(current.ToString());
+                    current.Clear();
+                    hasToken = false;
+                }
+            }
+            else
+            {
+                current.Append(c);
+                hasToken = true;
+            }
+        }
+
+        if (hasToken)
+        {
+            tokens.Add(current.ToString());
+        }
+
+        return tokens;
     }
 
     private static bool TryField(string token, out string key, out string value)
@@ -938,7 +1036,9 @@ public static class ChartText
               .Append(" form=").Append(note.KindName)
               .Append(" from=").Append(note.FromBoss
                   ? "boss"
-                  : F(note.X) + "," + F(note.Y))
+                  : note.FromPlayer
+                      ? "player"
+                      : F(note.X) + "," + F(note.Y))
               .Append(" count=").Append(note.Count.ToString(CultureInfo.InvariantCulture))
               .Append(" speed=").Append(F(note.Speed))
               .Append(" angle=").Append(Deg(note.Angle))
@@ -947,6 +1047,16 @@ public static class ChartText
             if (note.FromBoss && (Math.Abs(note.BossOffsetX) > 0.00001f || Math.Abs(note.BossOffsetY) > 0.00001f))
             {
                 sb.Append(" boss_offset=").Append(F(note.BossOffsetX)).Append(',').Append(F(note.BossOffsetY));
+            }
+
+            if (note.FromPlayer && (Math.Abs(note.PlayerOffsetX) > 0.00001f || Math.Abs(note.PlayerOffsetY) > 0.00001f))
+            {
+                sb.Append(" player_offset=").Append(F(note.PlayerOffsetX)).Append(',').Append(F(note.PlayerOffsetY));
+            }
+
+            if (note.CullMargin > 0.00001f)
+            {
+                sb.Append(" cull_margin=").Append(F(note.CullMargin));
             }
 
             if (note.AimPlayer)
@@ -970,6 +1080,16 @@ public static class ChartText
             if (note.Kind == NoteKind.Homing)
             {
                 sb.Append(" turn=").Append(F(note.Turn)).Append(" life=").Append(F(note.Life));
+            }
+
+            if (note.Kind is NoteKind.Bouncer or NoteKind.Splitter)
+            {
+                sb.Append(" life=").Append(F(note.Life));
+            }
+
+            if (note.Kind == NoteKind.Bouncer && note.Bounce != "all")
+            {
+                sb.Append(" bounce=").Append(note.Bounce);
             }
 
             if (note.Kind is NoteKind.Laser or NoteKind.Sweep or NoteKind.Curve)

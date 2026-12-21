@@ -111,6 +111,7 @@ public static partial class ChartScript
     {
         chart.Notes.RemoveAll(note => note.Block.Length > 0);
         chart.BossCues.RemoveAll(cue => cue.Block.Length > 0);
+        chart.Releases.RemoveAll(release => release.Block.Length > 0);
 
         foreach (ChartBlock block in chart.Blocks)
         {
@@ -122,6 +123,7 @@ public static partial class ChartScript
     {
         chart.Notes.RemoveAll(note => note.Block == block.Id);
         chart.BossCues.RemoveAll(cue => cue.Block == block.Id);
+        chart.Releases.RemoveAll(release => release.Block == block.Id);
 
         Pattern? pattern = Find(chart, block.Pattern);
 
@@ -295,6 +297,13 @@ public static partial class ChartScript
                 ChartNote bullet = note.Clone();
                 bullet.Time = time + i * gap;
                 bullet.Count = 1;
+
+                if (note.MotionVariants != null && i < note.MotionVariants.Count)
+                {
+                    bullet.Motion = note.MotionVariants[i];
+                }
+
+                bullet.MotionVariants = null;
                 chart.Notes.Add(bullet);
             }
 

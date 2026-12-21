@@ -57,9 +57,13 @@ stalling when there is nothing to home in on).
 - One looping stage: five fairy waves (aimed fans, a spiral tank, curving
   crystals, homing fleas), then a boss with three attack phases. Killing the
   boss starts the next, faster loop.
-- 15 enemy bullet types and 2 player shot types, all from Taisei's atlas, drawn
-  with a port of Taisei's `sprite_bullet` shader (the textures are R/G/B masks,
-  not coloured art).
+- 25 enemy bullet types and 2 player shot types. Sixteen enemy masks and both
+  player shots come from Taisei's atlas; nine extra masks (`apple` is also
+  Taisei's own `basic.inc.h` prototype, the rest are `fire`, `knife`, `kunai`,
+  `arrow`, `heart`, `butterfly`, `star`, `star_small` and `scale`) come from
+  Azulene and were converted to the same R/G/B mask layout (`fire` uses a
+  12-frame anchored animation strip). All are drawn with a port of Taisei's
+  `sprite_bullet` shader, so every bullet takes any runtime colour.
 - Grazing, death, respawn, bombs, lives, a boss health bar and wave banners.
 - **Damage-based score**: points come from the damage you deal (triple on the
   boss) and every hit you take costs a share of them.
@@ -81,6 +85,16 @@ stalling when there is nothing to home in on).
   restart until the chart is ready. When loading finishes the overlay hides and
   the level banner shows the **song name** (no more "SOUND OF BULLETS" popup; the
   banner on `Restart` and track switches is the song name too).
+- **Common pattern library & test room:** reusable patterns live in `Patterns/`
+  (two `.sob` files hold all 36 built-ins — `common.sob` with the calm/loud/build/
+  aimed/spiral/corner and drum-triggered patterns, and `voidentropy.sob` with all
+  16 `voidentropy` phases; split them into more files or add your own in
+  `Patterns/` or `user://Patterns` as you like). Each has three tweakable colour
+  slots. The main menu's **Pattern Test Room** (or `P`) lets you pick any
+  library pattern, recolor it live, choose a common drum beat and BPM, and watch
+  it loop for 60 seconds with a moving player and boss; the editor's **Library**
+  panel adds an independent copy of a pattern + block into the current chart at
+  the play head.
 - **Music mode:** any track in `TestData/` is decoded, analysed (tempo, beat grid,
   drum onsets, loudness, brightness, key) and turned into an editable **chart** —
   a timeline of danmaku notes that is played back and can be changed in an
@@ -105,13 +119,16 @@ speed `2.0` covers exactly two playfield pixels per frame.
 ### Frame clock
 
 Taisei is a fixed-step game: movement tables are "pixels per frame" and every
-projectile is spawned with a birth frame. `GameRoot._PhysicsProcess` runs at
-60 Hz (`physics/common/physics_ticks_per_second = 60`) and increments an integer
-`Frame`, which is handed to the player, the bullet field and the stage script.
-This keeps the ported numbers meaningful instead of converting them to
-per-second values.
+projectile is spawned with a birth frame. The physics loop runs at **120 Hz**
+(`physics/common/physics_ticks_per_second = 120`) for smoother bullet and pattern
+motion, while every speed/duration in the game and charts stays authored in the
+legacy 60 Hz Taisei frame units. `Sim.TickScale` (0.5) converts rates per physics
+tick, `MoveParams.Update` uses the exact fractional recurrence for linear and
+asymptotic movement, and the integer legacy `Frame` clock advances every two
+physics ticks (movement, collisions, chart note spawning and pattern emission run
+on every 120 Hz tick).
 
-Order per frame (mirrors Taisei's stage loop):
+Order per physics tick (mirrors Taisei's stage loop):
 
 1. `PlayerController.Update()` - input, movement, shooting.
 2. `EnemyField.Update()` - enemy movement/behaviour, off-screen culling.
@@ -122,8 +139,8 @@ Order per frame (mirrors Taisei's stage loop):
 
 ### Movement (`Scripts/Core/MoveParams.cs`)
 
-A direct port of `src/move.c`. A whole trajectory is six numbers, and the
-per-frame update is exactly:
+A direct port of `src/move.c`. A whole trajectory is six numbers, and one legacy
+60 Hz frame is:
 
 ```text
 pos       += velocity
@@ -132,6 +149,10 @@ if attraction != 0:
     to_target = attraction_point - pos
     velocity += attraction * to_target            (exponent 1)
 ```
+
+At 120 Hz each physics tick advances half of that frame using the fractional form
+of the same recurrence; two ticks equal one legacy frame exactly for linear and
+asymptotic movement.
 
 Taisei builds every pattern from a handful of factories, which are all here:
 
@@ -543,16 +564,26 @@ end
 - **Control flow**: `if (...) { } else if (...) { } else { }`, `for (i = 0; i < n; i++) { }`,
   `while (...) { }`, `break`, `continue`, braces or single-statement bodies.
   Statements end at newlines or `;`, so `a = 1; shot(boss, 0); sleep 0.2` works.
+  Variables assigned in `start:` (or at top level) are shared by all coroutines;
+  variables first assigned inside a `default:` / drum coroutine — including its
+  `for` loop counters — are local to that coroutine, so concurrent defaults can
+  each use `for (i = ...)` without interfering.
 - **Functions**: `shot(from, angleDeg, named...)` and `shot_aimed(from, player, named...)`.
   `angle` is degrees relative to straight down: 0 = down, 90 = left, 180 = up,
   270 = right. `sleep seconds` waits.
 - **Named arguments**: `color=` (names like `red`, `black`, `teal`, ... or `#rrggbb`),
   `size=` (`tiny`/`small`/`medium`/`big`/`large`/`huge`), `sprite=`, `speed=`,
   `form=` (`ring`, `fan`, `stream`, ...), `count=`, `spread=` (degrees), `gap=`
-  (seconds), `offset=` (degrees, aimed shots), `curve`, `turn`, `life`, `width`, `warn`.
+  (seconds), `offset=` (degrees, aimed shots), `curve`, `turn`, `life`, `width`, `warn`,
+  `bounce=` (bouncers: `all` default, `sides` for left/right walls only, or
+  `no_bottom`).
 - **Defaults**: omitting `color=`/`size=`/`sprite=`/`speed=` uses the current
   variable of that name; assign it (`color = teal`) or set it on the pattern
   header (`pattern calm color=#9fd0ff`).
+- **Sprites**: `ball`, `bigball`, `bullet`, `card`, `crystal`, `diamond`,
+  `droplet`, `flea`, `plainball`, `rice`, `soul`, `thickrice`, `wave`, `pointer`,
+  `pill`, `apple`, `fire`, `knife`, `kunai`, `arrow`, `heart`, `butterfly`,
+  `star`, `star_small`, `scale`.
 - **Positions** (arena is 480×560 px): `from` can be `boss` or an offset from
   the boss in pixels — `boss + <5, 0>`, `boss - <0, 8>`, or `p = <5, 0>; shot(boss + p, 0)`;
   a percentage vector `{x, y}` (0–100 of the arena, `{0,0}` top-left, `{100,0}`
@@ -563,12 +594,41 @@ end
   flat random number (all deterministic per block). `x=`/`y=` named arguments stay
   normalised 0–1. Notes from `boss + <dx, dy>` are stored as `from=boss` plus
   `boss_offset=dx,dy` in the chart format, and the offset is applied to the live
-  boss position at spawn time.
+  boss position at spawn time. Likewise `player + <dx, dy>` (or
+  `from=player`) spawns from the live player position plus a pixel offset
+  (`from=player`, `player_offset=dx,dy`). `cull_margin=` extends how far outside
+  the arena a bullet may be before it is culled (pixels).
 - **Expressions**: numbers, variables, `+ - * / %`, comparisons, `&& || !`,
   parentheses, vectors `{x, y}`, functions `sin cos tan abs min max clamp floor
   ceil round sqrt rand random rad deg vec`, built-in variables `len`, `start`,
   `end`, `time`, `beat`, `pi`, `tau`, `color`, `size`, `speed`, `sprite`, `form`,
-  `count`. Comments are `//`, `/* ... */` and `#` (hex colours `#rrggbb` still work).
+  `count`. `time` is seconds since the song/chart started playing (absolute
+  chart time, so it keeps running across blocks and works in expressions like
+  `a += 10.6+sin(time/6)*6`); `beat` is beats since the block started. Comments
+  are `//`, `/* ... */` and `#` (hex colours `#rrggbb` still work).
+- **Bullet motion scripts**: give any `shot` a `motion=motion(...)` timeline (the
+  same motion applies to each bullet in a ring/fan/stream, with its own starting
+  angle and the shot's `speed` as base speed). Segment functions:
+  - `move(seconds)` / `move()` — travel straight at base speed for a duration (or
+    forever).
+  - `speed(factor, seconds)` / `speed(factor)` — travel at `base speed * factor`
+    for a duration (or forever). Example:
+    `motion=motion(move(0.25), speed(0.1, 1.0), move())` flies 0.25 s, crawls at
+    1/10 speed for 1 s, then resumes at original speed in the same direction.
+  - `stop(seconds)` / `stop()` — stand still for a duration (or forever).
+  - `hold()` — stand still until the bullet's group is released. Give the shot
+    `group=wave1` (a bare identifier or text variable) and call
+    `release(wave1)` from the pattern at the moment the group should resume;
+    release events are block-scoped and repeatable, so a looping pattern can
+    spawn waves over a second, let each bullet stop after `rand(0.4, 0.6)` s and
+    release the whole group together.
+  - `turn(degrees[, seconds[, factor]])` — instant turn when `seconds` is omitted
+    or 0, otherwise move while turning by total `degrees` over `seconds` at
+    `factor` speed. `curve(degrees, seconds[, factor])` is the same gradual form.
+  - `motion(...)` evaluates immediately per shot, so `move(rand(0.4, 0.6))` gives
+    each spawned bullet its own random delay. Motion works with `ring`, `fan`,
+    `stream`, `bloom`, `spiral` and single shots (and runs every 120 Hz physics
+    tick, so timed turns/curves stay smooth).
 - Old piperless scripts (`var`/`set`/`shoot key=value ...`/`repeat step=...`/
   `repeat drums=K,S for=len`) are still understood for older chart files.
 
@@ -585,10 +645,12 @@ also carry a `drums_riff` block on lane 3 that fires a small aimed fan on every
 kick and snare (`kick:` / `snare:` labels).
 
 **VS Code support**: `tools/vscode-sob-patterns/` is a full extension for `.sob`,
-`.sobpattern` and `.chart` files — syntax highlighting, IntelliSense completion
+`.sobpattern` and `.chart` files - syntax highlighting, IntelliSense completion
 (labels, keywords, `shot`/`shot_aimed` snippets, named arguments, colours, sizes,
-forms, sprites, built-ins, variables declared in the pattern, pattern names),
-hover docs, signature help, snippets and an outline. Copy it to
+forms, sprites, built-ins, variables declared in the pattern, pattern names,
+`motion(...)`/`release(...)` snippets and value-aware `motion=` choices),
+hover docs (distinguishing calls like `curve(...)` from fields like `curve=`),
+signature help, snippets and an outline. Copy it to
 `%USERPROFILE%\.vscode\extensions\sound-of-bullets.sob-patterns-0.1.0` and reload
 VS Code (see the extension's README). The in-game pattern editor shares the
 highlighting and vocabulary; Ctrl+Space completes there too.
@@ -642,9 +704,13 @@ Open it from the **pause menu** (`Edit chart`). Everything is mouse driven:
   currently selected block (then shift-picked blocks) wins hit-testing over any other
   nearby block, so resizing never grabs the wrong one.
   Shift-click adds to the selection and keeps the previously selected block/note
-  picked; `Duplicate` and `Delete` apply to the whole pick; undo/redo with Ctrl+Z /
-  Ctrl+Shift+Z / Ctrl+Y. `Add block` starts exactly at the play head (no beat-grid
-  quantising).
+  picked; **box selection** also works: drag from empty space in the note lane (or
+  block lane) to draw a selection rectangle that picks every hand-placed note and
+  overlapping pattern block inside it; hold Shift while dragging to add the box to
+  the existing selection. A plain click on empty space still moves the play head.
+  `Duplicate`, `Delete` and Ctrl+C apply to the whole selection; undo/redo with
+  Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y. `Add block` starts exactly at the play head (no
+  beat-grid quantising).
 * **Clipboard**: Ctrl+C copies the selection (notes and/or blocks as a group),
   Ctrl+V pastes it at the play head (blocks are recompiled so their notes come
   with them), Ctrl+X cuts; Delete removes the selection.
@@ -668,8 +734,92 @@ Open it from the **pause menu** (`Edit chart`). Everything is mouse driven:
   state; selections and undo history are cleared because the chart object was
   replaced. A changed file that cannot be parsed leaves the current chart alone and
   shows `live reload failed`.
+* **Pattern library** (`Library` button): searchable list of every pattern in
+  `Patterns/` with name/tag/description search, a description pane, and three
+  colour pickers. Select a pattern and press `Add to chart at play head` (or
+  double-click it). This copies the rendered pattern script into the chart under
+  its own name (a `_2` suffix if that name already exists) and places a block for
+  it at the play head on the first free lane, then returns to the main editor
+  panel showing the new block and a status line. The copy is completely independent
+  of the library and can be edited in `Patterns` or resized/moved like any other
+  block.
 * Buttons: `Add note`, `Duplicate`, `Delete`, `To playhead`, `Save`, `Regenerate`,
-  `Add block`, `Patterns`, `Boss`, `Back to game`. Space toggles playback, Esc leaves.
+  `Add block`, `Patterns`, `Boss`, `Library`, `Back to game`. Space toggles playback,
+  Esc leaves.
+
+### Pattern library and test room
+
+Library patterns are `.sob` files in `Patterns/` (project) or `user://Patterns`
+(user overrides by name). They use the same `pattern <name> ... end` syntax as
+charts; one file can hold any number of patterns. The built-in library ships as
+`Patterns/common.sob` (20 common patterns) and `Patterns/voidentropy.sob` (16
+converted phases). Library metadata lives in the pattern header fields:
+
+```sob
+pattern full_width_slow_rain
+colors:#9fd0ff,#b7e3ff,#ff7fd2
+tags:common,calm,rain
+desc:"Slow full-width rain: a wave ring with two aimed side droplets..."
+default:
+  shot(boss, 0, form=ring, count=14, speed=1.6, sprite=wave, color={color1})
+  ...
+end
+```
+
+Inside a block, before the script, `colors:` sets the three comma-separated
+colour slots, `tags:` lists tags, and `desc:` is a short description (quoted
+values may contain spaces). Any pattern header fields (e.g. `pattern foo
+speed=2`) are carried over as pattern defaults when copied into a chart. A
+single script file without a `pattern` header still loads, using its filename
+as the pattern name.
+
+`{color1}`, `{color2}` and `{color3}` are replaced with the chosen colour slots
+when previewing or adding to a chart. Entries are listed alphabetically.
+Included common entries: `full_width_slow_rain`, `aimed_stream_riff`,
+`accelerating_aimed_stream`, `calm_ring_and_droplets`, `calm_double_ring_rain`,
+`loud_streams_and_fans`, `build_fans_and_rings`, `rotating_four_rays`,
+`alternating_aimed_fans`, `rising_spiral`, `crystal_lace_counter_spiral`,
+`corner_pinch_left`, `corner_pinch_right`, `aimed_scream_volleys`,
+`end_scream_wide`, and the drum-triggered set `drum_bloom_bursts`,
+`drum_kick_pulse`, `drum_snare_fan`, `drum_hat_drizzle` and `drum_full_kit`
+(kick/snare/hat blocks that fire when chart drum onsets match). Motion-script
+examples live in `Patterns/common.sob` as `motion_slow_speed_change`,
+`motion_group_release`, `motion_timed_turns` and `motion_curved_arcs`.
+`Patterns/common2.sob` adds nine more showcase patterns inspired by Touhou 6
+spell-card ideas: `starbow_rainbow`, `sakuya_time_stop`, `perfect_freeze`,
+`maze_of_love`, `scarlet_shoot`, `meiling_rainbow_wind`,
+`cirno_icicle_curtain`, `flandre_four_of_a_kind` and `player_orbit_pulse`. All 16
+voidentropy phases are included as
+`void_phase00_snipe` … `void_phase15_ending_aura` (ring/fan/stream/rain/spiral
+equivalents using the library's `boss` emitter; phase 9 reproduces the original
+player-centred 15/18/8/9/4-bullet rings around the live player, and phase 15,
+which has no projectiles in the original, is a slow final bloom).
+
+The **Pattern Test Room** (button on the main menu or `P`) shows a file selector
+that groups the library per `.sob` file (`common.sob`, `common2.sob`,
+`voidentropy.sob`, ...), the pattern list for that file, a BPM slider (40–300),
+drum beat selector (defaults to `No drums`), boss movement
+selector (`Patrol (default)` or `Static`), three colour
+pickers, the description/tags and a 60-second timer. Boss patrol uses the same
+default sine path as charts (other chart boss modes are `Stay` and `Move` cues on
+the chart timeline); `Static` holds the boss at the top-centre anchor. Drum beats are common rhythms (`Basic 4/4`,
+`Four on the floor`, `Rock beat`, `Half-time`, `Breakbeat`, `Kick only`,
+`Snare only`, `Hi-hat only`, `No drums`) converted into synthetic kick/snare/hat
+onsets at the chosen BPM, played audibly through MIT-licensed SR-16 drum samples
+(`Assets/Sfx/Drums/`, see `THIRD_PARTY/README.md`) so drum-triggered patterns can
+be previewed; changing BPM, beat, colours or pattern restarts the preview with
+the new settings. `Take hits (vulnerable to bullets)` enables real collisions
+(0.15 s hit delay, bombs, lives and respawn; auto-continues if lives run out) for
+testing dodging, while it stays off by default so the player is invulnerable. It runs
+with no music or decoding, uses the conductor as the boss, hides the HUD, makes
+the player movable with the arrow keys/WASD, and loops the pattern when the
+60 seconds are up. `Replay` / `R` restarts
+it, `ESC` or `Back to menu` returns. The room watches `Patterns/*.sob` and
+`user://Patterns/*.sob` and automatically reloads the list and recompiles the
+current pattern when a library file is saved on disk (keeping the selected
+pattern and colour tweaks), just like the chart editor's live reload.
+(`SOB_ROOMBPM`, `SOB_ROOMDRUMS` and `SOB_ROOMBOSS` set the initial BPM/beat/boss
+mode for tests/captures.)
 
 Saving writes to the project's `Charts/` folder, so the file can be opened in any
 text editor or committed next to the project.
@@ -706,9 +856,9 @@ Exotic projectiles are chart kinds too, implemented as per-bullet behaviour rule
 
 | Kind | Behaviour |
 | --- | --- |
-| `splitter` | bursts into a small ring when its timer runs out |
+| `splitter` | bursts into a small ring after `life` frames (default 45) |
 | `waver` | snakes sideways while travelling |
-| `bouncer` | reflects off the playfield walls |
+| `bouncer` | reflects off the playfield walls; `bounce=sides` only reflects left/right (bullets exit through top/bottom), `bounce=no_bottom` skips the bottom edge |
 | `grower` | grows while it flies (a bigger hitbox over time) |
 
 The generator sprinkles the bullet variants into the families that suit them —
@@ -880,7 +1030,10 @@ Set these environment variables before launching (they are inert otherwise):
 | `SOB_LOADINGTEST=1` | Checks the loading overlay (frozen player, progress, song-name banner, mid-run track switch) |
 | `SOB_LOADINGCAPTURE=<frame>` | Saves a screenshot of the loading overlay on that loading frame |
 | `SOB_RESTARTHOLDTEST=1` | Holds R through a reset and checks it needs a release + new press before resetting again |
-| `SOB_EDITFIXTEST=1` | Editor checks: exact Add block start, dynamic lanes to 12, shift-click selection, selected-block priority, live editor boss + boss cue gizmo |
+| `SOB_EDITFIXTEST=1` | Editor checks: exact Add block start, dynamic lanes to 12, shift-click selection, selected-block priority, live editor boss + boss cue gizmo, adding a library pattern |
+| `SOB_PATTERNROOM=<name>` | Opens the Pattern Test Room directly on the first matching library pattern (for captures/tests); `SOB_ROOMBPM`, `SOB_ROOMDRUMS` and `SOB_ROOMBOSS` set the initial BPM, beat and boss mode |
+| `SOB_LIBRARYTEST=1` | Loads and compiles every pattern library entry with custom colours (and synthetic drums) |
+| `SOB_ROOMTEST=1` | Checks the pattern room starts, runs, switches pattern, recolours live, changes BPM/drum beat and switches boss movement modes |
 | `SOB_DEATHBOMBTEST=1` | Checks hit delay/bomb lock, death screen pause, Enter continue (3 lives, -50% score) |
 | `SOB_SEEKTEST=1` | Scrubs, resumes, and checks the audio clock, the chart clock and the spawned bullets |
 | `SOB_CLICKTEST=1` | Clicks the timeline with real mouse events (ruler seek, tick select, tick drag) |
@@ -973,7 +1126,7 @@ are headless or parked at `--position 4200,3200` and never ones started with
 ## Layout
 
 ```text
-Assets/Bullets/     enemy bullet masks + player shot sprites (Taisei atlas)
+Assets/Bullets/     enemy bullet masks (Taisei + Azulene) + player shot sprites
 Assets/Enemies/     fairy / bigfairy / hugefairy frames
 Assets/Fx/          fairy circles, flare particle
 Assets/Player/      reimu_00..10
@@ -981,11 +1134,13 @@ Scenes/Main.tscn    node tree only
 Scripts/Core/       Cx, MoveParams, Geometry, constants, debug flags, input setup
 Scripts/Audio/      decoder, resampler, FFT, song analysis, song library, music system,
                     lyrics (LRC parsing, sentiment, LRCLIB fetch)
-Scripts/Charts/     chart model + file format, generator, player, storage
+Scripts/Charts/     chart model + file format, pattern language + library, generator,
+                    player, storage
+Patterns/           common pattern library (.sob files, three colour slots each)
 Scripts/Editor/     in-game chart editor
 Scripts/Menu/       main menu and results screen
 Scripts/Game/       player, bullets, enemies, patterns, stage, fx, starfield, lasers
-Scripts/UI/         HUD
+Scripts/UI/         HUD, loading/death/pattern-room overlays
 TestData/           drop songs here (subfolders included; Ignored/ is only
                     excluded from git, not from the game)
 Charts/             saved charts (plain text, one file per track)
@@ -995,11 +1150,12 @@ Assets/Bosses/      four Taisei boss characters, 6 idle frames each
 Assets/Sfx/         Taisei sound effects (converted to Ogg Vorbis)
 tools/              synthetic drum-loop generator used to validate the analyzer
 Shaders/            bullet.gdshader (port of sprite_bullet)
-THIRD_PARTY/        Taisei license + asset provenance
+THIRD_PARTY/        Taisei/Azulene/SR16 licenses + asset provenance
 ```
 
 ## License
 
-The ported code and the Taisei assets are MIT licensed; the full Taisei license
-text is in `THIRD_PARTY/taisei-COPYING.txt`. See `THIRD_PARTY/README.md` for the
-per-file provenance.
+The ported code and assets from Taisei and Azulene are MIT licensed; the full
+license texts are in `THIRD_PARTY/taisei-COPYING.txt` and
+`THIRD_PARTY/azulene-LICENSE.txt`. See `THIRD_PARTY/README.md` for the per-file
+provenance.

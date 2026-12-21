@@ -172,7 +172,9 @@ public partial class PlayerController : Node2D
         if (!direction.IsZero)
         {
             double speed = IsFocused ? Constants.PlayerFocusSpeed : Constants.PlayerSpeed;
-            Cx delta = direction * speed;
+            // Speeds are authored per legacy 60 Hz frame; one physics tick is a
+            // fractional step (Sim.TickScale) of that frame.
+            Cx delta = direction * (speed * Sim.TickScale);
 
             Cx ofs = new(Constants.PlayerBorderDist, Constants.PlayerBorderDist);
             Cx max = new(Constants.ViewportW - Constants.PlayerBorderDist, Constants.ViewportH - Constants.PlayerBorderDist);
@@ -260,7 +262,7 @@ public partial class PlayerController : Node2D
         _botHasStep = true;
         BotBestClearance = bestScore;
         _botCached = best.Abs < 1e-9 ? Cx.Zero : best / best.Abs;
-        _botCooldown = casual ? 5 : 0;
+        _botCooldown = casual ? Sim.ToTicks(5) : 0;
 
         return _botCached;
     }
@@ -272,7 +274,7 @@ public partial class PlayerController : Node2D
         // only mirrors when going right.
         _sprite.FlipH = direction.X > 0;
 
-        if (++_animTimer >= 10)
+        if (++_animTimer >= Sim.ToTicks(10))
         {
             _animTimer = 0;
             _animIndex = (_animIndex + 1) % 4;
@@ -301,7 +303,7 @@ public partial class PlayerController : Node2D
             return;
         }
 
-        _shotCooldown = 5;
+        _shotCooldown = Sim.ToTicks(5);
 
         // Two ofuda straight up from the sides (unfocused), plus a pair of homing
         // ofuda while focused. The homing pair uses Taisei's move_towards().
@@ -426,7 +428,7 @@ public partial class PlayerController : Node2D
 
         // Every hit is delayed by 0.15 s before it resolves (lost life, respawn or
         // death). If a bomb is used in that window, TryBomb cancels the hit entirely.
-        _hitPending = HitDelayFrames;
+        _hitPending = Sim.ToTicks(HitDelayFrames);
     }
 
     private void ResolveHit()

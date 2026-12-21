@@ -163,6 +163,66 @@ public partial class BulletField : Node2D
     // Spawning
     // ---------------------------------------------------------------------
 
+    /// <summary>
+    /// Removes the one-frame quantisation of note spawning. Bullets are created once
+    /// per physics tick for every note that came due since the previous tick; a
+    /// pattern sleeping 0.03 s (1.8 frames) would therefore alternate 2- and 1-frame
+    /// gaps, making spirals look kinked even though the note times are exact.
+    ///
+    /// <paramref name="ageFrames"/> is how far into the current frame (in 60 fps
+    /// gameplay frames) the note was actually due. This rewinds the fresh bullet by
+    /// the leftover fraction so that after this tick's regular Update it sits where
+    /// the continuous-time trajectory would have put it. Linear and asymptotic
+    /// (ring/fan burst) movement are handled exactly; other movement falls back to a
+    /// first-order velocity shift.
+    /// </summary>
+    public static void AdjustSpawnTime(Bullet? bullet, double ageFrames)
+    {
+        if (bullet == null)
+        {
+            return;
+        }
+
+        // The tick's BulletField.Update advances by Sim.TickScale legacy frames, so
+        // put the bullet at fractional age (ageFrames - TickScale) first. The closed
+        // forms below use legacy 60 Hz frame units, matching MoveParams.Update.
+        double t = ageFrames - Sim.TickScale;
+        MoveParams move = bullet.Move;
+        Cx pos = bullet.Pos;
+
+        if (move.Attraction.IsZero && Math.Abs(move.Retention.Y) < 1e-12)
+        {
+            double r = move.Retention.X;
+
+            if (r > 1e-6 && r < 1.0 - 1e-9)
+            {
+                // v* = Acceleration / (1 - r); v(t) = v* + r^t (v0 - v*)
+                // pos(t) = P0 + t v* + (1 - r^t)/(1 - r) (v0 - v*)
+                Cx vStar = move.Acceleration / (1.0 - r);
+                Cx dv = move.Velocity - vStar;
+                double rt = Math.Pow(r, t);
+                bullet.Move.Velocity = vStar + dv * rt;
+                pos = bullet.Pos + vStar * t + dv * ((1.0 - rt) / (1.0 - r));
+            }
+            else if (Math.Abs(r - 1.0) < 1e-9 && move.Acceleration.IsZero)
+            {
+                // Constant velocity.
+                pos = bullet.Pos + move.Velocity * t;
+            }
+            else
+            {
+                pos = bullet.Pos + move.Velocity * t;
+            }
+        }
+        else
+        {
+            pos = bullet.Pos + move.Velocity * t;
+        }
+
+        bullet.Pos = pos;
+        bullet.PrevPos = pos;
+    }
+
     /// <summary>Taisei's <c>PROJECTILE(...)</c> constructor.</summary>
     public Bullet? Spawn(
         BulletProto proto,
@@ -203,8 +263,10 @@ public partial class BulletField : Node2D
         b.GrazeResetTimer = 0;
         b.Alive = true;
         b.Rule = null;
+        b.MotionRule = null;
         b.HomingSpeed = 0.0;
-        b.Batch = BatchFor(proto, color);
+        b.AnimationFrame = 0;
+        b.Batch = BatchFor(proto, color, 0);
         b.CacheSpawnValues(proto);
 
         // Taisei: p->angle = carg(p->move.velocity) + p->angle_delta;
@@ -242,20 +304,23 @@ public partial class BulletField : Node2D
             flags: flags, scale: scale, damage: damage);
     }
 
-    private static long BatchKey(BulletProto proto, Color color)
+    private const int MaxAnimationFrames = 32;
+
+    private static long BatchKey(BulletProto proto, Color color, int frame)
     {
-        // Colour is packed into 32 bits of RGBA8; the proto id makes up the rest.
+        // Colour is packed into 32 bits of RGBA8; the proto id + frame index make up the rest.
         uint rgba = ((uint)(byte)(color.R * 255f) << 24)
                     | ((uint)(byte)(color.G * 255f) << 16)
                     | ((uint)(byte)(color.B * 255f) << 8)
                     | (byte)(color.A * 255f);
 
-        return ((long)proto.Id << 32) | rgba;
+        long variant = proto.Id * MaxAnimationFrames + Math.Clamp(frame, 0, MaxAnimationFrames - 1);
+        return (variant << 32) | rgba;
     }
 
-    private int BatchFor(BulletProto proto, Color color)
+    private int BatchFor(BulletProto proto, Color color, int frame)
     {
-        long key = BatchKey(proto, color);
+        long key = BatchKey(proto, color, frame);
 
         if (_batchLookup.TryGetValue(key, out int index))
         {
@@ -275,7 +340,7 @@ public partial class BulletField : Node2D
         var node = new MultiMeshInstance2D
         {
             Multimesh = mesh,
-            Texture = proto.Texture,
+            Texture = proto.TextureForFrame(frame),
             Material = proto.UsesBulletShader ? proto.MaterialFor(color) : null,
         };
 
@@ -326,8 +391,13 @@ public partial class BulletField : Node2D
     // Simulation
     // ---------------------------------------------------------------------
 
+    private int _lastLogicFrame = int.MinValue;
+
+    /// <summary>Forgets the last legacy frame so the next Update runs rule/timeout logic.</summary>
+    public void ResetLogicClock() => _lastLogicFrame = int.MinValue;
+
     /// <summary>
-    /// Advances every projectile by one frame, then resolves collisions, culls and
+    /// Advances every projectile by one physics tick, then resolves collisions, culls and
     /// writes the render batches. Call once per physics tick, after the player has
     /// moved. Pass <paramref name="collidePlayer"/> false to fly the patterns
     /// without touching the player (the chart editor's preview).
@@ -336,6 +406,17 @@ public partial class BulletField : Node2D
         Action<double, Cx, Color> onGraze, bool collidePlayer = true)
     {
         long started = System.Diagnostics.Stopwatch.GetTimestamp();
+
+        // Physics runs at 120 Hz, but bullet rules, timeouts, graze cooldowns and the
+        // BirthTime clock are authored in legacy 60 Hz frames. Run those once per
+        // legacy frame (the first of each tick pair), while movement and collision
+        // run on every physics tick.
+        bool logicTick = Frame != _lastLogicFrame;
+
+        if (logicTick)
+        {
+            _lastLogicFrame = Frame;
+        }
 
         Cx playerPos = player.Pos;
         Cx playerPrev = player.Pos - player.Velocity;
@@ -358,13 +439,20 @@ public partial class BulletField : Node2D
             int t = Frame - b.BirthTime;
             bool remove = false;
 
-            if (b.Timeout > 0 && t >= b.Timeout)
+            if (logicTick && b.Timeout > 0 && t >= b.Timeout)
             {
                 remove = true;
             }
             else
             {
-                b.Rule?.Invoke(b, t);
+                if (logicTick)
+                {
+                    b.Rule?.Invoke(b, t);
+                }
+
+                // Controlled motion runs on every 120 Hz physics tick so timed speed
+                // changes and curves are smooth.
+                b.MotionRule?.Invoke(b, Sim.TickScale / 60.0);
 
                 if ((b.Flags & BulletFlags.NoMove) == 0)
                 {
@@ -413,7 +501,7 @@ public partial class BulletField : Node2D
                 remove = true;
             }
 
-            if (b.GrazeCounter > 0 && b.GrazeResetTimer - Frame <= -90)
+            if (logicTick && b.GrazeCounter > 0 && b.GrazeResetTimer - Frame <= -90)
             {
                 b.GrazeCounter--;
                 b.GrazeResetTimer = Frame;
@@ -431,6 +519,22 @@ public partial class BulletField : Node2D
                 _bullets[i2] = _bullets[last];
                 _bullets.RemoveAt(last);
                 continue;
+            }
+
+            if (b.Proto.FrameCount > 1)
+            {
+                int frame = (int)Math.Floor(t * b.Proto.FrameRate / 60.0) % b.Proto.FrameCount;
+
+                if (frame < 0)
+                {
+                    frame += b.Proto.FrameCount;
+                }
+
+                if (frame != b.AnimationFrame)
+                {
+                    b.AnimationFrame = frame;
+                    b.Batch = BatchFor(b.Proto, b.Color, frame);
+                }
             }
 
             WriteInstance(b, t);
@@ -511,14 +615,14 @@ public partial class BulletField : Node2D
         // Godot stores a 2D instance transform as a row-major 2x4 matrix:
         //   [0] x.x  [1] y.x  [2] 0  [3] origin.x
         //   [4] x.y  [5] y.y  [6] 0  [7] origin.y
-        // with the x axis (cos, sin) and the y axis (-sin, cos), both scaled.
-        // (MeshStorage::_multimesh_instance_set_transform_2d / canvas.glsl.)
+        // A QuadMesh's V axis points up in image space, so mirror the local Y axis
+        // (y axis = (sin, -cos)) to make the texture render upright for rotation 0.
         buf[o + 0] = cos;
-        buf[o + 1] = -sin;
+        buf[o + 1] = sin;
         buf[o + 2] = 0f;
         buf[o + 3] = (float)b.Pos.X;
         buf[o + 4] = sin;
-        buf[o + 5] = cos;
+        buf[o + 5] = -cos;
         buf[o + 6] = 0f;
         buf[o + 7] = (float)b.Pos.Y;
 
@@ -535,7 +639,9 @@ public partial class BulletField : Node2D
         }
         else
         {
-            float fade = Math.Clamp(t / (float)Constants.SpawnFadeFrames, 0.0f, 1.0f);
+            // Render fade uses the legacy 60 Hz frame age, so the same bullet fades over
+        // the same real duration at either tick rate.
+        float fade = Math.Clamp(t / (float)Constants.SpawnFadeFrames, 0.0f, 1.0f);
             buf[o + 11] = fade * baseAlpha;
 
             if (fade >= 1f)

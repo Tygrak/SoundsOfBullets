@@ -191,7 +191,8 @@ public partial class LaserField : Node2D
                 continue;
             }
 
-            laser.Angle = Math.Clamp(laser.Angle + laser.AngleSpeed / 60.0,
+            // AngleSpeed is radians per second; one physics tick is 1/TicksPerSecond.
+            laser.Angle = Math.Clamp(laser.Angle + laser.AngleSpeed / Sim.TicksPerSecond,
                 laser.InitialAngle - laser.MaxSweep,
                 laser.InitialAngle + laser.MaxSweep);
 

@@ -83,9 +83,13 @@ public partial class EnemyField : Node2D
         return enemy;
     }
 
+    private int _tick;
+
     public void Update()
     {
         _pendingRemove.Clear();
+        _tick++;
+        bool logicTick = (_tick & 1) == 1;
 
         for (int i = 0; i < _enemies.Count; i++)
         {
@@ -97,9 +101,18 @@ public partial class EnemyField : Node2D
                 continue;
             }
 
-            e.Update();
-            e.VisualTime += 1f / 60f;
-            e.Behaviour?.Invoke(e, e.Age);
+            e.Update(logicTick);
+
+            if (logicTick)
+            {
+                e.VisualTime += 1f / 60f;
+                e.Behaviour?.Invoke(e, e.Age);
+
+                if (e.Circle != null)
+                {
+                    e.Circle.Rotation += 0.02f;
+                }
+            }
 
             // Cull enemies that flew far outside the playfield.
             if (e.Pos.Y > Constants.ViewportH + 160 || e.Pos.X < -220 || e.Pos.X > Constants.ViewportW + 220)
@@ -151,8 +164,6 @@ public partial class EnemyField : Node2D
         // The magic circle spins and breathes for both fairies and bosses. Its scale
         // is *assigned* every frame (never multiplied into the previous value), or
         // the aura would grow without bound.
-        circle.Rotation += 0.02f;
-
         bool isBoss = e.BossVisual.HasValue;
         float circleBase = isBoss ? 1.05f : EnemySprites.CircleScale(e.Style);
         float breathe = 1f + 0.14f * Mathf.Sin(e.Age * 0.1f);

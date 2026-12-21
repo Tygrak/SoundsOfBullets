@@ -1,0 +1,288 @@
+# Pattern library file (common2): showcase spell-card patterns with distinct
+# geometries - curved ribbons, rotating gates, frozen clockwork, diagonal hail,
+# growers, wavering wind and player-anchored cages.
+
+pattern cirno_icicle_curtain
+colors:#9ad7ff,#d8f4ff,#8be9fd
+tags:common2,motion,rain,bouncer,inspired
+desc:"Icicle Fall: ten crystals drop across the ceiling and slow mid-fall, diagonal diamond pairs ricochet between the left and right walls, and a crawling ring pulses between them."
+start:
+  a = 0
+default:
+  for (i = 0; i < 10; i++) {
+    shot(boss, rand(-2, 2), x=((i + rand(0.1, 0.9)) / 10), y=0.0, speed=rand(2.4, 4.0), sprite=crystal, color={color1}, motion=motion(move(rand(0.3, 0.6)), speed(0.4, 0.4), speed(1.5, 0.4), move()))
+  }
+  sleep 0.65
+default2:
+  tilt = 32
+  if (a % 2 != 0) {
+    tilt = -32
+  }
+  shot({5, 24 + (a % 4) * 16}, 270 + tilt, form=bouncer, count=1, speed=2.2, sprite=diamond, color={color2}, life=900, bounce=sides, cull_margin=20)
+  shot({95, 24 + ((a + 2) % 4) * 16}, 90 - tilt, form=bouncer, count=1, speed=2.2, sprite=diamond, color={color2}, life=900, bounce=sides, cull_margin=20)
+  a += 1
+  sleep 1.2
+default3:
+  shot(boss, 0, form=ring, count=20, speed=1.5, sprite=flea, color={color3}, motion=motion(move(0.4), speed(0.25, 0.8), speed(1.6, 0.35), move()))
+  sleep 1.7
+end
+
+pattern flandre_four_of_a_kind
+colors:#ff5c7a,#ffb86c,#8be9fd
+tags:common2,motion,group,hold,turn,rings,inspired
+desc:"Four of a Kind: four sequential 14-ring clones freeze and thaw in four different turn directions, while four orbiting emitters fire curved rice ribbons and a slow ring layer drifts."
+start:
+  a = 0
+  b = 0
+default:
+  for (k = 0; k < 4; k++) {
+    if (k % 2 == 0) {
+      shot(boss, a + k * 9, form=ring, count=14, speed=2.4, sprite=ball, color={color1}, group=clones, motion=motion(move(rand(0.25, 0.5)), hold(), turn((k - 1.5) * 38), speed(1.7, 0.5), move()))
+    } else {
+      shot(boss, a + k * 9, form=ring, count=14, speed=2.4, sprite=plainball, color={color2}, group=clones, motion=motion(move(rand(0.25, 0.5)), hold(), turn((k - 1.5) * 38), speed(1.7, 0.5), move()))
+    }
+    sleep 0.07
+  }
+  sleep 0.5
+  release(clones)
+  sleep 0.95
+  a += 9
+default2:
+  for (j = 0; j < 4; j++) {
+    shot(boss + <cos(j * PI / 2 + time) * 48, sin(j * PI / 2 + time) * 48>, 90 + j * 90 + b * 2, speed=2.8, sprite=rice, color={color3}, motion=motion(move(0.15), curve(55, 1.0, 0.85), move()))
+  }
+  b += 7
+  sleep 0.32
+default3:
+  shot(boss, 0, form=ring, count=20, speed=1.4, sprite=flea, color={color2}, motion=motion(move(0.4), speed(0.3, 0.6), move()))
+  sleep 1.3
+end
+
+pattern maze_of_love
+colors:#ff5c7a,#ff9ad5,#ffe066
+tags:common2,motion,speed,gates,rings,inspired
+desc:"Maze of Love: a 30-bullet ring with moving gaps rotates one way while a faster 24-bullet ring with opposite gaps rotates the other; an orbiting emitter leaves a slow fleck trail."
+start:
+  a = 0
+  g = 0
+default:
+  for (i = 0; i < 30; i++) {
+    if ((i + g) % 10 != 0 && (i + g) % 10 != 1) {
+      shot(boss, a + i * 12, speed=2.0, sprite=ball, color={color1}, motion=motion(move(0.35), speed(0.2, 0.6), speed(1.35, 0.45), move()))
+    }
+  }
+  a += 17
+  g += 3
+  sleep 0.5
+default2:
+  for (i = 0; i < 24; i++) {
+    if ((i + g) % 12 != 0 && (i + g) % 12 != 1) {
+      shot(boss, -a * 1.5 + i * 15, speed=2.9, sprite=rice, color={color2}, motion=motion(move(0.2), speed(0.3, 0.5), speed(1.5, 0.4), move()))
+    }
+  }
+  sleep 0.8
+default3:
+  shot(boss + <cos(time * 2.0) * 40, sin(time * 2.0) * 40>, time * 90, speed=1.6, sprite=flea, color={color3})
+  sleep 0.08
+end
+
+pattern meiling_rainbow_wind
+colors:#4fe04f,#ffe04a,#8be9fd
+tags:common2,curve,splitter,inspired
+desc:"Rainbow Wind: curved ribbons sweep out in a rotating ring, counter-curving arcs follow behind, and splitter diamonds travel out before bursting into rings."
+start:
+  a = 0
+default:
+  for (i = 0; i < 4; i++) {
+    shot(boss, a + i * 90, speed=2.0, sprite=plainball, color={color1}, motion=motion(move(0.2), curve(55, 1.3, 0.9), move()))
+  }
+  a += 11
+  sleep 0.55
+default2:
+  for (j = 0; j < 3; j++) {
+    shot(boss, -a * 0.7 + j * 120 + 60, speed=2.0, sprite=rice, color={color2}, motion=motion(move(0.2), curve(-80, 1.2, 0.9), move()))
+  }
+  sleep 0.9
+default3:
+  for (k = 0; k < 3; k++) {
+    shot(boss, a * 2 + k * 120, form=splitter, count=8, speed=1.5, sprite=diamond, color={color3}, life=150)
+  }
+  sleep 1.5
+end
+
+pattern patchouli_royal_flare
+colors:#ff7fd2,#9ad7ff,#ffe04a
+tags:common2,grower,splitter,rings,inspired
+desc:"Royal Flare: six slow growing orbs circle outward, four splitter diamonds travel out before bursting into starbursts, a 24-bullet ring with rotating gates expands, and an orbiting caster sprays curved rice."
+start:
+  a = 0
+  b = 0
+  k = 0
+default:
+  for (i = 0; i < 6; i++) {
+    shot(boss, a + i * 60, form=grower, count=4, spread=20, speed=1.2, sprite=ball, color={color1})
+  }
+  a += 17
+  sleep 1.25
+default2:
+  for (j = 0; j < 4; j++) {
+    shot(boss, -a + j * 90 + time * 30, form=splitter, count=12, speed=1.4, sprite=diamond, color={color2}, life=150)
+  }
+  sleep 1.45
+default3:
+  for (i = 0; i < 24; i++) {
+    if ((i + k) % 12 != 0 && (i + k) % 12 != 1) {
+      shot(boss, a * 3 + i * 15, speed=1.9, sprite=flea, color={color2})
+    }
+  }
+  k += 1
+  sleep 1.9
+default4:
+  shot(boss + <cos(time * 1.7) * 110, sin(time * 1.7) * 70>, time * 137, speed=2.2, sprite=rice, color={color3}, motion=motion(move(0.3), curve(rand(-90, 90), 1.2, 0.8), move()))
+  sleep 0.16
+end
+
+pattern perfect_freeze
+colors:#9ad7ff,#d8f4ff,#ff8c2a
+tags:common2,motion,group,hold,turn,rings,inspired
+desc:"Perfect Freeze: two ring layers freeze at random times - the outer layer bursts forward in pulses, the inner layer reverses direction before turning back - while slowing diamond icicles rain down."
+start:
+  a = 0
+default:
+  for (i = 0; i < 5; i++) {
+    shot(boss, a + i * 18, form=ring, count=18, speed=2.7, sprite=crystal, color={color1}, group=freezeA, motion=motion(move(rand(0.2, 0.45)), hold(), speed(1.9, 0.35), stop(0.2), speed(0.5, 0.3), move()))
+    sleep 0.2
+  }
+  sleep 0.4
+  release(freezeA)
+  sleep 0.7
+default2:
+  for (i = 0; i < 4; i++) {
+    shot(boss, a + 9 + i * 22.5, form=ring, count=14, speed=2.2, sprite=crystal, color={color2}, group=freezeB, motion=motion(move(rand(0.2, 0.5)), hold(), turn(180), speed(0.75, 0.9), turn(180), move()))
+    sleep 0.22
+  }
+  sleep 0.45
+  release(freezeB)
+  sleep 1.0
+default3:
+  for (j = 0; j < 6; j++) {
+    shot(boss, 0, x=((j + rand(0.2, 0.8)) / 6), y=0.0, speed=rand(2.2, 3.8), sprite=diamond, color={color3}, motion=motion(move(rand(0.25, 0.5)), stop(0.35), speed(1.4, 0.5), move()))
+  }
+  sleep 0.95
+end
+
+pattern player_orbit_pulse
+colors:#8be9fd,#ff7fd2,#ffe066
+tags:common2,motion,player,rings,splitter
+desc:"Orbit Pulse: eight bullets spawn on a ring around the live player and arc on inward half-circles through where the player stood; then a wide ring of six kunai aimed inward freezes, pulses inward, and gives time to move; splitter diamonds travel out and burst around the boss."
+start:
+  a = 0
+  b = 0
+default:
+  for (i = 0; i < 8; i++) {
+    d = a + i * 45
+    //shot(player + <cos(d * PI / 180) * 96, sin(d * PI / 180) * 96>, d, spread=0, speed=1.6, sprite=plainball, color={color1}, cull_margin=170, motion=motion(curve(180, 1.571, 1.0), move()))
+  }
+  a += 15
+  sleep 1.85
+  for (j = 0; j < 6; j++) {
+    a2 = (b + j * 60) * PI / 180
+    shot_aimed(player + <cos(a2) * 132, -sin(a2) * 132>, player, spread=0, speed=0.6, sprite=kunai, color={color2}, cull_margin=200, group=orbit, motion=motion(move(0.2), hold(), speed(1.2, 0.45), move()))
+    sleep 0.07
+  }
+  sleep 0.75
+  release(orbit)
+  sleep 1.4
+  b += 15
+default3:
+  for (k = 0; k < 4; k++) {
+    shot(boss, 45 + k * 90 + time * 45, form=splitter, count=10, speed=1.3, sprite=diamond, color={color3}, life=150)
+  }
+  sleep 1.4
+end
+
+pattern sakuya_time_stop
+colors:#9ad7ff,#e8f4ff,#ff7fd2
+tags:common2,motion,group,hold,turn,rings,inspired
+desc:"Time Stop: eight spinning 3-knife clock hands freeze together, then all turn 18 degrees and speed up before turning back; a 24-ring and a reversed 12-kunai ring crawl and curve behind them."
+start:
+  a = 0
+  b = 0
+default:
+  for (i = 0; i < 32; i++) {
+    shot(boss, a + i * 22.5, form=ring, count=6, speed=rand(2.0, 2.25), sprite=knife, color={color1}, group=timeA, motion=motion(move(0.42), hold(), turn(18), speed(1.5, 0.5), move()))
+    sleep 0.11
+  }
+  sleep 0.5
+  release(timeA)
+  sleep 0.8
+  a += 22.5
+default2:
+  for (i = 0; i < 8; i++) {
+    shot(boss, a + i * 22.5, form=ring, count=6, speed=rand(2.5, 3.2), sprite=knife, color={color2}, group=timeB, motion=motion(move(0.42), hold(), turn(18), speed(1.5, 0.5), move()))
+    sleep 0.07
+  }
+  sleep 0.3
+  release(timeB)
+  sleep 0.2
+default3:
+  shot(boss, a * 2, form=ring, count=24, speed=1.7, sprite=ball, color={color2}, motion=motion(move(0.6), speed(0.35, 0.7), move()))
+  sleep 1.35
+default4:
+  shot(boss, b + 180, form=ring, count=18, speed=2.4, sprite=kunai, color={color3}, motion=motion(move(0.3), stop(0.4), curve(30, 1.0), move()))
+  b += 3.15
+  sleep 0.95
+  shot(boss, b + 180, form=ring, count=14, speed=2.4, sprite=kunai, color={color3}, motion=motion(move(0.3), stop(0.4), curve(30, 1.0), move()))
+  b += 11.15
+  sleep 0.65
+end
+
+pattern scarlet_shoot
+colors:#ff3c3c,#ffb86c,#ffe04a
+tags:common2,aimed,motion,rings,curve,inspired
+desc:"Scarlet Shoot: single heavy orbs chase the player while decelerating and speeding up, three pulsing bigball rings rotate around the boss, and five fire wisps curve around the arena edges."
+start:
+  a = 0
+default:
+  for (i = 0; i < 3; i++) {
+    shot_aimed(boss, player, offset=(i - 1) * 14, speed=2.0, sprite=bigball, color={color1}, motion=motion(move(0.3), speed(0.45, 0.9), speed(1.3, 0.4), move()))
+    sleep 0.16
+  }
+  sleep 0.7
+default2:
+  for (i = 0; i < 3; i++) {
+    shot(boss, a + i * 120, form=ring, count=14, speed=2.2 + i * 0.3, sprite=ball, color={color2}, motion=motion(move(0.3), speed(0.3, 0.8), speed(1.5, 0.35), move()))
+  }
+  a += 11
+  sleep 0.62
+default3:
+  for (j = 0; j < 5; j++) {
+    shot(boss, a * 2 + j * 72, speed=3.6, sprite=fire, color={color3}, motion=motion(move(0.1), speed(0.55, 0.5), speed(1.6, 0.25), move()))
+  }
+  sleep 0.3
+end
+
+pattern starbow_rainbow
+colors:#ff5c7a,#ffe066,#8be9fd
+tags:common2,motion,curve,spiral,inspired
+desc:"Starbow Break: ten crossing curved rays burst out in alternating clockwise/counter-clockwise arcs, while a second five-star sweeps slow counter-curled arms between the fast waves."
+start:
+  a = 0
+  b = 18
+default:
+  for (i = 0; i < 10; i++) {
+    if (i % 2 == 0) {
+      shot(boss, a + i * 36, speed=2.9, sprite=plainball, color={color1}, motion=motion(move(0.15), speed(1.3, 0.3), curve(150, 1.15, 0.8), move()))
+    } else {
+      shot(boss, a + i * 36, speed=2.5, sprite=rice, color={color2}, motion=motion(move(0.15), speed(1.3, 0.3), curve(-150, 1.15, 0.8), move()))
+    }
+  }
+  a += 9
+  sleep 0.24
+default2:
+  for (j = 0; j < 5; j++) {
+    shot(boss, 180 + b + j * 72, speed=2.0, sprite=star, color={color3}, motion=motion(move(0.35), speed(0.4, 0.7), curve(-65, 1.1, 1.0), move()))
+  }
+  b += 23
+  sleep 0.55
+end

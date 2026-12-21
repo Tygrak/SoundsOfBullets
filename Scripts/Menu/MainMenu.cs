@@ -21,6 +21,7 @@ public partial class MainMenu : Control
 	private Label _status = null!;
 	private Label _hint = null!;
 	private Button _optionsButton = null!;
+	private Button _patternRoomButton = null!;
 	private Control _optionsOverlay = null!;
 	private Button _optionsBack = null!;
 
@@ -42,10 +43,12 @@ public partial class MainMenu : Control
 		_status = GetNode<Label>("Status");
 		_hint = GetNode<Label>("Hint");
 		_optionsButton = GetNode<Button>("OptionsButton");
+		_patternRoomButton = GetNode<Button>("PatternRoomButton");
 		_optionsOverlay = GetNode<Control>("OptionsOverlay");
 		_optionsBack = GetNode<Button>("OptionsOverlay/Back");
 
 		_optionsButton.Pressed += OpenOptions;
+		_patternRoomButton.Pressed += OpenPatternRoom;
 		_optionsBack.Pressed += CloseOptions;
 		_optionsOverlay.Visible = false;
 
@@ -98,6 +101,18 @@ public partial class MainMenu : Control
 		_optionsOverlay.Visible = true;
 		_optionsBack.GrabFocus();
 		_songList.ReleaseFocus();
+	}
+
+	private void OpenPatternRoom()
+	{
+		Session.Clear();
+		Session.PatternRoom = true;
+		Error error = GetTree().ChangeSceneToFile("res://Scenes/Main.tscn");
+
+		if (error != Error.Ok)
+		{
+			GD.PrintErr($"MainMenu: cannot load the pattern test room: {error}");
+		}
 	}
 
 	private void CloseOptions()
@@ -235,12 +250,20 @@ public partial class MainMenu : Control
 		if (_frames == 12)
 		{
 			bool autoStart = OS.GetEnvironment("SOB_SKIPMENU") == "1"
+							 || OS.GetEnvironment("SOB_PATTERNROOM") != string.Empty
 							 || OS.GetEnvironment("SOB_EDITTEST") != string.Empty
 							 || OS.GetEnvironment("SOB_CHARTTEST") != string.Empty
 							 || OS.GetEnvironment("SOB_STRESS") != string.Empty
 							 || OS.GetEnvironment("SOB_EDITOR") == "1"
 							 || OS.GetEnvironment("SOB_MENUPLAY") == "1"
 							 || OS.GetEnvironment("SOB_MENUEDIT") == "1";
+
+			if (OS.GetEnvironment("SOB_PATTERNROOM") != string.Empty && !Session.AutoStartUsed)
+			{
+				Session.AutoStartUsed = true;
+				OpenPatternRoom();
+				return;
+			}
 
 			if (autoStart && !Session.AutoStartUsed)
 			{
@@ -314,6 +337,10 @@ public partial class MainMenu : Control
 
 			case Key.O:
 				OpenOptions();
+				break;
+
+			case Key.P:
+				OpenPatternRoom();
 				break;
 
 			case Key.Escape:

@@ -34,6 +34,9 @@ Enemy bullet masks - `atlas/special/proj/` (downloaded as-is):
 `diamond.webp`, `droplet.webp`, `flea.webp`, `pill.webp`, `plainball.webp`,
 `pointer.webp`, `rice.webp`, `soul.webp`, `thickrice.webp`, `wave.webp`
 
+Also `apple.png` from `atlas/special/proj/apple.png` (Taisei's `basic.inc.h`
+declares the `apple` prototype, which the earlier extraction missed).
+
 Player shots - `atlas/common/proj/`:
 
 `ofuda.png`, `needle.png`
@@ -70,3 +73,35 @@ and code — falls under the MIT licence, so the required notice is the one in
 `taisei-COPYING.txt`.
 
 No music or dialogue portraits from Taisei are included.
+
+## Azulene bullet sprites
+
+Project: **Azulene** - https://github.com/phsonh/azulene
+License: MIT (see `azulene-LICENSE.txt`).
+
+Copyright (c) 2026 Lonely Owl
+
+The following bullet sprites were taken from Azulene's `bullet/` sheets (red
+variant, first cell) and converted to Taisei's R/G/B mask layout for this game's
+`sprite_bullet` shader, with directional sprites rotated to point up like
+Taisei's masks:
+
+`knife.png`, `kunai.png`, `arrow.png`, `heart.png`, `butterfly.png`,
+`star.png` (from `star_big`), `star_small.png`, `scale.png`.
+
+`fire.png` is frame 0 of Azulene's 12-frame `fire` strip (each 96x64 frame
+rotated and converted the same way, then centred in a 96x96 cell so the flame
+head stays fixed); `fire_1.png` ... `fire_11.png` are the remaining animation
+frames.
+
+## SR16 drum samples
+
+Project: **SR16-drum-samples-free-pack** - https://github.com/avarasp/SR16-drum-samples-free-pack
+License: MIT (see `SR16-drum-samples-LICENSE.txt`).
+
+Copyright (c) 2026 Alonso Varas
+
+The five one-shot drum samples used by the pattern test room (`Kick.wav`,
+`Snare.wav`, `ClosedHat.wav`, `OpenHat.wav`, `Claps.wav`) were copied from
+`free-pack/` and renamed to `Assets/Sfx/Drums/kick.wav`, `snare.wav`, `hat.wav`,
+`openhat.wav` and `clap.wav`.

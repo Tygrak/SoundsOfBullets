@@ -138,9 +138,10 @@ public partial class FxField : Node2D
         for (int i = _fx.Count - 1; i >= 0; i--)
         {
             Fx f = _fx[i];
-            // Lifetimes are authored in frames (10-14 for graze flecks, 24 for bursts)
-            // while dt is in seconds.
-            f.Age += (float)dt * 60f;
+            // Lifetimes, velocity and damping are authored in legacy 60 Hz frames
+            // while dt is in seconds; scale all of them by the elapsed frame time.
+            float frameDelta = (float)(dt * 60.0);
+            f.Age += frameDelta;
 
             if (f.Age >= f.Life)
             {
@@ -156,9 +157,9 @@ public partial class FxField : Node2D
             }
 
             float t = f.Age / f.Life;
-            f.Pos += f.Velocity;
-            f.Velocity *= 0.92;
-            f.Rotation += f.RotationSpeed;
+            f.Pos += f.Velocity * frameDelta;
+            f.Velocity *= (float)Math.Pow(0.92, frameDelta);
+            f.Rotation += f.RotationSpeed * frameDelta;
 
             float scale = Mathf.Lerp(f.Scale0, f.Scale1, t);
             f.View.Position = f.Pos;

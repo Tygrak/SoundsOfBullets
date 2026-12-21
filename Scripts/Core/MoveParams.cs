@@ -102,11 +102,95 @@ public struct MoveParams
     };
 
     /// <summary>
-    /// Advance <paramref name="pos"/> by one frame. Returns the velocity that was
-    /// actually applied to the position (Torricelli: this is what the renderer uses
-    /// to derive the sprite angle).
+    /// Advance <paramref name="pos"/> by one physics tick. All rates inside
+    /// MoveParams are in legacy 60 Hz frames (px/frame, retention per frame); with
+    /// physics at 120 Hz the tick is a fractional <see cref="Sim.TickScale"/> step,
+    /// using the exact fractional recurrence for asymptotic/linear motion so real
+    /// time and the 60 Hz trajectory are preserved.
     /// </summary>
     public Cx Update(ref Cx pos)
+    {
+        double dt = Sim.TickScale;
+
+        if (!Attraction.IsZero)
+        {
+            // Homing / steering: a smooth fractional update in legacy frame units.
+            Cx appliedAttract = Velocity * dt;
+            pos += appliedAttract;
+
+            Cx rDt = Pow(Retention, dt);
+            Velocity = Acceleration * dt + rDt * Velocity;
+            Cx toTarget = AttractionPoint - pos;
+
+            if (AttractionExponent == 1.0)
+            {
+                Velocity += Attraction * toTarget;
+            }
+            else if (!toTarget.IsZero)
+            {
+                double m = Math.Pow(toTarget.Abs2, 0.5 * AttractionExponent - 0.5);
+                Velocity += Attraction * (toTarget * m);
+            }
+
+            return appliedAttract;
+        }
+
+        Cx oneMinusR = Cx.One - Retention;
+
+        if (oneMinusR.Abs2 < 1e-12)
+        {
+            // Linear, or linear with constant acceleration.
+            Cx appliedLinear = Velocity * dt;
+            pos += appliedLinear;
+
+            if (!Acceleration.IsZero)
+            {
+                Velocity += Acceleration * dt;
+            }
+
+            return appliedLinear;
+        }
+
+        if (Retention.Abs2 < 1e-12)
+        {
+            // Dampen-to-zero per frame: settle smoothly over the tick.
+            Cx appliedDamp = Velocity * dt;
+            pos += appliedDamp;
+            Velocity = Acceleration * dt;
+            return appliedDamp;
+        }
+
+        // General asymptotic motion: v* = A/(1-R), v(t)=v* + R^t (v-v*),
+        // displacement over dt = dt*v* + (1-R^dt)/(1-R) (v-v*).
+        Cx vStar = Acceleration / oneMinusR;
+        Cx dv = Velocity - vStar;
+        Cx rDtGeneral = Pow(Retention, dt);
+        Cx factor = (Cx.One - rDtGeneral) / oneMinusR;
+        Cx applied = vStar * dt + dv * factor;
+        pos += applied;
+        Velocity = vStar + dv * rDtGeneral;
+        return applied;
+    }
+
+    private static Cx Pow(Cx value, double exponent)
+    {
+        if (Math.Abs(value.Y) < 1e-12 && value.X >= 0.0)
+        {
+            return new Cx(Math.Pow(value.X, exponent), 0.0);
+        }
+
+        if (value.IsZero)
+        {
+            return Cx.Zero;
+        }
+
+        double magnitude = Math.Pow(value.Abs, exponent);
+        double angle = value.Arg * exponent;
+        return new Cx(magnitude * Math.Cos(angle), magnitude * Math.Sin(angle));
+    }
+
+    /// <summary>Legacy full 60 Hz frame step (used by diagnostics/tests).</summary>
+    public Cx UpdateLegacyFrame(ref Cx pos)
     {
         Cx appliedVelocity = Velocity;
         pos += appliedVelocity;
@@ -123,7 +207,6 @@ public struct MoveParams
             }
             else if (!toTarget.IsZero)
             {
-                // Scale the pull by |toTarget|^(exponent - 1).
                 double m = Math.Pow(toTarget.Abs2, 0.5 * AttractionExponent - 0.5);
                 Velocity += Attraction * (toTarget * m);
             }

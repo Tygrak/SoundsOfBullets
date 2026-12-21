@@ -158,10 +158,13 @@ public sealed class MusicSystem
         _ => string.Empty,
     };
 
-    public MusicSystem(GameRoot game, AudioStreamPlayer player, string? initialSong = null)
+    private readonly bool _trackLoadingEnabled = true;
+
+    public MusicSystem(GameRoot game, AudioStreamPlayer player, string? initialSong = null, bool loadTrack = true)
     {
         _game = game;
         _player = player;
+        _trackLoadingEnabled = loadTrack;
         _library = new SongLibrary();
         _chartPlayer = new ChartPlayer(game.Bullets)
         {
@@ -178,7 +181,12 @@ public sealed class MusicSystem
             _knownPaths.Add(path);
         }
 
-        if (_library.Count > 0)
+        if (!loadTrack)
+        {
+            // Pattern test room: no track is decoded or played.
+            State = MusicState.Unavailable;
+        }
+        else if (_library.Count > 0)
         {
             // The menu's choice wins; then SOB_SONG (a substring match) which is
             // handy for testing; otherwise the first track.
@@ -216,6 +224,11 @@ public sealed class MusicSystem
 
     private void OnLibraryChanged()
     {
+        if (!_trackLoadingEnabled)
+        {
+            return;
+        }
+
         // Treat the library as a set of paths so a new file can be identified
         // regardless of where it sorts.
         var previous = new HashSet<string>(_knownPaths, StringComparer.OrdinalIgnoreCase);
@@ -967,7 +980,7 @@ public sealed class MusicSystem
         // those runs deterministic and independent of the audio hardware.
         if (DebugFlags.BotMode)
         {
-            _songClock = Math.Min(_decoded.Duration, _songClock + 1f / 60f);
+            _songClock = Math.Min(_decoded.Duration, _songClock + 1f / Sim.TicksPerSecond);
             _chartPlayer.Update(_songClock, _game.Player.Pos);
             return;
         }

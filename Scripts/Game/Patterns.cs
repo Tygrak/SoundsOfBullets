@@ -19,19 +19,32 @@ namespace SoundOfBullets.Game;
 public static class Patterns
 {
     public static void Ring(BulletField field, Cx pos, int count, double speed, Color color,
-        double phase = 0.0, BulletProto? proto = null, double boost = 2.0, double scale = 1.0)
+        double phase = 0.0, BulletProto? proto = null, double boost = 2.0, double scale = 1.0,
+        double cullMargin = 0.0, double spawnAgeFrames = 1.0)
     {
         proto ??= BulletProto.Ball;
 
         for (int i = 0; i < count; i++)
         {
             double angle = phase + Math.Tau * i / count;
-            field.Spawn(proto, pos, MoveParams.AsymptoticSimple(Cx.FromPolar(speed, angle), boost), color, scale: scale);
+            Bullet? bullet = field.Spawn(proto, pos, MoveParams.AsymptoticSimple(Cx.FromPolar(speed, angle), boost),
+                color, scale: scale);
+
+            if (bullet != null && cullMargin > 0)
+            {
+                bullet.CullMargin = Math.Max(bullet.CullMargin, cullMargin);
+            }
+
+            if (spawnAgeFrames != 1.0)
+            {
+                BulletField.AdjustSpawnTime(bullet, spawnAgeFrames);
+            }
         }
     }
 
     public static void Fan(BulletField field, Cx pos, Cx target, int count, double spread, double speed,
-        Color color, BulletProto? proto = null, double boost = 2.0, double scale = 1.0)
+        Color color, BulletProto? proto = null, double boost = 2.0, double scale = 1.0,
+        double cullMargin = 0.0, double spawnAgeFrames = 1.0)
     {
         proto ??= BulletProto.Rice;
         double baseAngle = (target - pos).Arg;
@@ -40,7 +53,18 @@ public static class Patterns
         {
             double t = count == 1 ? 0.5 : i / (double)(count - 1);
             double angle = baseAngle - spread * 0.5 + spread * t;
-            field.Spawn(proto, pos, MoveParams.AsymptoticSimple(Cx.FromPolar(speed, angle), boost), color, scale: scale);
+            Bullet? bullet = field.Spawn(proto, pos, MoveParams.AsymptoticSimple(Cx.FromPolar(speed, angle), boost),
+                color, scale: scale);
+
+            if (bullet != null && cullMargin > 0)
+            {
+                bullet.CullMargin = Math.Max(bullet.CullMargin, cullMargin);
+            }
+
+            if (spawnAgeFrames != 1.0)
+            {
+                BulletField.AdjustSpawnTime(bullet, spawnAgeFrames);
+            }
         }
     }
 
@@ -137,6 +161,8 @@ public static class Patterns
         }
 
         b.HomingSpeed = speed;
+        // Steering changes the heading, so cancel any rotation baked at spawn.
+        b.StaticAngle = false;
 
         b.Rule = (bullet, time) =>
         {

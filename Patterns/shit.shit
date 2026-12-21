@@ -1,0 +1,265 @@
+# Pattern library file (common): same pattern ... end syntax as charts.
+# Library properties go inside each block before the script: colors, tags, desc.
+
+pattern drum_bloom_bursts
+colors:#ffb86c,#ffa26c,#89ff6c
+tags:common,drums,bloom
+desc:"Drum-triggered offset blooms: kick/snare/hat each add a rotating bloom fan (needs drum onsets in the chart)."
+start:
+  a = -90
+kick:
+  a += 13
+  shot_aimed(boss, player, form=bloom, count=8, offset=a, spread=16, speed=2.6, sprite=ball, color={color1})
+snare:
+  a += 13
+  shot_aimed(boss, player, form=bloom, count=5, offset=a, spread=16, speed=2.4, sprite=ball, color={color2})
+hat:
+  a += 7
+  shot_aimed(boss, player, form=bloom, count=13, offset=a, spread=16, speed=2.2, sprite=ball, color={color3})
+end
+
+pattern drum_full_kit
+colors:#ffb86c,#ff7fd2,#89ff6c
+tags:common,drums,full-kit,kick,snare,hat
+desc:"Full kit: kick fires a slow ring, snare fires an aimed fan, and hats add falling droplets."
+start:
+  a = 0
+kick:
+  shot(boss, a, form=ring, count=12, speed=1.9, sprite=ball, color={color1})
+  a += 15
+snare:
+  shot_aimed(boss, player, count=5, spread=24, speed=2.6, sprite=rice, color={color2})
+hat:
+  shot(boss, 0, x=random(0.02, 0.98), y=0.01, speed=random(1.3, 2.4), sprite=droplet, color={color3})
+end
+
+pattern drum_hat_drizzle
+colors:#89ff6c,#ffb86c,#9ad7ff
+tags:common,drums,hat,hihat-trigger,rain
+desc:"Hi-hat drizzle: every hat drops two small droplets from random positions along the top edge."
+hat:
+  shot(boss, 0, x=random(0.02, 0.98), y=0.01, speed=random(1.4, 2.6), sprite=droplet, color={color3})
+  shot(boss, 0, x=random(0.02, 0.98), y=0.01, speed=random(1.2, 2.2), sprite=rice, color={color3})
+end
+
+pattern drum_kick_pulse
+colors:#ffb86c,#ff7fd2,#89ff6c
+tags:common,drums,kick,kick-trigger
+desc:"Kick pulse: every kick fires a 16-bullet ring followed by a big shot, rotating 11.25 degrees each time."
+start:
+  a = 0
+kick:
+  shot(boss, a, form=ring, count=16, speed=2.1, sprite=ball, color={color1})
+  a += 11.25
+  shot(boss, a, speed=2.6, sprite=bigball, color={color2})
+  a += 11.25
+end
+
+pattern drum_snare_fan
+colors:#ffd166,#ff7fd2,#89ff6c
+tags:common,drums,snare,snare-trigger
+desc:"Snare fan: every snare fires a 7-bullet aimed fan that swings side to side."
+start:
+  side = 1
+snare:
+  shot_aimed(boss, player, form=fan, count=7, spread=30, offset=side*10, speed=2.8, sprite=rice, color={color2})
+  side = -side
+end
+
+pattern accelerating_aimed_stream
+colors:#c8a2ff,#9ad7ff,#ffb86c
+tags:common,stream,aimed,riff,build
+desc:"Aimed stream every 0.09 s that speeds up from 3.8 to 3.95 px/frame - a rising, faster version of the riff stream."
+start:
+  a = 3.8
+default:
+  a += 0.05
+  shot_aimed(boss, player, speed=a, spread=1, sprite=rice, color={color1})
+  sleep 0.09
+end
+
+pattern aimed_scream_volleys
+colors:#9ad7ff,#ff5c7a,#ffe066
+tags:common,aimed,fan
+desc:"Wide spread of aimed 3-bullet volleys at increasing left/right offsets, repeating every 0.19 s."
+default:
+  shot_aimed(boss, player, count=3, gap=0.095, speed=3.3, spread=4, sprite=rice, color={color1})
+  for (a = 15; a <= 117; a += 20) {
+    shot_aimed(boss, player, offset=a, count=3, gap=0.095, speed=3.3, spread=5, sprite=rice, color={color1})
+    shot_aimed(boss, player, offset=-a, count=3, gap=0.095, speed=3.3, spread=5, sprite=rice, color={color1})
+  }
+  sleep 0.193
+end
+
+pattern aimed_stream_riff
+colors:#c8a2ff,#9ad7ff,#ffb86c
+tags:common,stream,aimed,riff
+desc:"Dense aimed rice stream: one bullet every 0.09 s aimed at the player, forming a fair streaming-dodge trail for guitar riffs."
+default:
+  shot_aimed(boss, player, speed=3.4, spread=3, sprite=rice, color={color1})
+  sleep 0.09
+end
+
+pattern alternating_aimed_fans
+colors:#8be9fd,#ffe066,#ff7fd2
+tags:common,aimed,fan
+desc:"A 4-bullet aimed fan every 1.35 s that alternates its swing between left and right offsets."
+start:
+  side = 1
+default:
+  shot_aimed(boss, player, count=4, spread=24, offset=side*15, speed=2.8, sprite=rice, color={color1})
+  side = -side
+  sleep 1.351
+end
+
+pattern build_fans_and_rings
+colors:#8be9fd,#ff7fd2,#ffe066
+tags:common,build
+desc:"Build-up layer: a 5-bullet aimed fan every 1.09 s and a 12-bullet ring every 2.19 s."
+default:
+  shot_aimed(boss, player, count=5, spread=26, speed=2.5, sprite=rice, color={color1})
+  sleep 1.093
+default2:
+  shot(boss, 0, form=ring, count=12, speed=2.0, sprite=ball, color={color2})
+  sleep 2.186
+end
+
+pattern calm_double_ring_rain
+colors:#9fd0ff,#b7e3ff,#ff7fd2
+tags:common,calm,rain
+desc:"Calm double ring (wave + droplet) with aimed side droplets and slow rain from the top."
+default:
+  shot(boss, 0, form=ring, count=14, speed=1.6, sprite=wave, color={color1})
+  shot(boss, 0, form=ring, count=14, speed=1.6, sprite=droplet, color={color1})
+  shot_aimed(boss, player, offset=16, speed=2.4, sprite=droplet, color={color2})
+  shot_aimed(boss, player, offset=-16, speed=2.4, sprite=droplet, color={color2})
+  sleep 2.186
+default2:
+  shot(boss, 0, x=rand(0.005,0.995), y=0.01, speed=rand(1.1,2.2), sprite=droplet, color={color1})
+  shot(boss, 0, x=rand(0.025,0.975), y=0.02, speed=rand(0.9,1.9), sprite=droplet, color={color1})
+  sleep 0.14
+end
+
+pattern calm_ring_and_droplets
+colors:#9fd0ff,#b7e3ff,#ff7fd2
+tags:common,calm
+desc:"Calm texture: a slow wave ring plus two aimed droplets at +-16 degrees every 2.19 s."
+default:
+  shot(boss, 0, form=ring, count=14, speed=1.6, sprite=wave, color={color1})
+  shot_aimed(boss, player, offset=16, speed=2.4, sprite=droplet, color={color2})
+  shot_aimed(boss, player, offset=-16, speed=2.4, sprite=droplet, color={color2})
+  sleep 2.186
+end
+
+pattern corner_pinch_left
+colors:#9ad7ff,#ffb86c,#ff7fd2
+tags:common,aimed,corner
+desc:"Three 6-bullet fans fired from the top-left corner every 0.19 s, all aimed at the player."
+default:
+  shot_aimed({0, 0}, player, form=fan, count=6, speed=8.3, spread=30, sprite=ball, color={color1})
+  sleep 0.193
+  shot_aimed({0, 0}, player, form=fan, count=6, speed=8.3, spread=30, sprite=ball, color={color1})
+  sleep 0.193
+  shot_aimed({0, 0}, player, form=fan, count=6, speed=8.3, spread=30, sprite=ball, color={color1})
+  sleep 0.193
+end
+
+pattern corner_pinch_right
+colors:#9ad7ff,#ffb86c,#ff7fd2
+tags:common,aimed,corner
+desc:"Three 6-bullet fans fired from the top-right corner every 0.19 s, all aimed at the player."
+default:
+  shot_aimed({100, 0}, player, form=fan, count=6, speed=8.3, spread=30, sprite=ball, color={color1})
+  sleep 0.193
+  shot_aimed({100, 0}, player, form=fan, count=6, speed=8.3, spread=30, sprite=ball, color={color1})
+  sleep 0.193
+  shot_aimed({100, 0}, player, form=fan, count=6, speed=8.3, spread=30, sprite=ball, color={color1})
+  sleep 0.193
+end
+
+pattern crystal_lace_counter_spiral
+colors:#ffe04a,#9ad7ff,#ff7fd2
+tags:common,spiral
+desc:"Three-arm crystal spiral rotating the opposite way every 0.34 s - a decorative lace layer."
+start:
+  b = 0
+default:
+  shot(boss, b, speed=2.0, sprite=crystal, color={color1})
+  shot(boss, b + 120, speed=2.0, sprite=crystal, color={color2})
+  shot(boss, b + 240, speed=2.0, sprite=crystal, color={color1})
+  b -= 7
+  sleep 0.3378
+end
+
+pattern end_scream_wide
+colors:#661227,#9ad7ff,#ff5c7a
+tags:common,aimed,corner
+desc:"Dark fans from both top corners aimed at the player: 6, 7 then 8 bullets from each side."
+default:
+  shot_aimed({0, 0}, player, form=fan, count=6, speed=2.3, spread=30, sprite=ball, color={color1})
+  shot_aimed({100, 0}, player, form=fan, count=6, speed=2.3, spread=30, sprite=ball, color={color2})
+  sleep 0.193
+  shot_aimed({0, 0}, player, form=fan, count=7, speed=2.3, spread=30, sprite=ball, color={color1})
+  shot_aimed({100, 0}, player, form=fan, count=7, speed=2.3, spread=30, sprite=ball, color={color2})
+  sleep 0.193
+  shot_aimed({0, 0}, player, form=fan, count=8, speed=2.3, spread=30, sprite=ball, color={color1})
+  shot_aimed({100, 0}, player, form=fan, count=8, speed=2.3, spread=30, sprite=ball, color={color2})
+  sleep 0.893
+end
+
+pattern full_width_slow_rain
+colors:#9fd0ff,#b7e3ff,#ff7fd2
+tags:common,calm,rain
+desc:"Slow full-width rain: a wave ring with two aimed side droplets, plus a steady drizzle falling from random positions across the top edge."
+default:
+  shot(boss, 0, form=ring, count=14, speed=1.6, sprite=wave, color={color1})
+  shot_aimed(boss, player, offset=16, speed=2.4, sprite=droplet, color={color2})
+  shot_aimed(boss, player, offset=-16, speed=2.4, sprite=droplet, color={color2})
+  sleep 2.186
+default2:
+  shot(boss, 0, x=rand(-0.005,1.005), y=0.01, speed=rand(1.1,2.2), sprite=droplet, color={color1})
+  shot(boss, 0, x=rand(0.005,0.995), y=0.01, speed=rand(1.1,2.2), sprite=droplet, color={color1})
+  shot(boss, 0, x=rand(0.005,0.995), y=0.00, speed=rand(0.9,1.9), sprite=droplet, color={color1})
+  sleep 0.11
+end
+
+pattern loud_streams_and_fans
+colors:#9ad7ff,#ffb86c,#c8a2ff
+tags:common,loud
+desc:"Loud section layer: a fast aimed stream and a 7-bullet aimed fan every 1.09 s, plus a 20-bullet ring every 2.19 s."
+default:
+  shot_aimed(boss, player, form=stream, count=8, gap=0.095, speed=3.3, spread=6, sprite=rice, color={color1})
+  shot_aimed(boss, player, count=7, spread=34, speed=2.7, sprite=rice, color={color2})
+  sleep 1.093
+default2:
+  shot(boss, 0, form=ring, count=20, speed=1.7, sprite=ball, color={color3})
+  sleep 2.186
+end
+
+pattern rising_spiral
+colors:#9ad7ff,#ffb86c,#ff7fd2
+tags:common,spiral
+desc:"Two opposing big bullets rotating steadily (14.6 degrees every 0.09 s) - a fast two-arm spiral."
+start:
+  a = -90
+default:
+  shot(boss, a, speed=2.8, sprite=bigball, color={color1})
+  shot(boss, a + 180, speed=2.8, sprite=bigball, color={color1})
+  a += 14.6
+  sleep 0.09
+end
+
+pattern rotating_four_rays
+colors:#ff3c3c,#30304a,#9ad7ff
+tags:common,spiral
+desc:"Four rays rotating by 7.7 degrees every 0.3 s, alternating two colours - the classic rotating spiral."
+start:
+  a = 69
+default:
+  shot(boss, 0 + a, speed=2.4, sprite=rice, color={color1})
+  shot(boss, 90 + a, speed=2.4, sprite=rice, color={color2})
+  shot(boss, 180 + a, speed=2.4, sprite=rice, color={color1})
+  shot(boss, 270 + a, speed=2.4, sprite=rice, color={color2})
+  a += 7.7
+  sleep 0.3
+end
