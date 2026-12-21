@@ -15,22 +15,39 @@ namespace SoundOfBullets.Charts;
 /// pattern full_width_slow_rain
 /// colors:#9fd0ff,#b7e3ff,#ff7fd2
 /// tags:common,calm,rain
+/// family:full_width_slow_rain   // optional variation group
 /// desc:"Slow rain across the full width..."
 /// default:
 ///   shot(boss, 0, form=ring, count=14, speed=1.6, sprite=wave, color={color1})
 ///   ...
 /// end
 /// </code>
-/// <c>{color1}</c>, <c>{color2}</c> and <c>{color3}</c> are replaced when the
-/// pattern is previewed or copied into a chart, so each use can be recoloured
-/// independently. Any pattern header fields (such as <c>speed=</c> or <c>color=</c>)
-/// are kept as pattern defaults when the pattern is copied.
+/// <c>{color1}</c> ... <c>{color8}</c> are replaced when the pattern is
+/// previewed or copied into a chart, so each use can be recoloured independently.
+/// A <c>family:</c> property groups patterns as variations of one idea (the
+/// generator scores the family once and rotates its members); a pattern without
+/// an explicit family is its own single-member family.
+/// Any pattern header fields (such as <c>speed=</c> or <c>color=</c>) are kept as
+/// pattern defaults when the pattern is copied.
 /// </summary>
 public sealed class PatternLibraryEntry
 {
+    public const int MaxColors = 8;
+
     public string Name = "pattern";
     public string Description = string.Empty;
     public string Tags = string.Empty;
+
+    /// <summary>
+    /// Optional variation-family label. Patterns with the same family are treated as
+    /// interchangeable variations of one idea: the generator picks the family by how
+    /// well it fits the music, then rotates through its variations over time. An empty
+    /// family means the pattern is its own single-member family.
+    /// </summary>
+    public string Family = string.Empty;
+
+    public string FamilyKey => string.IsNullOrWhiteSpace(Family) ? Name : Family.Trim();
+
     public string File = string.Empty;
 
     public readonly Color[] Colors =
@@ -38,6 +55,11 @@ public sealed class PatternLibraryEntry
         new("#ff7fd2"),
         new("#5ef0d8"),
         new("#ffc94a"),
+        new("#9ad7ff"),
+        new("#ff8c42"),
+        new("#7dff6a"),
+        new("#b48cff"),
+        new("#ffffff"),
     };
 
     public readonly List<string> Lines = new();
@@ -45,25 +67,38 @@ public sealed class PatternLibraryEntry
     /// <summary>Non-metadata pattern header fields, carried over into chart copies.</summary>
     public readonly Dictionary<string, string> Defaults = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Returns the pattern body with the three colour slots substituted.</summary>
-    public List<string> RenderLines(Color c1, Color c2, Color c3)
+    /// <summary>
+    /// Returns the pattern body with up to eight colour slots substituted. Any
+    /// supplied colours override the entry's defaults; omitted slots fall back to
+    /// <see cref="Colors"/>.
+    /// </summary>
+    public List<string> RenderLines(params Color[] colors)
     {
         var rendered = new List<string>(Lines.Count);
-        string s1 = "#" + c1.ToHtml(false);
-        string s2 = "#" + c2.ToHtml(false);
-        string s3 = "#" + c3.ToHtml(false);
+        var replacements = new string[MaxColors];
+
+        for (int i = 0; i < MaxColors; i++)
+        {
+            Color c = colors.Length > i ? colors[i] : Colors[i];
+            replacements[i] = "#" + c.ToHtml(false);
+        }
 
         foreach (string line in Lines)
         {
-            rendered.Add(line.Replace("{color1}", s1)
-                .Replace("{color2}", s2)
-                .Replace("{color3}", s3));
+            string current = line;
+
+            for (int i = 0; i < MaxColors; i++)
+            {
+                current = current.Replace("{color" + (i + 1) + "}", replacements[i]);
+            }
+
+            rendered.Add(current);
         }
 
         return rendered;
     }
 
-    public List<string> RenderLines() => RenderLines(Colors[0], Colors[1], Colors[2]);
+    public List<string> RenderLines() => RenderLines(Array.Empty<Color>());
 }
 
 public static class PatternLibrary
@@ -301,6 +336,12 @@ public static class PatternLibrary
                 return true;
             case "tags":
                 entry.Tags = value;
+                return true;
+            case "family":
+            case "family_name":
+            case "variation_of":
+            case "variant_of":
+                entry.Family = Unquote(value).Trim();
                 return true;
             case "desc":
             case "description":

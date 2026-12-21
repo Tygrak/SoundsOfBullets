@@ -160,8 +160,9 @@ public sealed class BulletProto
     // Extra bullet art from Azulene (MIT, https://github.com/phsonh/azulene),
     // converted from its coloured cells into Taisei-style R/G/B masks.
     // fire is its 12-frame animated strip (fire.png is frame 0, fire_1..11.png
-    // are the remaining frames, each anchored in the same 96x96 cell).
-    public static readonly BulletProto Fire = new("fire", S(16, 26), S(8.00, 12.00), 0.29, true, 12, 15.0);
+    // are the remaining frames, anchored in the same 136x136 cell with the
+    // stationary white head at the texture centre so the circular head is the hitbox).
+    public static readonly BulletProto Fire = new("fire", S(16, 38), S(7.00, 7.00), 0.29, true, 12, 15.0);
     public static readonly BulletProto Knife = new("knife", S(14, 27), S(6.00, 18.00), 0.42, true);
     public static readonly BulletProto Kunai = new("kunai", S(15, 26), S(6.50, 18.00), 0.8125, true);
     public static readonly BulletProto Arrow = new("arrow", S(10, 26), S(5.00, 18.00), 0.43, true);

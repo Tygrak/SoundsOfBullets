@@ -90,9 +90,10 @@ Taisei's masks:
 `star.png` (from `star_big`), `star_small.png`, `scale.png`.
 
 `fire.png` is frame 0 of Azulene's 12-frame `fire` strip (each 96x64 frame
-rotated and converted the same way, then centred in a 96x96 cell so the flame
-head stays fixed); `fire_1.png` ... `fire_11.png` are the remaining animation
-frames.
+rotated and converted the same way, then placed in a 136x136 cell with the
+stationary white head centred so the fireball's position and hitbox sit on the
+head instead of the flame tail); `fire_1.png` ... `fire_11.png` are the
+remaining animation frames.
 
 ## SR16 drum samples
 

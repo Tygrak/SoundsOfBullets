@@ -97,7 +97,7 @@ public partial class ChartEditor : CanvasLayer
 
     private static readonly string[] Kinds =
     {
-        "ring", "fan", "stream", "homing", "bloom", "spiral",
+        "ring", "fan", "stream", "homing", "spiral",
         "laser", "sweep", "curve", "splitter", "waver", "bouncer", "grower",
     };
 
@@ -191,9 +191,7 @@ public partial class ChartEditor : CanvasLayer
     private ItemList _libList = null!;
     private LineEdit _libSearch = null!;
     private Label _libDesc = null!;
-    private ColorPickerButton _libColor1 = null!;
-    private ColorPickerButton _libColor2 = null!;
-    private ColorPickerButton _libColor3 = null!;
+    private readonly ColorPickerButton[] _libColours = new ColorPickerButton[PatternLibraryEntry.MaxColors];
     private int _libSelectedEntry = -1;
     private readonly List<PatternLibraryEntry> _libraryEntries = new();
 
@@ -508,9 +506,10 @@ public partial class ChartEditor : CanvasLayer
         _libList = GetNode<ItemList>("LibraryPanel/LibList");
         _libSearch = GetNode<LineEdit>("LibraryPanel/LibSearch");
         _libDesc = GetNode<Label>("LibraryPanel/LibDesc");
-        _libColor1 = GetNode<ColorPickerButton>("LibraryPanel/LibColor1");
-        _libColor2 = GetNode<ColorPickerButton>("LibraryPanel/LibColor2");
-        _libColor3 = GetNode<ColorPickerButton>("LibraryPanel/LibColor3");
+        for (int i = 0; i < _libColours.Length; i++)
+        {
+            _libColours[i] = GetNode<ColorPickerButton>($"LibraryPanel/LibColor{i + 1}");
+        }
 
         _timeline.GuiInput += OnTimelineInput;
         _timeline.Draw += OnTimelineDraw;
@@ -2133,12 +2132,13 @@ public partial class ChartEditor : CanvasLayer
     private static readonly string[] CompletionFields =
     {
         "form=", "from=", "aim=", "offset=", "count=", "speed=", "angle=", "spread=", "gap=",
-        "sprite=", "color=", "curve=", "turn=", "life=", "width=", "warn=", "x=", "y=", "bounce=",
+        "sprite=", "color=", "curve=", "turn=", "life=", "width=", "warn=", "x=", "y=", "bounce=", "growth=", "max_scale=",
+        "scale=", "split_scale=", "split_sprite=", "split_color=",
     };
 
     private static readonly string[] CompletionValues =
     {
-        "ring", "fan", "stream", "homing", "bloom", "spiral", "laser", "sweep", "curve",
+        "ring", "fan", "stream", "homing", "spiral", "laser", "sweep", "curve",
         "splitter", "waver", "bouncer", "grower", "boss", "player", "fixed",
         "all", "sides", "no_bottom",
         "apple", "arrow", "ball", "bigball", "bullet", "butterfly", "card", "crystal",
@@ -2605,9 +2605,11 @@ public partial class ChartEditor : CanvasLayer
         PatternLibraryEntry entry = _libraryEntries[index];
         string tags = entry.Tags.Length > 0 ? $"  [{entry.Tags}]" : string.Empty;
         _libDesc.Text = entry.Description + tags;
-        _libColor1.Color = entry.Colors[0];
-        _libColor2.Color = entry.Colors[1];
-        _libColor3.Color = entry.Colors[2];
+
+        for (int i = 0; i < _libColours.Length; i++)
+        {
+            _libColours[i].Color = entry.Colors[i];
+        }
     }
 
     private void AddLibraryPatternToChart()
@@ -2620,7 +2622,14 @@ public partial class ChartEditor : CanvasLayer
         }
 
         // Snapshot the colours now; the chart gets a concrete independent copy.
-        AddLibraryEntryToChart(_libraryEntries[index], _libColor1.Color, _libColor2.Color, _libColor3.Color);
+        var colours = new Color[_libColours.Length];
+
+        for (int i = 0; i < _libColours.Length; i++)
+        {
+            colours[i] = _libColours[i].Color;
+        }
+
+        AddLibraryEntryToChart(_libraryEntries[index], colours);
     }
 
     /// <summary>Test hook: filter the library list as if typed in the search box.</summary>
@@ -2647,10 +2656,14 @@ public partial class ChartEditor : CanvasLayer
             return false;
         }
 
-        return AddLibraryEntryToChart(entry, c1, c2, c3);
+        var colours = (Color[])entry.Colors.Clone();
+        colours[0] = c1;
+        colours[1] = c2;
+        colours[2] = c3;
+        return AddLibraryEntryToChart(entry, colours);
     }
 
-    private bool AddLibraryEntryToChart(PatternLibraryEntry entry, Color c1, Color c2, Color c3)
+    private bool AddLibraryEntryToChart(PatternLibraryEntry entry, Color[] colours)
     {
         Chart? chart = _music.Chart;
 
@@ -2671,7 +2684,7 @@ public partial class ChartEditor : CanvasLayer
         PushUndo();
 
         var pattern = new ChartScript.Pattern { Name = name };
-        pattern.Lines.AddRange(entry.RenderLines(c1, c2, c3));
+        pattern.Lines.AddRange(entry.RenderLines(colours));
 
         foreach ((string key, string value) in entry.Defaults)
         {

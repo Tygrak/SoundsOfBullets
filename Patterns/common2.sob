@@ -5,7 +5,6 @@
 pattern cirno_icicle_curtain
 colors:#9ad7ff,#d8f4ff,#8be9fd
 tags:common2,motion,rain,bouncer,inspired
-desc:"Icicle Fall: ten crystals drop across the ceiling and slow mid-fall, diagonal diamond pairs ricochet between the left and right walls, and a crawling ring pulses between them."
 start:
   a = 0
 default:
@@ -30,7 +29,6 @@ end
 pattern flandre_four_of_a_kind
 colors:#ff5c7a,#ffb86c,#8be9fd
 tags:common2,motion,group,hold,turn,rings,inspired
-desc:"Four of a Kind: four sequential 14-ring clones freeze and thaw in four different turn directions, while four orbiting emitters fire curved rice ribbons and a slow ring layer drifts."
 start:
   a = 0
   b = 0
@@ -61,7 +59,6 @@ end
 pattern maze_of_love
 colors:#ff5c7a,#ff9ad5,#ffe066
 tags:common2,motion,speed,gates,rings,inspired
-desc:"Maze of Love: a 30-bullet ring with moving gaps rotates one way while a faster 24-bullet ring with opposite gaps rotates the other; an orbiting emitter leaves a slow fleck trail."
 start:
   a = 0
   g = 0
@@ -87,27 +84,32 @@ default3:
 end
 
 pattern meiling_rainbow_wind
-colors:#4fe04f,#ffe04a,#8be9fd
+colors:#ff5c7a,#ff8c42,#ffe066,#6be675,#5ec8ff,#b48cff,#ff7fd2
 tags:common2,curve,splitter,inspired
-desc:"Rainbow Wind: curved ribbons sweep out in a rotating ring, counter-curving arcs follow behind, and splitter diamonds travel out before bursting into rings."
+desc:"Rainbow Wind: six rainbows of curved ribbons sweep out in a rotating ring, counter-curving arcs follow behind, and splitter diamonds travel out before bursting into rings."
 start:
   a = 0
+  b = 0
 default:
-  for (i = 0; i < 4; i++) {
-    shot(boss, a + i * 90, speed=2.0, sprite=plainball, color={color1}, motion=motion(move(0.2), curve(55, 1.3, 0.9), move()))
-  }
+  shot(boss, a, speed=2.0, sprite=plainball, color={color1}, motion=motion(move(0.2), curve(55, 1.3, 0.9), move()))
+  shot(boss, a + 60, speed=2.0, sprite=plainball, color={color2}, motion=motion(move(0.2), curve(55, 1.3, 0.9), move()))
+  shot(boss, a + 120, speed=2.0, sprite=plainball, color={color3}, motion=motion(move(0.2), curve(55, 1.3, 0.9), move()))
+  shot(boss, a + 180, speed=2.0, sprite=plainball, color={color4}, motion=motion(move(0.2), curve(55, 1.3, 0.9), move()))
+  shot(boss, a + 240, speed=2.0, sprite=plainball, color={color5}, motion=motion(move(0.2), curve(55, 1.3, 0.9), move()))
+  shot(boss, a + 300, speed=2.0, sprite=plainball, color={color6}, motion=motion(move(0.2), curve(55, 1.3, 0.9), move()))
   a += 11
-  sleep 0.55
+  sleep 0.7
 default2:
-  for (j = 0; j < 3; j++) {
-    shot(boss, -a * 0.7 + j * 120 + 60, speed=2.0, sprite=rice, color={color2}, motion=motion(move(0.2), curve(-80, 1.2, 0.9), move()))
-  }
-  sleep 0.9
+  shot(boss, -a * 0.7 + 60, speed=2.0, sprite=rice, color={color7}, motion=motion(move(0.2), curve(-80, 1.2, 0.9), move()))
+  shot(boss, -a * 0.7 + 180, speed=2.0, sprite=rice, color={color4}, motion=motion(move(0.2), curve(-80, 1.2, 0.9), move()))
+  shot(boss, -a * 0.7 + 300, speed=2.0, sprite=rice, color={color1}, motion=motion(move(0.2), curve(-80, 1.2, 0.9), move()))
+  sleep 0.95
 default3:
-  for (k = 0; k < 3; k++) {
-    shot(boss, a * 2 + k * 120, form=splitter, count=8, speed=1.5, sprite=diamond, color={color3}, life=150)
+  for (k = 0; k < 6; k++) {
+    shot(boss, b + k * 60, form=splitter, scale=2.5, split_scale=1, count=8, speed=1.5, sprite=diamond, color={color3}, life=120+rand(0, 50))
   }
-  sleep 1.5
+  b += 17
+  sleep 0.75
 end
 
 pattern patchouli_royal_flare
@@ -120,7 +122,7 @@ start:
   k = 0
 default:
   for (i = 0; i < 6; i++) {
-    shot(boss, a + i * 60, form=grower, count=4, spread=20, speed=1.2, sprite=ball, color={color1})
+    shot(boss, a + i * 60, form=grower, count=4, spread=20, speed=1.2, sprite=ball, color={color1}, growth=0.75, max_scale=6.0)
   }
   a += 17
   sleep 1.25
@@ -257,9 +259,9 @@ default2:
   sleep 0.62
 default3:
   for (j = 0; j < 5; j++) {
-    shot(boss, a * 2 + j * 72, speed=3.6, sprite=fire, color={color3}, motion=motion(move(0.1), speed(0.55, 0.5), speed(1.6, 0.25), move()))
+    shot(boss, a * 2 + j * 72, speed=rand(1.2, 1.4), scale=2, sprite=fire, color={color3}, motion=motion(move(0.1), speed(0.55, 0.5), speed(1.6, 0.25), move()))
   }
-  sleep 0.3
+  sleep 0.2
 end
 
 pattern starbow_rainbow

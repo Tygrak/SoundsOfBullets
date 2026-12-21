@@ -32,7 +32,7 @@ public partial class BulletField : Node2D
     private const float PlayerShotAlpha = 0.30f;
 
     /// <summary>How far outside the playfield a bullet can still be drawn.</summary>
-    private const float BoundingMargin = 96f;
+    private const float BoundingMargin = 512f;
 
     private static readonly int MaxBullets = ReadMaxBullets();
 
@@ -54,6 +54,9 @@ public partial class BulletField : Node2D
     public int Frame { get; set; }
 
     public int ActiveCount => _bullets.Count;
+
+    /// <summary>Live bullet list for debug overlays (read-only; do not mutate).</summary>
+    public IReadOnlyList<Bullet> DebugBullets => _bullets;
 
     /// <summary>Wall time spent in the last <see cref="Update"/> call, in milliseconds.</summary>
     public double LastUpdateMs { get; private set; }
@@ -484,9 +487,11 @@ public partial class BulletField : Node2D
                     {
                         // Cheap reject: nothing but the swept segment can reach the
                         // player, so bullets far away skip the ellipse math entirely.
+                        // Scaled bullets (grower) reach further and stay alive until
+                        // their full grown sprite is off-screen.
                         double dx = playerPos.X - b.Pos.X;
                         double dy = playerPos.Y - b.Pos.Y;
-                        double reach = b.CollisionReach;
+                        double reach = b.CollisionReach * Math.Max(1.0, b.Scale);
 
                         if (dx * dx + dy * dy <= reach * reach)
                         {
@@ -663,8 +668,9 @@ public partial class BulletField : Node2D
         Cx segA = playerPrev - b.PrevPos;
         Cx segB = playerPos - b.Pos;
         double angle = b.Angle + Math.PI / 2.0;
+        double scale = Math.Max(0.0, b.Scale);
 
-        if (Geometry.LineSegEllipseIntersect(segA, segB, b.CollisionSize, angle))
+        if (Geometry.LineSegEllipseIntersect(segA, segB, b.CollisionSize * scale, angle))
         {
             player.Hit();
             return (b.Flags & BulletFlags.Indestructible) == 0;
@@ -676,7 +682,7 @@ public partial class BulletField : Node2D
             // into the same bullet is not a free score fountain. A circular bullet
             // keeps a circular graze circle, which skips the rotation math.
             double s = 420.0 / (2 * b.GrazeCounter + 1);
-            Cx grazeAxes = new(Math.Sqrt(s * b.Size.X), Math.Sqrt(s * b.Size.Y));
+            Cx grazeAxes = new(Math.Sqrt(s * b.Size.X * scale), Math.Sqrt(s * b.Size.Y * scale));
 
             if (grazeAxes.X > 1.0 && Geometry.LineSegEllipseIntersect(segA, segB, grazeAxes, angle))
             {
@@ -721,7 +727,9 @@ public partial class BulletField : Node2D
     /// <summary>Taisei's <c>projectile_in_viewport()</c> with its culling margin.</summary>
     private static bool InViewport(Bullet b)
     {
-        double cd = b.CullMargin;
+        // Grown/scaled bullets need a proportionally larger margin, otherwise a
+        // giant grower is culled while half of it is still visible on screen.
+        double cd = b.CullMargin * Math.Max(1.0, b.Scale);
         double x = b.Pos.X;
         double y = b.Pos.Y;
 

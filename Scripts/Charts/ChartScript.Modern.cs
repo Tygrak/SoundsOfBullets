@@ -1916,7 +1916,7 @@ public static partial class ChartScript
             fields["angle"] = Fmt(radians);
         }
 
-        foreach (string numeric in new[] { "curve", "turn", "life", "width", "warn", "cull_margin" })
+        foreach (string numeric in new[] { "curve", "turn", "life", "width", "warn", "cull_margin", "growth", "max_scale", "scale", "split_scale" })
         {
             if (named.TryGetValue(numeric, out MValue value))
             {
@@ -1927,6 +1927,21 @@ public static partial class ChartScript
         if (named.TryGetValue("bounce", out MValue bounceValue))
         {
             fields["bounce"] = bounceValue.AsText.ToLowerInvariant();
+        }
+
+        if (named.TryGetValue("split_sprite", out MValue splitSpriteValue))
+        {
+            string splitSprite = splitSpriteValue.AsText.Trim().ToLowerInvariant();
+
+            if (splitSprite.Length > 0)
+            {
+                fields["split_sprite"] = splitSprite;
+            }
+        }
+
+        if (named.TryGetValue("split_color", out MValue splitColorValue))
+        {
+            fields["split_color"] = ParseNamedColor(splitColorValue.AsText, color).ToHtml(false);
         }
 
         bool hasX = named.ContainsKey("x");

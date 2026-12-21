@@ -292,10 +292,10 @@ end
 
 pattern void_phase15_ending_aura
 colors:#9ad7ff,#ff7fd2,#ffe04a
-tags:voidentropy,phase15,ending,bloom
-desc:"Voidentropy phase 15 is the ending aura (no projectiles in the original); converted as a slow final bloom and ring."
+tags:voidentropy,phase15,ending,curve
+desc:"Voidentropy phase 15 is the ending aura (no projectiles in the original); converted as a slow curved ring and ring."
 default:
-  shot(boss, 0, form=bloom, count=12, speed=1.2, curve=0.01, sprite=wave, color={color1})
+  shot(boss, 0, form=ring, count=12, speed=1.2, sprite=wave, color={color1}, motion=motion(move(0.2), curve(50, 1.4, 0.85), move()))
   shot(boss, 0, form=ring, count=20, speed=0.9, sprite=wave, color={color2})
   sleep 4.0
 end

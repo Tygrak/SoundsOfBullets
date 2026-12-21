@@ -49,7 +49,7 @@ namespace SoundOfBullets.Charts;
 /// end
 /// </code>
 ///
-/// <para>Field reference: <c>form</c> (ring, fan, stream, homing, bloom, spiral,
+/// <para>Field reference: <c>form</c> (ring, fan, stream, homing, spiral,
 /// waver, bouncer, grower, splitter), <c>from=x,y</c>, <c>aim=player</c>,
 /// <c>count</c>, <c>speed</c> (px/frame), <c>angle</c> and <c>spread</c> (bare =
 /// radians, suffix <c>deg</c> accepted), <c>gap</c> (seconds between stream
@@ -638,6 +638,28 @@ public static class ChartText
             note.Proto = sprite;
         }
 
+        if (fields.TryGetValue("scale", out string? scaleText))
+        {
+            note.Scale = Math.Max(0.05f, ParseFloat(scaleText, note.Scale));
+        }
+
+        if (fields.TryGetValue("split_scale", out string? splitScaleText))
+        {
+            note.HasSplitScale = true;
+            note.SplitScale = Math.Max(0.05f, ParseFloat(splitScaleText, note.SplitScale));
+        }
+
+        if (fields.TryGetValue("split_sprite", out string? splitSprite))
+        {
+            note.SplitSprite = splitSprite.Trim().ToLowerInvariant();
+        }
+
+        if (fields.TryGetValue("split_color", out string? splitColor))
+        {
+            note.HasSplitColor = true;
+            note.SplitColorValue = ParseColor(splitColor, note.ColorValue);
+        }
+
         if (fields.TryGetValue("curve", out string? curve))
         {
             note.Curve = ParseFloat(curve, note.Curve);
@@ -667,6 +689,16 @@ public static class ChartText
                 "no_bottom" or "nobottom" => "no_bottom",
                 _ => "all",
             };
+        }
+
+        if (fields.TryGetValue("growth", out string? growth))
+        {
+            note.Growth = ParseFloat(growth, note.Growth);
+        }
+
+        if (fields.TryGetValue("max_scale", out string? maxScale))
+        {
+            note.MaxScale = Math.Max(1.0f, ParseFloat(maxScale, note.MaxScale));
         }
 
         if (fields.TryGetValue("width", out string? width))
@@ -878,7 +910,7 @@ public static class ChartText
         sb.Append("#            group <time> ... end          |  repeat <n> every <s> [start <t>] ... end\n");
         sb.Append("#            pattern <name> ... end        |  section <time> <name> | lyric <time> <text>\n");
         sb.Append("#            volume <linear gain>          (1 = unchanged; adjust track loudness)\n");
-        sb.Append("# Fields:    form=ring|fan|stream|homing|bloom|spiral|waver|bouncer|grower\n");
+        sb.Append("# Fields:    form=ring|fan|stream|homing|spiral|waver|bouncer|grower\n");
         sb.Append("#            from=x,y  aim=player  count=N  speed=px  angle=deg  spread=deg\n");
         sb.Append("#            gap=seconds  sprite=name  color=#rrggbb  curve=  turn=  life=\n");
         sb.Append("#\n");
@@ -1090,6 +1122,39 @@ public static class ChartText
             if (note.Kind == NoteKind.Bouncer && note.Bounce != "all")
             {
                 sb.Append(" bounce=").Append(note.Bounce);
+            }
+
+            if (note.Kind == NoteKind.Grower && note.Growth >= 0f)
+            {
+                sb.Append(" growth=").Append(F(note.Growth));
+            }
+
+            if (note.Kind == NoteKind.Grower && Math.Abs(note.MaxScale - 2.6f) > 0.00001f)
+            {
+                sb.Append(" max_scale=").Append(F(note.MaxScale));
+            }
+
+            if (Math.Abs(note.Scale - 1f) > 0.00001f)
+            {
+                sb.Append(" scale=").Append(F(note.Scale));
+            }
+
+            if (note.Kind == NoteKind.Splitter)
+            {
+                if (note.HasSplitScale)
+                {
+                    sb.Append(" split_scale=").Append(F(note.SplitScale));
+                }
+
+                if (note.SplitSprite.Length > 0)
+                {
+                    sb.Append(" split_sprite=").Append(note.SplitSprite);
+                }
+
+                if (note.HasSplitColor)
+                {
+                    sb.Append(" split_color=").Append(note.SplitColorValue.ToHtml(false));
+                }
             }
 
             if (note.Kind is NoteKind.Laser or NoteKind.Sweep or NoteKind.Curve)

@@ -109,6 +109,7 @@ public partial class GameRoot : Node2D
     // plays a library pattern on a loop for one minute so it can be previewed.
     private const float RoomDuration = 60f;
     private bool _patternRoomMode;
+    private bool _roomPaused;
     private int _framePhase;
     private PatternRoom? _patternRoom;
     private Chart? _roomChart;
@@ -130,6 +131,10 @@ public partial class GameRoot : Node2D
     public int RoomDrumPlaysForTest => _roomDrumPlays;
     public int RoomEntryCountForTest => _patternRoom?.EntryCount ?? 0;
     public int RoomBossModeForTest => _roomBossMode;
+    public bool RoomPausedForTest => _roomPaused;
+
+    /// <summary>True while the Pattern Test Room is the active mode.</summary>
+    public bool IsPatternRoomMode => _patternRoomMode;
 
     /// <summary>Where music-driven patterns are emitted from (the "conductor" fairy).</summary>
     public Cx ConductorPos
@@ -356,6 +361,11 @@ public partial class GameRoot : Node2D
             CallDeferred(nameof(RunLibraryTest));
         }
 
+        if (OS.GetEnvironment("SOB_GENTEST") == "1")
+        {
+            CallDeferred(nameof(RunGeneratorTest));
+        }
+
         if (OS.GetEnvironment("SOB_ROOMTEST") == "1")
         {
             CallDeferred(nameof(RunRoomTest));
@@ -385,10 +395,34 @@ public partial class GameRoot : Node2D
         }
     }
 
+    /// <summary>H toggles the hitbox overlay in the Pattern Test Room only.</summary>
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (_patternRoomMode && @event is InputEventKey key && key.Pressed && !key.Echo && key.Keycode == Key.H)
+        {
+            HitboxOverlay.Toggle();
+            _patternRoom?.SyncHitboxToggle();
+            GetViewport()?.SetInputAsHandled();
+        }
+    }
+
+    /// <summary>Pauses/resumes the Pattern Test Room preview without clearing bullets.</summary>
+    public void TogglePatternRoomPause()
+    {
+        if (!_patternRoomMode)
+        {
+            return;
+        }
+
+        _roomPaused = !_roomPaused;
+        Player.Frozen = _roomPaused;
+        _patternRoom?.UpdateTimer(_roomTime, RoomDuration, _roomPaused);
+    }
+
     /// <summary>Builds a 60-second loop of one library pattern for the test room.</summary>
     public void PreviewPattern(PatternLibraryEntry entry, Color c1, Color c2, Color c3)
     {
-        PreviewPattern(entry, c1, c2, c3, 120f, 0, PatternRoomBossModes.Patrol);
+        PreviewPattern(entry, ColoursWithOverrides(entry, c1, c2, c3), 120f, 0, PatternRoomBossModes.Patrol);
     }
 
     /// <summary>
@@ -397,6 +431,23 @@ public partial class GameRoot : Node2D
     /// patterns) and boss movement mode (default patrol or static).
     /// </summary>
     public void PreviewPattern(PatternLibraryEntry entry, Color c1, Color c2, Color c3,
+        float bpm, int drumBeat, int bossMode = PatternRoomBossModes.Patrol)
+    {
+        PreviewPattern(entry, ColoursWithOverrides(entry, c1, c2, c3), bpm, drumBeat, bossMode);
+    }
+
+    private static Color[] ColoursWithOverrides(PatternLibraryEntry entry,
+        Color c1, Color c2, Color c3)
+    {
+        var colours = (Color[])entry.Colors.Clone();
+        colours[0] = c1;
+        colours[1] = c2;
+        colours[2] = c3;
+        return colours;
+    }
+
+    /// <summary>Preview overload used by the Pattern Test Room with all colour slots.</summary>
+    public void PreviewPattern(PatternLibraryEntry entry, Color[] colours,
         float bpm, int drumBeat, int bossMode = PatternRoomBossModes.Patrol)
     {
         if (!_patternRoomMode)
@@ -415,7 +466,7 @@ public partial class GameRoot : Node2D
             Bpm = bpm,
         };
         var pattern = new ChartScript.Pattern { Name = entry.Name };
-        pattern.Lines.AddRange(entry.RenderLines(c1, c2, c3));
+        pattern.Lines.AddRange(entry.RenderLines(colours));
 
         foreach ((string key, string value) in entry.Defaults)
         {
@@ -448,6 +499,8 @@ public partial class GameRoot : Node2D
 
         _roomChart = chart;
         _roomTime = 0f;
+        _roomPaused = false;
+        Player.Frozen = false;
         _roomBpm = bpm;
         _roomDrumBeat = drumBeat;
         _roomDrumCount = drumEvents.Count;
@@ -513,10 +566,19 @@ public partial class GameRoot : Node2D
     {
         if (_roomChart == null)
         {
-            _patternRoom?.UpdateTimer(0f, RoomDuration);
+            _patternRoom?.UpdateTimer(0f, RoomDuration, _roomPaused);
             return;
         }
 
+        if (_roomPaused)
+        {
+            Player.Frozen = true;
+            _patternRoom?.UpdateTimer(_roomTime, RoomDuration, true);
+            TryCapture();
+            return;
+        }
+
+        Player.Frozen = false;
         AdvanceClock();
         Bullets.Frame = Frame;
         Player.Frame = Frame;
@@ -571,7 +633,7 @@ public partial class GameRoot : Node2D
         Bullets.Update(Player, Enemies.Enemies, OnBulletGraze, collidePlayer: takeHits);
         Fx.Update(delta);
         UpdateBomb();
-        _patternRoom?.UpdateTimer(_roomTime, RoomDuration);
+        _patternRoom?.UpdateTimer(_roomTime, RoomDuration, _roomPaused);
         TryCapture();
     }
 
@@ -1278,14 +1340,181 @@ public partial class GameRoot : Node2D
             hitsOk = offByDefault && invulnerableByDefault && pendingWhenOn && tookHit && offAgain;
         }
 
+        // Hitbox overlay toggle: off by default; toggling shows/hides the debug node.
+        bool hitboxesOk = false;
+
+        if (room != null)
+        {
+            bool offByDefault = !room.HitboxesEnabled;
+            room.SetHitboxesForTest(true);
+            await Frames(2);
+            bool shown = room.HitboxesEnabled && HitboxOverlay.Enabled
+                         && HitboxOverlay.Instance != null && HitboxOverlay.Instance.Visible;
+            room.SetHitboxesForTest(false);
+            await Frames(2);
+            bool hidden = !room.HitboxesEnabled && !HitboxOverlay.Enabled
+                          && (HitboxOverlay.Instance == null || !HitboxOverlay.Instance.Visible);
+            hitboxesOk = offByDefault && shown && hidden;
+        }
+
+        // Pattern Test Room pause: freezing must hold the room clock and resume cleanly.
+        bool pauseOk = false;
+
+        if (room != null)
+        {
+            room.TogglePauseForTest();
+            await Frames(2);
+            float pausedA = RoomTimeForTest;
+            await Frames(12);
+            float pausedB = RoomTimeForTest;
+            bool holds = RoomPausedForTest && Math.Abs(pausedB - pausedA) < 0.001f;
+            room.TogglePauseForTest();
+            await Frames(12);
+            bool resumes = !RoomPausedForTest && RoomTimeForTest > pausedB + 0.05f;
+            pauseOk = holds && resumes;
+        }
+
         GD.Print($"ROOMTEST first={first} notes={firstNotes} running={running} time={time1:0.00} " +
                  $"entries={RoomEntryCountForTest} second={second} secondNotes={secondNotes} " +
                  $"afterColour={secondAfter} time2={time2:0.00} noFocus={noFocus} arrowStays={arrowStays} " +
                  $"bpm={bpmBefore}->{RoomBpmForTest} drums={drumsBefore}->{RoomDrumCountForTest} " +
-                 $"noDrumsDefault={defaultNoDrums} hits={hitsOk} bossModes={bossModesOk} filePicker={filePickerOk} " +
+                 $"noDrumsDefault={defaultNoDrums} hits={hitsOk} hitboxes={hitboxesOk} pause={pauseOk} bossModes={bossModesOk} filePicker={filePickerOk} " +
                  $"drumPlays={RoomDrumPlaysForTest} timing={timingChanged} reload={reloadOk} " +
-                 $"ok={second == "void_phase07_top_rain_and_walls" && secondNotes > 0 && timingChanged && reloadOk && defaultNoDrums && hitsOk && bossModesOk && filePickerOk}");
+                 $"ok={second == "void_phase07_top_rain_and_walls" && secondNotes > 0 && timingChanged && reloadOk && defaultNoDrums && hitsOk && hitboxesOk && pauseOk && bossModesOk && filePickerOk}");
         GD.Print("ROOMTEST done");
+    }
+
+    /// <summary>
+    /// Scripted generator check (<c>SOB_GENTEST=1</c>): builds a synthetic song with
+    /// every section mood, lyrics and accents, generates a pattern-driven chart,
+    /// round-trips it through chart text, and checks every note is owned by a block.
+    /// </summary>
+    private async void RunGeneratorTest()
+    {
+        await Frames(2);
+
+        const float duration = 120f;
+        const float bpm = 120f;
+        var beatTimes = new List<float>();
+        var rms = new float[7200];
+        var centroid = new float[7200];
+        var barIntensity = new float[260];
+        var events = new List<MusicEvent>();
+
+        for (int i = 0; i < rms.Length; i++)
+        {
+            rms[i] = 0.45f + 0.25f * MathF.Sin(i * 0.013f);
+            centroid[i] = 900f + 300f * MathF.Sin(i * 0.007f);
+        }
+
+        for (int i = 0; i < barIntensity.Length; i++)
+        {
+            barIntensity[i] = 0.35f + 0.55f * MathF.Abs(MathF.Sin(i * 0.17f));
+        }
+
+        for (float t = 0.5f; t < duration; t += 0.5f)
+        {
+            beatTimes.Add(t);
+            float cycle = t % 2f;
+            DrumKind kind = cycle < 0.5f ? DrumKind.Kick : cycle < 1.5f ? DrumKind.Snare : DrumKind.Hat;
+            events.Add(new MusicEvent(t, 0.65f + 0.25f * MathF.Sin(t), kind, (int)(t / 0.5f) % 4, 60f));
+            if ((int)(t * 2) % 4 == 1)
+            {
+                events.Add(new MusicEvent(t + 0.23f, 0.55f, DrumKind.Other, -1, 64f));
+            }
+        }
+
+        var moods = new[] { "pulse", "spiral", "weave", "wall", "needle", "pulse", "spiral" };
+        var sections = new SongSection[moods.Length];
+
+        for (int i = 0; i < sections.Length; i++)
+        {
+            float start = i * (duration / sections.Length);
+            float end = (i + 1) * (duration / sections.Length);
+            sections[i] = new SongSection
+            {
+                Start = start,
+                End = end,
+                Mood = moods[i],
+                Energy = 0.25f + 0.65f * (i / (float)(sections.Length - 1)),
+                Index = i,
+            };
+        }
+
+        var chroma = new float[12];
+        chroma[1] = 0.8f;
+        chroma[8] = 0.5f;
+
+        var song = new SongAnalysis
+        {
+            SongName = "gentest",
+            FrameRate = 60,
+            Duration = duration,
+            Bpm = bpm,
+            BeatsPerBar = 4,
+            BeatTimes = beatTimes.ToArray(),
+            Rms = rms,
+            Centroid = centroid,
+            BarIntensity = barIntensity,
+            Events = events.ToArray(),
+            Chroma = chroma,
+            KeyName = "C",
+            KickCount = events.FindAll(e => e.Kind == DrumKind.Kick).Count,
+            SnareCount = events.FindAll(e => e.Kind == DrumKind.Snare).Count,
+            HatCount = events.FindAll(e => e.Kind == DrumKind.Hat).Count,
+            Sections = sections,
+            Entrances = new[]
+            {
+                new InstrumentEntrance(12f, 2),
+                new InstrumentEntrance(53f, 4),
+            },
+            LayerChanges = new[]
+            {
+                new LayerChange(31f, 2200f, 2.4f),
+                new LayerChange(74f, 180f, 1.6f),
+            },
+            Genre = "test",
+        };
+
+        var lyrics = new List<LyricLine>
+        {
+            new() { Time = 2.5f, Text = "first line", Sentiment = 0.6f },
+            new() { Time = 18.0f, Text = "a much longer colder line with a sour mood", Sentiment = -0.7f },
+            new() { Time = 40.0f, Text = "third line", Sentiment = 0.1f },
+            new() { Time = 80.0f, Text = "fourth line over the wall section", Sentiment = -0.2f },
+        };
+
+        Chart chart = ChartGenerator.Generate(song, "TestData/gentest.mp3", lyrics);
+        string text = chart.Serialise();
+        Chart reloaded = Chart.Parse(text, chart.Name);
+
+        int same = 0;
+
+        for (int i = 0; i < Math.Min(chart.Notes.Count, reloaded.Notes.Count); i++)
+        {
+            ChartNote a = chart.Notes[i];
+            ChartNote b = reloaded.Notes[i];
+
+            if (Math.Abs(a.Time - b.Time) < 0.0005f && a.Kind == b.Kind
+                && a.Count == b.Count && Math.Abs(a.Speed - b.Speed) < 0.002f
+                && a.Proto == b.Proto)
+            {
+                same++;
+            }
+        }
+
+        bool allOwned = chart.Notes.Count > 0 && chart.Notes.TrueForAll(n => n.Block.Length > 0);
+        bool hasPatterns = chart.Patterns.Count >= sections.Length * 2;
+        bool hasBlocks = chart.Blocks.Count >= sections.Length * 2;
+        bool textPatterns = text.Contains("pattern auto_s0_", StringComparison.Ordinal)
+                            && text.Contains("block ", StringComparison.Ordinal);
+        bool ok = allOwned && hasPatterns && hasBlocks && textPatterns
+                  && reloaded.Notes.Count == chart.Notes.Count && same == chart.Notes.Count;
+
+        GD.Print($"GENTEST patterns={chart.Patterns.Count} blocks={chart.Blocks.Count} " +
+                 $"notes={chart.Notes.Count} reloaded={reloaded.Notes.Count} same={same} " +
+                 $"owned={allOwned} chars={text.Length} ok={ok}");
+        GD.Print("GENTEST done");
     }
 
     /// <summary>
@@ -1311,10 +1540,10 @@ public partial class GameRoot : Node2D
 
             if (entry.Lines.Exists(l => l.Contains("{color1}", StringComparison.Ordinal)))
             {
-                int color1Lines = rendered.FindAll(l => l.Contains("{color", StringComparison.Ordinal)
-                                                         && !l.Contains("{color4", StringComparison.Ordinal)).Count;
+                bool unresolved = rendered.Exists(l =>
+                    System.Text.RegularExpressions.Regex.IsMatch(l, @"\{color\d+\}"));
                 coloursOk &= rendered.Exists(l => l.Contains("#112233", StringComparison.OrdinalIgnoreCase))
-                             && color1Lines == 0;
+                             && !unresolved;
             }
 
             var chart = new Chart { Name = entry.Name };

@@ -23,32 +23,29 @@ public enum NoteKind
     /// <summary>Slow bullets that steer towards the player for a while.</summary>
     Homing = 3,
 
-    /// <summary>Curling arms that draw a flower shape.</summary>
-    Bloom = 4,
-
     /// <summary>Bullets spread evenly over a fan and slowly curving.</summary>
-    Spiral = 5,
+    Spiral = 4,
 
     /// <summary>A straight beam.</summary>
-    Laser = 6,
+    Laser = 5,
 
     /// <summary>A beam that rotates as it fires.</summary>
-    Sweep = 7,
+    Sweep = 6,
 
     /// <summary>A beam that bends into an arc.</summary>
-    Curve = 8,
+    Curve = 7,
 
     /// <summary>Bullets that burst into a small ring when they expire.</summary>
-    Splitter = 9,
+    Splitter = 8,
 
     /// <summary>Bullets that snake sideways while travelling.</summary>
-    Waver = 10,
+    Waver = 9,
 
     /// <summary>Bullets that bounce off the playfield edges.</summary>
-    Bouncer = 11,
+    Bouncer = 10,
 
     /// <summary>Bullets that grow while they fly.</summary>
-    Grower = 12,
+    Grower = 11,
 }
 
 /// <summary>
@@ -123,11 +120,34 @@ public sealed class ChartNote
     /// <summary>Sprite name; see <see cref="BulletProto.ByName"/>.</summary>
     public string Proto = "ball";
 
-    /// <summary>Per-frame velocity rotation (radians) for <see cref="NoteKind.Bloom"/>.</summary>
+    /// <summary>Visual/collision scale multiplier for spawned bullets (default 1).</summary>
+    public float Scale = 1f;
+
+    /// <summary>Optional scale multiplier for the pieces spawned by a <see cref="NoteKind.Splitter"/>.</summary>
+    public bool HasSplitScale;
+    public float SplitScale = 1f;
+
+    /// <summary>Optional sprite override for the pieces spawned by a <see cref="NoteKind.Splitter"/>.</summary>
+    public string SplitSprite = string.Empty;
+
+    /// <summary>Optional colour override for the pieces spawned by a <see cref="NoteKind.Splitter"/>.</summary>
+    public bool HasSplitColor;
+    public Color SplitColorValue = Palette.Pink;
+
+    /// <summary>Shape parameter for curving, wavering and legacy grower notes.</summary>
     public float Curve;
 
     /// <summary>Radians per frame a homing note may turn.</summary>
     public float Turn = 0.035f;
+
+    /// <summary>
+    /// Scale gained per second by a <see cref="NoteKind.Grower"/> (negative = unset,
+    /// which keeps the legacy default/curve behaviour).
+    /// </summary>
+    public float Growth = -1f;
+
+    /// <summary>Upper scale multiplier for a <see cref="NoteKind.Grower"/> (default 2.6x).</summary>
+    public float MaxScale = 2.6f;
 
     /// <summary>Half-width of a laser beam.</summary>
     public float Width = 9f;
@@ -169,7 +189,6 @@ public sealed class ChartNote
         "fan" => NoteKind.Fan,
         "stream" => NoteKind.Stream,
         "homing" => NoteKind.Homing,
-        "bloom" => NoteKind.Bloom,
         "spiral" => NoteKind.Spiral,
         "laser" => NoteKind.Laser,
         "sweep" => NoteKind.Sweep,
@@ -306,7 +325,7 @@ public sealed class Chart
 
     /// <summary>
     /// Stable sort by time. Stability matters: notes that share a timestamp (a kick
-    /// and a downbeat bloom, say) must keep their order across a save/load cycle.
+    /// and a downbeat ring, say) must keep their order across a save/load cycle.
     /// </summary>
     public void Sort()
     {

@@ -1,0 +1,191 @@
+# Variations of common library families.
+# `family:` groups related patterns so the chart generator can keep the same
+# musical idea while rotating through different shapes and drum-triggered accents.
+
+pattern full_width_slow_rain_curtain
+colors:#9fd0ff,#b7e3ff,#ff7fd2,#ffe04a
+family:full_width_slow_rain
+tags:common,variation,calm,rain,drums
+desc:"Slow rain variation: falling crystal/wave curtains sweep the full width, with kick pulses, snare fans and hat droplets."
+start:
+  a=99
+default:
+  shot(boss, 0, form=ring, count=10, speed=1.5, sprite=wave, color={color1})
+  shot(boss, 0, form=fan, count=5, spread=140, speed=1.2, sprite=crystal, color={color2})
+  sleep 1.0
+default2:
+  shot(boss, 0, x=rand(0.0, 1.0), y=0.01, speed=rand(1.4, 2.2), sprite=crystal, color={color2})
+  sleep 0.06
+default2:
+  shot(boss, 0, x=rand(0.0, 1.0), y=0.01, speed=rand(1.0, 1.8), scale=1.5, sprite=wave, color={color1})
+  sleep 0.11
+kick:
+  shot(boss, a, form=ring, count=4, speed=1.3, sprite=bigball, color={color1})
+  a+=13.1
+snare:
+  shot(boss, a, x=rand(0.15, 0.85), y=0.02, form=fan, count=3, spread=40, speed=2.0, sprite=droplet, color={color2})
+  a+=7.3
+hat:
+  shot(boss, a, x=rand(0.0, 1.0), y=0.01, speed=rand(1.2, 2.0), sprite=droplet, color={color3})
+  a+=23.1
+end
+
+pattern full_width_slow_rain_lantern
+colors:#9fd0ff,#ffe04a,#ff7fd2,#b7e3ff
+family:full_width_slow_rain
+tags:common,variation,calm,rain,drums
+desc:"Slow rain variation: drifting lantern orbs and gently curved crystal trails cross the field, with kick orbs, snare fans and hat sparks."
+start:
+  a=99
+default:
+  shot(boss, 0, form=ring, count=10, speed=1.2, sprite=bigball, color={color2})
+  shot_aimed(boss, player, offset=20 + sin(time / 2) * 14, speed=1.8, sprite=droplet, color={color1})
+  shot_aimed(boss, player, offset=-20 - sin(time / 2) * 14, speed=1.8, sprite=droplet, color={color1})
+  sleep 1.8
+default2:
+  shot(boss, 0, x=rand(0.05, 0.95), y=0.02, speed=rand(1.0, 1.8), sprite=crystal, color={color3}, motion=motion(move(0.25), curve(rand(-25, 25), 1.4, 0.85), move()))
+  shot(boss, 0, x=rand(0.05, 0.95), y=0.02, speed=rand(0.9, 1.5), sprite=crystal, color={color4}, motion=motion(move(0.25), curve(rand(-25, 25), 1.4, 0.85), move()))
+  sleep 0.12
+default3:
+  shot(boss, 0, x=rand(0.0, 1.0), y=0.01, speed=rand(0.9, 1.5), sprite=bigball, color={color2}, motion=motion(move(0.4), speed(0.35, 0.9), move()))
+  sleep 0.65
+kick:
+  shot(boss, a, form=ring, count=5, speed=1.1, sprite=bigball, color={color1})
+  a+=7.1
+snare:
+  shot(boss, a, x=rand(0.1, 0.9), y=0.03, form=fan, count=4, spread=50, speed=1.7, sprite=crystal, color={color3})
+  a+=9.1
+hat:
+  shot(boss, a, x=rand(0.0, 1.0), y=0.01, speed=rand(1.2, 2.0), sprite=droplet, color={color1})
+  a+=5.1
+end
+
+pattern full_width_slow_rain_petals
+colors:#9fd0ff,#b7e3ff,#ff7fd2,#d45087
+family:full_width_slow_rain
+tags:common,variation,calm,rain,drums
+desc:"Slow rain variation: splitter seeds drift down from random top positions and burst into slow droplet rings, with kick, snare and hat accents."
+start:
+  a=99
+default:
+  shot(boss, 0, form=ring, count=14, speed=1.5, sprite=wave, color={color1})
+  sleep 2.6
+default2:
+  shot(boss, rand(-10, 10), x=rand(0.04, 0.96), y=0.02, speed=rand(1.0, 1.6), sprite=diamond, color={color2}, form=splitter, count=8, life=170+rand(0, 40), scale=1.7, split_scale=1.0, split_sprite=droplet, split_color={color3})
+  sleep 0.15
+default3:
+  shot(boss, 0, x=rand(0.0, 1.0), y=0.01, speed=rand(1.2, 2.0), sprite=droplet, color={color1})
+  shot(boss, 0, x=rand(0.0, 1.0), y=0.01, speed=rand(0.9, 1.6), sprite=rice, color={color2})
+  sleep 0.28
+kick:
+  shot(boss, a, x=rand(0.25, 0.75), y=0.03, form=ring, count=5, speed=1.5, sprite=crystal, color={color3})
+  a+=7.1
+snare:
+  shot(boss, a, x=rand(0.1, 0.9), y=0.03, form=fan, count=3, spread=35, speed=1.8, sprite=droplet, color={color1})
+  a+=11.1
+hat:
+  shot(boss, a, x=rand(0.0, 1.0), y=0.01, speed=rand(1.3, 2.1), sprite=rice, color={color2})
+  a+=5.1
+end
+
+pattern rising_spiral_ring
+colors:#9ad7ff,#ffb86c,#ff7fd2,#d45087
+family:rising_spiral
+tags:common,variation,spiral,rings,drums
+desc:"Rising Spiral ring variation: rotating rings from the boss with a counter-turning spiral, plus kick rings, snare fans and hat sparks."
+start:
+  a = 0
+  b = 0
+  c = 0
+default:
+  shot(boss, a, form=ring, count=14, speed=2.5, sprite=ball, color={color1})
+  shot(boss, a + 180, form=ring, count=7, speed=2.0, sprite=rice, color={color2})
+  a += 7.5
+  sleep 0.34
+default2:
+  shot(boss, b, speed=2.8, sprite=bigball, color={color1})
+  shot(boss, b + 180, speed=2.8, sprite=bigball, color={color3})
+  b -= 10.6
+  sleep 0.16
+kick:
+  shot(boss, c, form=ring, count=30, speed=3.0, sprite=crystal, color={color3})
+  c += 7.5
+snare:
+  shot(boss, c + 36, form=fan, count=8, spread=50, speed=2.6, sprite=rice, color={color2})
+  shot(boss, c + 216, form=fan, count=8, spread=50, speed=2.6, sprite=rice, color={color2})
+  c += 4.5
+hat:
+  shot(boss, c, form=fan, count=1, spread=120, speed=3.2, sprite=plainball, color={color2})
+  shot(boss, c+180, form=fan, count=1, spread=120, speed=3.2, sprite=plainball, color={color2})
+  c += 3.5
+end
+
+pattern rising_spiral_top_rings
+colors:#9ad7ff,#ffb86c,#ff7fd2,#d45087
+family:rising_spiral
+tags:common,variation,spiral,rings,drums
+desc:"Rising Spiral top-ring variation: spiral arms from the boss while rotating rings drop in from random positions across the top of the screen, with drum accents."
+start:
+  a = -90
+  c = 0
+  d = 0
+default:
+  shot(boss, a, speed=2.6, sprite=bigball, color={color1})
+  shot(boss, a + 120, speed=2.6, sprite=ball, color={color2})
+  shot(boss, a + 240, speed=2.6, sprite=ball, color={color2})
+  a += 9.5
+  sleep 0.085
+default2:
+  shot(boss, c, x=rand(0.08, 0.92), y=rand(0.02, 0.18), form=ring, count=16, speed=1.9, sprite=crystal, color={color3})
+  c += 11.25
+  sleep 1.1
+default3:
+  shot(boss, c, x=rand(0.12, 0.88), y=rand(0.04, 0.24), form=ring, count=10, speed=1.4, sprite=rice, color={color2})
+  sleep 0.6
+kick:
+  shot(boss, d, x=rand(0.2, 0.8), y=0.08, form=ring, count=5, speed=1.7, sprite=ball, color={color3})
+  d+=3
+snare:
+  z = rand(0.1, 0.9)
+  shot(boss, d, x=z, y=0.08, form=fan, count=4, spread=125, speed=2.1, sprite=rice, color={color1})
+  shot(boss, d+180, x=z, y=0.08, form=fan, count=4, spread=125, speed=2.1, sprite=rice, color={color1})
+  d+=7
+hat:
+  shot(boss, d, x=rand(0.02, 0.98), y=0.01, speed=rand(1.5, 2.4), sprite=droplet, color={color2})
+  d+=13
+end
+
+pattern rising_spiral_lattice
+colors:#9ad7ff,#ffb86c,#ff7fd2,#d45087
+family:rising_spiral
+tags:common,variation,spiral,curve,drums
+desc:"Rising Spiral lattice variation: alternating curved arms and counter-rotating big orbs from the boss, with kick rings, snare fans and hat sparks."
+start:
+  a = -90
+  b = 90
+default:
+  shot(boss, a, speed=2.5, sprite=bigball, color={color1})
+  shot(boss, a + 180, speed=2.5, sprite=bigball, color={color1})
+  shot(boss, a + 60, speed=2.2, sprite=ball, color={color2}, motion=motion(move(0.15), curve(45, 0.9, 0.85), move()))
+  shot(boss, a + 240, speed=2.2, sprite=ball, color={color2}, motion=motion(move(0.15), curve(-45, 0.9, 0.85), move()))
+  a += 9.5
+  sleep 0.07
+default2:
+  shot(boss, b, speed=3.0, sprite=rice, scale=1.5, color={color3})
+  shot(boss, b + 90, speed=3.0, sprite=rice, scale=1.5, color={color4})
+  shot(boss, b + 180, speed=3.0, sprite=rice, scale=1.5, color={color3})
+  shot(boss, b + 270, speed=3.0, sprite=rice, scale=1.5, color={color4})
+  b -= 7.5
+  sleep 0.09
+default3:
+  shot(boss, b, speed=2.8, sprite=plainball, color={color5})
+  shot(boss, b + 180, speed=2.8, sprite=plainball, color={color5})
+  b -= 7.5
+  sleep 0.06
+kick:
+  shot(boss, a, form=ring, count=6, speed=2.2, scale=1.5, sprite=crystal, color={color3})
+snare:
+  shot(boss, a + 45, form=fan, count=4, spread=40, speed=2.6, sprite=ball, color={color4})
+hat:
+  shot(boss, a + 90, speed=3.2, sprite=plainball, color={color2})
+end

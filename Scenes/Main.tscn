@@ -1,4 +1,4 @@
-[gd_scene load_steps=15 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://Scripts/Game/GameRoot.cs" id="1_game"]
 
@@ -27,6 +27,8 @@
 [ext_resource type="Script" path="res://Scripts/UI/DeathScreen.cs" id="13_death"]
 
 [ext_resource type="Script" path="res://Scripts/UI/PatternRoom.cs" id="14_patternroom"]
+
+[ext_resource type="Script" path="res://Scripts/Game/HitboxOverlay.cs" id="15_hitboxes"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_editor"]
 bg_color = Color(0.02, 0.03, 0.06, 0.9)
@@ -578,7 +580,7 @@ text = "00s / 60s"
 offset_left = 532.0
 offset_top = 368.0
 offset_right = 792.0
-offset_bottom = 450.0
+offset_bottom = 438.0
 mouse_filter = 2
 theme_override_colors/font_color = Color(0.68, 0.8, 0.92, 1)
 theme_override_font_sizes/font_size = 10
@@ -586,75 +588,129 @@ autowrap_mode = 2
 
 [node name="ColorLabel" type="Label" parent="PatternRoom"]
 offset_left = 532.0
-offset_top = 452.0
+offset_top = 440.0
 offset_right = 792.0
-offset_bottom = 466.0
+offset_bottom = 452.0
 mouse_filter = 2
 theme_override_colors/font_color = Color(0.55, 0.65, 0.78, 1)
 theme_override_font_sizes/font_size = 9
-text = "COLOURS (click to tweak)"
+text = "COLOURS 1-8 (click to tweak)"
 
 [node name="Color1" type="ColorPickerButton" parent="PatternRoom"]
 focus_mode = 0
 offset_left = 530.0
-offset_top = 468.0
-offset_right = 612.0
-offset_bottom = 500.0
-theme_override_font_sizes/font_size = 10
+offset_top = 454.0
+offset_right = 592.0
+offset_bottom = 476.0
+theme_override_font_sizes/font_size = 9
 text = "1"
 
 [node name="Color2" type="ColorPickerButton" parent="PatternRoom"]
 focus_mode = 0
-offset_left = 620.0
-offset_top = 468.0
-offset_right = 702.0
-offset_bottom = 500.0
-theme_override_font_sizes/font_size = 10
+offset_left = 596.0
+offset_top = 454.0
+offset_right = 658.0
+offset_bottom = 476.0
+theme_override_font_sizes/font_size = 9
 text = "2"
 
 [node name="Color3" type="ColorPickerButton" parent="PatternRoom"]
 focus_mode = 0
-offset_left = 710.0
-offset_top = 468.0
-offset_right = 792.0
-offset_bottom = 500.0
-theme_override_font_sizes/font_size = 10
+offset_left = 662.0
+offset_top = 454.0
+offset_right = 724.0
+offset_bottom = 476.0
+theme_override_font_sizes/font_size = 9
 text = "3"
+
+[node name="Color4" type="ColorPickerButton" parent="PatternRoom"]
+focus_mode = 0
+offset_left = 728.0
+offset_top = 454.0
+offset_right = 790.0
+offset_bottom = 476.0
+theme_override_font_sizes/font_size = 9
+text = "4"
+
+[node name="Color5" type="ColorPickerButton" parent="PatternRoom"]
+focus_mode = 0
+offset_left = 530.0
+offset_top = 478.0
+offset_right = 592.0
+offset_bottom = 500.0
+theme_override_font_sizes/font_size = 9
+text = "5"
+
+[node name="Color6" type="ColorPickerButton" parent="PatternRoom"]
+focus_mode = 0
+offset_left = 596.0
+offset_top = 478.0
+offset_right = 658.0
+offset_bottom = 500.0
+theme_override_font_sizes/font_size = 9
+text = "6"
+
+[node name="Color7" type="ColorPickerButton" parent="PatternRoom"]
+focus_mode = 0
+offset_left = 662.0
+offset_top = 478.0
+offset_right = 724.0
+offset_bottom = 500.0
+theme_override_font_sizes/font_size = 9
+text = "7"
+
+[node name="Color8" type="ColorPickerButton" parent="PatternRoom"]
+focus_mode = 0
+offset_left = 728.0
+offset_top = 478.0
+offset_right = 790.0
+offset_bottom = 500.0
+theme_override_font_sizes/font_size = 9
+text = "8"
 
 [node name="Hint" type="Label" parent="PatternRoom"]
 offset_left = 532.0
-offset_top = 504.0
+offset_top = 502.0
 offset_right = 792.0
-offset_bottom = 524.0
+offset_bottom = 520.0
 mouse_filter = 2
 theme_override_colors/font_color = Color(0.5, 0.6, 0.74, 1)
-theme_override_font_sizes/font_size = 10
-text = "Arrows move the player.   R replay   ESC menu"
+theme_override_font_sizes/font_size = 9
+text = "Arrows  Space pause  R replay  ESC menu  H hitboxes"
 
 [node name="HitsToggle" type="CheckButton" parent="PatternRoom"]
 focus_mode = 0
 offset_left = 530.0
-offset_top = 526.0
+offset_top = 520.0
 offset_right = 792.0
-offset_bottom = 550.0
+offset_bottom = 542.0
 theme_override_font_sizes/font_size = 10
 text = "Take hits (vulnerable to bullets)"
+
+[node name="HitboxToggle" type="CheckButton" parent="PatternRoom"]
+focus_mode = 0
+offset_left = 530.0
+offset_top = 544.0
+offset_right = 792.0
+offset_bottom = 566.0
+theme_override_font_sizes/font_size = 10
+text = "Show hitboxes (H)"
 
 [node name="Replay" type="Button" parent="PatternRoom"]
 focus_mode = 0
 offset_left = 530.0
-offset_top = 552.0
+offset_top = 570.0
 offset_right = 652.0
-offset_bottom = 586.0
+offset_bottom = 596.0
 theme_override_font_sizes/font_size = 12
 text = "Replay"
 
 [node name="BackButton" type="Button" parent="PatternRoom"]
 focus_mode = 0
 offset_left = 660.0
-offset_top = 552.0
+offset_top = 570.0
 offset_right = 792.0
-offset_bottom = 586.0
+offset_bottom = 596.0
 theme_override_font_sizes/font_size = 12
 text = "Back to menu"
 
@@ -746,7 +802,7 @@ offset_top = 62.0
 offset_right = 790.0
 offset_bottom = 84.0
 theme_override_font_sizes/font_size = 11
-item_count = 13
+item_count = 12
 selected = 0
 popup/item_0/text = "ring"
 popup/item_0/id = 0
@@ -756,24 +812,22 @@ popup/item_2/text = "stream"
 popup/item_2/id = 2
 popup/item_3/text = "homing"
 popup/item_3/id = 3
-popup/item_4/text = "bloom"
+popup/item_4/text = "spiral"
 popup/item_4/id = 4
-popup/item_5/text = "spiral"
+popup/item_5/text = "laser"
 popup/item_5/id = 5
-popup/item_6/text = "laser"
+popup/item_6/text = "sweep"
 popup/item_6/id = 6
-popup/item_7/text = "sweep"
+popup/item_7/text = "curve"
 popup/item_7/id = 7
-popup/item_8/text = "curve"
+popup/item_8/text = "splitter"
 popup/item_8/id = 8
-popup/item_9/text = "splitter"
+popup/item_9/text = "waver"
 popup/item_9/id = 9
-popup/item_10/text = "waver"
+popup/item_10/text = "bouncer"
 popup/item_10/id = 10
-popup/item_11/text = "bouncer"
+popup/item_11/text = "grower"
 popup/item_11/id = 11
-popup/item_12/text = "grower"
-popup/item_12/id = 12
 
 [node name="SpriteRow" type="Label" parent="Editor"]
 offset_left = 530.0
@@ -1516,7 +1570,7 @@ theme_override_font_sizes/font_size = 10
 offset_left = 10.0
 offset_top = 298.0
 offset_right = 270.0
-offset_bottom = 362.0
+offset_bottom = 358.0
 mouse_filter = 2
 theme_override_colors/font_color = Color(0.68, 0.8, 0.92, 1)
 theme_override_font_sizes/font_size = 10
@@ -1524,49 +1578,89 @@ autowrap_mode = 2
 
 [node name="LibColorLabel" type="Label" parent="Editor/LibraryPanel"]
 offset_left = 10.0
-offset_top = 366.0
+offset_top = 360.0
 offset_right = 270.0
-offset_bottom = 380.0
+offset_bottom = 374.0
 mouse_filter = 2
 theme_override_colors/font_color = Color(0.55, 0.65, 0.78, 1)
 theme_override_font_sizes/font_size = 9
-text = "COLOURS (click to tweak before adding)"
+text = "COLOURS 1-8 (click to tweak before adding)"
 
 [node name="LibColor1" type="ColorPickerButton" parent="Editor/LibraryPanel"]
 offset_left = 10.0
-offset_top = 384.0
-offset_right = 92.0
-offset_bottom = 416.0
-theme_override_font_sizes/font_size = 10
+offset_top = 378.0
+offset_right = 70.0
+offset_bottom = 400.0
+theme_override_font_sizes/font_size = 9
 text = "1"
 
 [node name="LibColor2" type="ColorPickerButton" parent="Editor/LibraryPanel"]
-offset_left = 99.0
-offset_top = 384.0
-offset_right = 181.0
-offset_bottom = 416.0
-theme_override_font_sizes/font_size = 10
+offset_left = 76.0
+offset_top = 378.0
+offset_right = 136.0
+offset_bottom = 400.0
+theme_override_font_sizes/font_size = 9
 text = "2"
 
 [node name="LibColor3" type="ColorPickerButton" parent="Editor/LibraryPanel"]
-offset_left = 188.0
-offset_top = 384.0
-offset_right = 270.0
-offset_bottom = 416.0
-theme_override_font_sizes/font_size = 10
+offset_left = 142.0
+offset_top = 378.0
+offset_right = 202.0
+offset_bottom = 400.0
+theme_override_font_sizes/font_size = 9
 text = "3"
+
+[node name="LibColor4" type="ColorPickerButton" parent="Editor/LibraryPanel"]
+offset_left = 208.0
+offset_top = 378.0
+offset_right = 268.0
+offset_bottom = 400.0
+theme_override_font_sizes/font_size = 9
+text = "4"
+
+[node name="LibColor5" type="ColorPickerButton" parent="Editor/LibraryPanel"]
+offset_left = 10.0
+offset_top = 404.0
+offset_right = 70.0
+offset_bottom = 426.0
+theme_override_font_sizes/font_size = 9
+text = "5"
+
+[node name="LibColor6" type="ColorPickerButton" parent="Editor/LibraryPanel"]
+offset_left = 76.0
+offset_top = 404.0
+offset_right = 136.0
+offset_bottom = 426.0
+theme_override_font_sizes/font_size = 9
+text = "6"
+
+[node name="LibColor7" type="ColorPickerButton" parent="Editor/LibraryPanel"]
+offset_left = 142.0
+offset_top = 404.0
+offset_right = 202.0
+offset_bottom = 426.0
+theme_override_font_sizes/font_size = 9
+text = "7"
+
+[node name="LibColor8" type="ColorPickerButton" parent="Editor/LibraryPanel"]
+offset_left = 208.0
+offset_top = 404.0
+offset_right = 268.0
+offset_bottom = 426.0
+theme_override_font_sizes/font_size = 9
+text = "8"
 
 [node name="LibAddButton" type="Button" parent="Editor/LibraryPanel"]
 offset_left = 10.0
-offset_top = 424.0
+offset_top = 432.0
 offset_right = 270.0
-offset_bottom = 454.0
+offset_bottom = 460.0
 theme_override_font_sizes/font_size = 11
 text = "Add to chart at play head"
 
 [node name="LibHint" type="Label" parent="Editor/LibraryPanel"]
 offset_left = 10.0
-offset_top = 460.0
+offset_top = 466.0
 offset_right = 270.0
 offset_bottom = 534.0
 mouse_filter = 2
@@ -1808,3 +1902,7 @@ script = ExtResource("6_player")
 
 [node name="Sprite" type="Sprite2D" parent="Playfield/World/Player"]
 z_index = -1
+
+[node name="Hitboxes" type="Node2D" parent="Playfield/World"]
+z_index = 20
+script = ExtResource("15_hitboxes")

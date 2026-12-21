@@ -11,7 +11,7 @@ namespace SoundOfBullets.UI;
 
 /// <summary>
 /// Pattern test room panel: pick a pattern from the common library, tweak its
-/// three colour slots, choose a common drum beat and BPM for drum-triggered
+/// eight colour slots, choose a common drum beat and BPM for drum-triggered
 /// patterns, and watch it run for 60 seconds with controls over the playfield.
 /// Lives in <c>Scenes/Main.tscn</c> under the <c>PatternRoom</c> node.
 /// </summary>
@@ -22,14 +22,13 @@ public partial class PatternRoom : CanvasLayer
 	private OptionButton _filePick = null!;
 	private Label _description = null!;
 	private Label _timer = null!;
-	private ColorPickerButton _color1 = null!;
-	private ColorPickerButton _color2 = null!;
-	private ColorPickerButton _color3 = null!;
+	private readonly ColorPickerButton[] _colours = new ColorPickerButton[PatternLibraryEntry.MaxColors];
 	private HSlider _bpmSlider = null!;
 	private Label _bpmValue = null!;
 	private OptionButton _drumPick = null!;
 	private OptionButton _bossPick = null!;
 	private CheckButton _hitsToggle = null!;
+	private CheckButton _hitboxToggle = null!;
 
 	private readonly List<PatternLibraryEntry> _allEntries = new();
 	private readonly List<string> _files = new();
@@ -37,6 +36,7 @@ public partial class PatternRoom : CanvasLayer
 	private readonly List<PatternLibraryEntry> _entries = new(); // patterns in the selected file
 	private int _selected = -1;
 	private int _lastSecond = -1;
+	private bool _lastPaused;
 	private bool _binding;
 	private bool _bound;
 	private const float WatchInterval = 0.2f;
@@ -81,7 +81,24 @@ public partial class PatternRoom : CanvasLayer
 
 	public bool HitsEnabled => _hitsToggle.ButtonPressed;
 
-	public Color Colour1ForTest => _color1.Color;
+	public bool HitboxesEnabled => _hitboxToggle.ButtonPressed;
+
+	/// <summary>Test hook: toggle the hitbox overlay as if clicking the checkbox.</summary>
+	public void SetHitboxesForTest(bool enabled)
+	{
+		_hitboxToggle.ButtonPressed = enabled;
+		HitboxOverlay.SetEnabled(enabled);
+	}
+
+	/// <summary>Keeps the checkbox in sync when H toggles the overlay globally.</summary>
+	public void SyncHitboxToggle()
+	{
+		_hitboxToggle.SetPressedNoSignal(HitboxOverlay.Enabled);
+	}
+
+	public Color Colour1ForTest => _colours[0].Color;
+
+	public Color ColourForTest(int slot) => _colours[Math.Clamp(slot, 0, _colours.Length - 1)].Color;
 
 	/// <summary>Test hook: pick a named library pattern as if clicked in the list.</summary>
 	public void SelectPatternForTest(string name)
@@ -109,13 +126,16 @@ public partial class PatternRoom : CanvasLayer
 		}
 	}
 
-	/// <summary>Test hook: change the three colour slots via the pickers.</summary>
-	public void SetColoursForTest(Color c1, Color c2, Color c3)
+	/// <summary>Test hook: change colour slots via the pickers (extra slots keep their values).</summary>
+	public void SetColoursForTest(params Color[] colours)
 	{
 		_binding = true;
-		_color1.Color = c1;
-		_color2.Color = c2;
-		_color3.Color = c3;
+
+		for (int i = 0; i < Math.Min(colours.Length, _colours.Length); i++)
+		{
+			_colours[i].Color = colours[i];
+		}
+
 		_binding = false;
 		OnColoursChanged();
 	}
@@ -153,14 +173,18 @@ public partial class PatternRoom : CanvasLayer
 		_filePick = GetNode<OptionButton>("FilePick");
 		_description = GetNode<Label>("Description");
 		_timer = GetNode<Label>("Timer");
-		_color1 = GetNode<ColorPickerButton>("Color1");
-		_color2 = GetNode<ColorPickerButton>("Color2");
-		_color3 = GetNode<ColorPickerButton>("Color3");
+		for (int i = 0; i < _colours.Length; i++)
+		{
+			_colours[i] = GetNode<ColorPickerButton>($"Color{i + 1}");
+		}
+
 		_bpmSlider = GetNode<HSlider>("BpmSlider");
 		_bpmValue = GetNode<Label>("BpmValue");
 		_drumPick = GetNode<OptionButton>("DrumPick");
 		_bossPick = GetNode<OptionButton>("BossPick");
 		_hitsToggle = GetNode<CheckButton>("HitsToggle");
+		_hitboxToggle = GetNode<CheckButton>("HitboxToggle");
+		_hitboxToggle.ButtonPressed = HitboxOverlay.Enabled;
 
 		foreach (PatternRoomDrums.Beat beat in PatternRoomDrums.Beats)
 		{
@@ -205,13 +229,16 @@ public partial class PatternRoom : CanvasLayer
 
 		_list.ItemSelected += OnItemSelected;
 		_filePick.ItemSelected += OnFileSelected;
-		_color1.ColorChanged += _ => OnColoursChanged();
-		_color2.ColorChanged += _ => OnColoursChanged();
-		_color3.ColorChanged += _ => OnColoursChanged();
+		foreach (ColorPickerButton picker in _colours)
+		{
+			picker.ColorChanged += _ => OnColoursChanged();
+		}
+
 		_bpmSlider.ValueChanged += OnBpmChanged;
 		_drumPick.ItemSelected += OnDrumBeatSelected;
 		_bossPick.ItemSelected += OnBossModeSelected;
 		_hitsToggle.Toggled += OnHitsToggled;
+		_hitboxToggle.Toggled += OnHitboxToggled;
 		GetNode<Button>("Replay").Pressed += Replay;
 		GetNode<Button>("BackButton").Pressed += BackToMenu;
 		Visible = false;
@@ -267,9 +294,12 @@ public partial class PatternRoom : CanvasLayer
 		string? previousFile = preserveSelection && _filePick.Selected >= 0 && _filePick.Selected < _files.Count
 			? _files[_filePick.Selected]
 			: null;
-		Color previous1 = _color1.Color;
-		Color previous2 = _color2.Color;
-		Color previous3 = _color3.Color;
+		var previousColours = new Color[_colours.Length];
+
+		for (int i = 0; i < _colours.Length; i++)
+		{
+			previousColours[i] = _colours[i].Color;
+		}
 
 		_allEntries.Clear();
 		_allEntries.AddRange(PatternLibrary.LoadAll());
@@ -362,7 +392,7 @@ public partial class PatternRoom : CanvasLayer
 		_binding = true;
 		_filePick.Selected = fileIndex;
 		_binding = false;
-		PopulateFile(fileIndex, wantedName, preserveSelection, previous1, previous2, previous3);
+		PopulateFile(fileIndex, wantedName, preserveSelection, previousColours);
 		_patternStamp = PatternLibrary.ComputeStamp();
 		_watchTimer = 0f;
 	}
@@ -382,7 +412,7 @@ public partial class PatternRoom : CanvasLayer
 
 	/// <summary>Shows only the patterns from one library file in the list.</summary>
 	private void PopulateFile(int fileIndex, string? wantedPatternName,
-		bool preserveColours = false, Color c1 = default, Color c2 = default, Color c3 = default)
+		bool preserveColours = false, Color[]? previousColours = null)
 	{
 		_entries.Clear();
 
@@ -432,7 +462,7 @@ public partial class PatternRoom : CanvasLayer
 		_list.Select(wanted);
 		_selected = wanted;
 		_binding = false;
-		LoadSelectedEntry(preserveColours, c1, c2, c3);
+		LoadSelectedEntry(preserveColours, previousColours);
 	}
 
 	/// <summary>Shows the panel and starts the selected preview.</summary>
@@ -466,8 +496,7 @@ public partial class PatternRoom : CanvasLayer
 		PopulateFile((int)index, null);
 	}
 
-	private void LoadSelectedEntry(bool preserveColours = false, Color c1 = default, Color c2 = default,
-		Color c3 = default)
+	private void LoadSelectedEntry(bool preserveColours = false, Color[]? colours = null)
 	{
 		if (_selected < 0 || _selected >= _entries.Count)
 		{
@@ -477,23 +506,18 @@ public partial class PatternRoom : CanvasLayer
 		PatternLibraryEntry entry = _entries[_selected];
 		_binding = true;
 
-		if (preserveColours)
+		for (int i = 0; i < _colours.Length; i++)
 		{
-			_color1.Color = c1;
-			_color2.Color = c2;
-			_color3.Color = c3;
-		}
-		else
-		{
-			_color1.Color = entry.Colors[0];
-			_color2.Color = entry.Colors[1];
-			_color3.Color = entry.Colors[2];
+			_colours[i].Color = preserveColours && colours != null && i < colours.Length
+				? colours[i]
+				: entry.Colors[i];
 		}
 
 		_binding = false;
 
 		string tags = entry.Tags.Length > 0 ? $"  [{entry.Tags}]" : string.Empty;
-		_description.Text = entry.Description + tags;
+		string family = !string.IsNullOrWhiteSpace(entry.Family) ? $"  <family: {entry.Family}>" : string.Empty;
+		_description.Text = entry.Description + family + tags;
 		Preview();
 	}
 
@@ -538,6 +562,11 @@ public partial class PatternRoom : CanvasLayer
 		_game?.SetPatternRoomHits(enabled);
 	}
 
+	private void OnHitboxToggled(bool enabled)
+	{
+		HitboxOverlay.SetEnabled(enabled);
+	}
+
 	private void Replay()
 	{
 		if (_selected >= 0 && _selected < _entries.Count && _game != null)
@@ -554,22 +583,37 @@ public partial class PatternRoom : CanvasLayer
 		}
 
 		_lastSecond = -1;
-		_game.PreviewPattern(_entries[_selected], _color1.Color, _color2.Color, _color3.Color,
+		_lastPaused = false;
+		var colours = new Color[_colours.Length];
+
+		for (int i = 0; i < _colours.Length; i++)
+		{
+			colours[i] = _colours[i].Color;
+		}
+
+		_game.PreviewPattern(_entries[_selected], colours,
 			(float)_bpmSlider.Value, _drumPick.Selected, _bossPick.Selected);
 	}
 
+	/// <summary>Test hook: toggle pattern Room pause/resume.</summary>
+	public void TogglePauseForTest()
+	{
+		_game?.TogglePatternRoomPause();
+	}
+
 	/// <summary>Called by GameRoot while the room is running.</summary>
-	public void UpdateTimer(float time, float duration)
+	public void UpdateTimer(float time, float duration, bool paused = false)
 	{
 		int second = (int)time;
 
-		if (second == _lastSecond)
+		if (second == _lastSecond && paused == _lastPaused)
 		{
 			return;
 		}
 
 		_lastSecond = second;
-		_timer.Text = $"{second:00}s / {duration:0}s";
+		_lastPaused = paused;
+		_timer.Text = paused ? $"{second:00}s / {duration:0}s  PAUSED" : $"{second:00}s / {duration:0}s";
 	}
 
 	private void BackToMenu()
@@ -595,6 +639,11 @@ public partial class PatternRoom : CanvasLayer
 		else if (key.Keycode == Key.R)
 		{
 			Replay();
+			GetViewport()?.SetInputAsHandled();
+		}
+		else if (key.Keycode is Key.Space or Key.P)
+		{
+			_game?.TogglePatternRoomPause();
 			GetViewport()?.SetInputAsHandled();
 		}
 	}

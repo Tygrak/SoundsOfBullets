@@ -69,10 +69,10 @@ stalling when there is nothing to home in on).
   boss) and every hit you take costs a share of them.
 - Bombs send out an expanding ring that sweeps enemy fire away and protects you
   for two seconds.
-- Each track is split into **sections**, and every section gets its own pattern
-  family, so a chorus does not look like the verse.
+- Each track is split into **sections**, and every section gets its own generated
+  pattern block (plus a texture lane), so a chorus does not look like the verse.
 - Bullets that split, snake, bounce off the walls or grow as they fly.
-- **Lyrics**: timed `.lrc` files drive a vocal layer (a bloom on every sung line,
+- **Lyrics**: timed `.lrc` files drive a vocal layer (a curved crystal ring on every sung line,
   coloured by the line's sentiment). Lyrics load automatically and are fetched from
   LRCLIB when no sidecar exists.
 - Boss characters and sound effects from Taisei's atlas (four bosses, picked per
@@ -323,13 +323,18 @@ are skipped.
    and minor profiles.
 7. **Per-bar intensity** — a blend of loudness, onset density and brightness,
    scaled to the 90th percentile so one loud chorus does not flatten the rest.
-8. **Sections** — bars are described by eight standardised features (five band
-   energies, loudness, brightness, onset density). Novelty is the z-scored
-   distance between consecutive bars; the strongest peaks become boundaries
-   (roughly one per 18 s, at least four bars apart). Each section is then ranked
-   against the others on density, bass, mid, brightness and loudness, and labelled
-   with the pattern family that fits it best — never repeating the previous
-   section's family, so consecutive sections always look different.
+8. **Sections** - bars are described by eight core features (loudness, onset
+   density, kick/snare activity, bass/low/mid/high band energy) plus three
+   lightly weighted texture features (brightness, air band, hi-hat activity).
+   A penalised piecewise-linear change-point fit finds sustained changes, so
+   the section count is data-driven instead of a fixed "one per 18 s" target:
+   gradual builds fit one line and stay together, while real drops,
+   entrances and instrumentation changes earn boundaries. Weak trend kinks are
+   merged away, and each boundary is refined on the frame-level signal so a
+   change in the middle of a bar (drums entering, say) snaps to the onset.
+   Each section is ranked against the others on density, bass, mid, brightness
+   and loudness for its label, and carries its own measured energy, brightness,
+   onset density and flux mix into the chart generator.
 9. **Instrument entrances** — per-band envelopes are smoothed and compared with
    their own quiet level; a band that comes back after 1.5 s of silence is
    reported as an entrance, which becomes an accent ring in the chart.
@@ -355,51 +360,71 @@ change heard "at 53.8 s into the music" sits at 55.2 s in file time.
 
 ### From analysis to a chart (`Scripts/Charts`)
 
-The analysis does not drive the bullets directly. It authors a **chart**: an
-explicit, ordered list of notes (`ChartGenerator`), which a small interpreter
-(`ChartPlayer`) plays back. That indirection is the whole point — the generated
-result is data, so it can be saved, hand-edited, regenerated or changed in the
-editor.
+The analysis does not drive the bullets directly. It authors a **chart** through
+`ChartGenerator`, which `ChartPlayer` plays back. Auto-generated charts reuse the
+actual pattern library (`Patterns/common.sob`, `Patterns/common2.sob`, and user
+`.sob` overrides) as **pattern blocks** instead of expanding thousands of raw
+notes.
 
-Every section is first assigned a **pattern family** from its character:
+For every detected section the generator measures a feature vector:
 
-| Family | What it looks like |
-| --- | --- |
-| `pulse` | rings on the kick, aimed fans on the snare, side streams on the hats |
-| `spiral` | rotating arm bursts, big slow blooms, single spiral ticks |
-| `weave` | everything enters from the left and right edges and crosses |
-| `wall` | few, heavy, slow large bullets; the hats stay mostly silent |
-| `needle` | fast thin rings, narrow aimed fans, rapid thin streams |
+- **energy** - average bar intensity, loudness and the section energy;
+- **brightness** - mean spectral centroid mapped to 0..1;
+- **density** - normalised onset/spectral-flux activity;
+- **onset mix** - shares of kick / snare / hi-hat / melodic flux (logged for
+  diagnostics);
+- **sparseness** - how much of the section is quiet/thin;
+- **key + BPM** - from the whole-track analysis.
 
-**Sparse passages are not authored by a family at all.** Before the family switch,
-each moment is tested with `IsSparse`: loudness below 0.30, or fewer than 2 onsets
-per second in the surrounding ±1.5 s. A guitar intro, a breakdown, the gap before a
-drop all qualify, and there the chart becomes a **melodic chain**: one thin bullet
-per onset, from alternating sides per phrase (a new phrase starts after 0.6 s of
-silence), with the vertical position taken from the onset's dominant pitch
-(`MusicEvent.Midi`, 40–88 mapped into y 0.12–0.52). Successive notes therefore draw
-the melody as a line the player streams along; when the phrase stops, the chain
-stops, and the spiral filler, section flourishes and downbeat accents are all
-suppressed, so a pause really is empty.
+Each library pattern family has a profile on the same axes (energy, brightness,
+density and mood). Selection is the weighted nearest family profile plus a small
+mood prior - not a cyclic rotation. Continuity is deliberate: if the family
+already playing is still within a small margin of the best match for the next
+section, the generator keeps that family instead of switching to a different one.
+A sufficiently large change picks a new best match, so an intro build stays on
+one family and switches when the drums actually enter, while a drop or breakdown
+switches family. There is no forced "never repeat the previous pattern" rule.
 
-Inside a family, the drums still drive the shapes:
+Within the selected family, patterns evolve instead of replaying identically:
 
-| Musical feature | Note kind | Pattern |
-| --- | --- | --- |
-| Kick | `ring` / `spiral` | the family's main burst; count and speed scale with intensity |
-| Snare | `fan` / `bloom` | aimed cone, or a slow flower |
-| Hi-hat | `stream` | fast thin bursts, alternating sides in the edge families |
-| Melodic onset | `homing` | slow steering bullets (every third or fourth onset) |
-| Downbeat | family-specific | double rings, four-way fans, or counter-rotating spirals |
-| Instrument entrance / layer change | `ring` (+ `fan`) | a bright ring in the new band's colour; strong changes get a second shape |
-| Section change | `ring` + `bloom` | a flourish marking the transition |
+- patterns can declare `family:<base-name>`; patterns sharing a family are
+  variations of the same idea (the base pattern itself counts as the family's
+  first member);
+- every use of a family - another section or another chunk of a long section -
+  advances to the next variation, cycling through the whole family;
+- sections longer than about six bars are split into ~6-bar lane-0 chunks so a
+  long groove (like a 48-second inferno section) changes variation while staying
+  in the same musical family;
+- variation order is deterministic: the base pattern first, then variants
+  alphabetically.
 
-`SOB_ANALYZE=1` also prints how much of each track is authored this way
-(`CHART sparse=29.0s/284.5s chains=132 notes=2990`).
+The chosen library pattern is copied as a section variation (`auto_sN_<mood>`)
+with comments listing its source pattern and the measured section features:
 
-A final pass caps the estimated number of bullets alive at once (~260), trimming
-or dropping notes that would overshoot, because slow heavy families stack up
-while fast families thin out.
+- `{color1}` ... `{color8}` are rendered with a palette derived from the song's
+  key and the section's energy/brightness;
+- `sleep` cadences are scaled by the source pattern's density class, section
+  energy, onset density and song BPM;
+- literal `speed=` values are adjusted by energy, brightness and BPM;
+- a section-change flourish, entrance/layer-change accent blocks and lyric
+  curved-ring/ring blocks are added as short pattern blocks.
+
+Generated block layout:
+
+- lane 0: section main family (`auto_sN_<mood>`, then numbered chunks for long
+  sections, each an adapted variation of a library pattern)
+- lane 2: section flourish + entrance/layer-change accent blocks
+- lane 3: lyric curved-ring/ring blocks (`auto_lyric_*`)
+
+`SOB_ANALYZE=1` prints the generated chart summary
+(`CHART patterns=... blocks=... drums=... notes=... sections=...`), and
+`SOB_SCRIPTDEBUG=1` prints the candidate families, whether each section kept or
+switched family, and which variation each chunk selected. Because the saved chart contains `pattern ... end`,
+`block ...` and `drums ...` sections, it can be opened in the editor and
+improved by hand: edit a section's pattern directly in the Patterns panel,
+add/remove blocks on lanes, or press **Regenerate** to rebuild from the audio.
+Existing saved charts are never overwritten unless you explicitly
+regenerate/save.
 
 Every track gets a colour from its dominant pitch class and sprites from its
 brightness, so each song has a consistent visual identity. Playback is driven by
@@ -494,7 +519,7 @@ Commands: `pattern <name> … end`, `at <time> <pattern|form> [fields]`,
 `lyric <time> <text>`, `boss <time> patrol|stay|move <x>,<y> [speed=px]`,
 plus the `title`/`bpm`/`offset`/`beats`/`song`/`generator` header.
 
-Fields: `form` (`ring`, `fan`, `stream`, `homing`, `bloom`, `spiral`, `waver`,
+Fields: `form` (`ring`, `fan`, `stream`, `homing`, `spiral`, `waver`,
 `bouncer`, `grower`, `splitter`), `from=x,y` (normalised to 480x560), `aim=player`,
 `count`, `speed` (px/frame), `angle` and `spread` (bare radians, `deg` suffix
 accepted), `gap` (seconds between stream bullets), `sprite`, `color`, `curve`,
@@ -525,14 +550,14 @@ stationary one, so they have to be dodged by moving.
 `Charts/puke (106_ true speed).chart` is the other full hand-built chart
 (`tools/make_puke_chart.py`, drum onsets in `tools/puke_events.csv`). It runs on
 the measured 117.27 BPM / 0.035 s grid with 66 blocks across 4 lanes: a quiet
-rain/bloom intro, a kick/snare pickup, counter-rotating double pinwheels and
+rain/curved-ring intro, a kick/snare pickup, counter-rotating double pinwheels and
 speed-modulated petal flowers in the choruses (geometry ideas adapted from the
 MIT-licensed Phaser "Bullet Hell Patterns" tutorial and
 BenedictBulletHell.Patterns), a soft-homing + rain verse, wavering "static"
 bullets in the build, staggered ring tunnels, a snare-roll trigger burst on
 "pulling teeth", a twin aimed stream + fast pinwheel + petals in the final hook,
 and a drifting/fading outro. It also uses boss-movement cues to drift the boss
-left/right between sections and a `word_bloom` accent block at every lyric line.
+left/right between sections and a lyric accent block at every line.
 
 Block scripts use a C#-like pattern language (`pattern <name> ... end`):
 
@@ -575,6 +600,10 @@ end
   `size=` (`tiny`/`small`/`medium`/`big`/`large`/`huge`), `sprite=`, `speed=`,
   `form=` (`ring`, `fan`, `stream`, ...), `count=`, `spread=` (degrees), `gap=`
   (seconds), `offset=` (degrees, aimed shots), `curve`, `turn`, `life`, `width`, `warn`,
+  `growth=` (grower scale gained per second; default 0.72),
+  `max_scale=` (grower maximum size multiplier; default 2.6),
+  `scale=` (general sprite/collision scale multiplier; default 1),
+  `split_scale=`/`split_sprite=`/`split_color=` (splitter piece size/sprite/colour; piece scale defaults to the splitter's `scale=`, other pieces default to the splitter's own),
   `bounce=` (bouncers: `all` default, `sides` for left/right walls only, or
   `no_bottom`).
 - **Defaults**: omitting `color=`/`size=`/`sprite=`/`speed=` uses the current
@@ -627,7 +656,7 @@ end
     `factor` speed. `curve(degrees, seconds[, factor])` is the same gradual form.
   - `motion(...)` evaluates immediately per shot, so `move(rand(0.4, 0.6))` gives
     each spawned bullet its own random delay. Motion works with `ring`, `fan`,
-    `stream`, `bloom`, `spiral` and single shots (and runs every 120 Hz physics
+    `stream`, `spiral` and single shots (and runs every 120 Hz physics
     tick, so timed turns/curves stay smooth).
 - Old piperless scripts (`var`/`set`/`shoot key=value ...`/`repeat step=...`/
   `repeat drums=K,S for=len`) are still understood for older chart files.
@@ -766,23 +795,36 @@ default:
 end
 ```
 
-Inside a block, before the script, `colors:` sets the three comma-separated
-colour slots, `tags:` lists tags, and `desc:` is a short description (quoted
-values may contain spaces). Any pattern header fields (e.g. `pattern foo
-speed=2`) are carried over as pattern defaults when copied into a chart. A
-single script file without a `pattern` header still loads, using its filename
-as the pattern name.
+Inside a block, before the script, `colors:` sets up to eight comma-separated
+colour slots, `tags:` lists tags, `family:` labels a variation family (patterns
+with the same family are rotated by the generator), and `desc:` is a short
+description (quoted values may contain spaces). Any pattern header fields (e.g.
+`pattern foo speed=2`) are carried over as pattern defaults when copied into a
+chart. A single script file without a `pattern` header still loads, using its
+filename as the pattern name.
 
-`{color1}`, `{color2}` and `{color3}` are replaced with the chosen colour slots
-when previewing or adding to a chart. Entries are listed alphabetically.
+`Patterns/common_variations.sob` adds three variations each of the common
+`full_width_slow_rain` and `rising_spiral` families, all with kick/snare/hat
+triggered accents:
+
+- `full_width_slow_rain_curtain`, `full_width_slow_rain_lantern`,
+  `full_width_slow_rain_petals`
+- `rising_spiral_ring` (rotating rings from the boss),
+  `rising_spiral_top_rings` (rings from random positions across the top of the
+  screen), `rising_spiral_lattice` (alternating curved arms and big orbs)
+
+`{color1}` … `{color8}` are replaced with the chosen colour slots
+when previewing or adding to a chart (unused slots keep the pattern's `colors:`
+defaults). Entries are listed alphabetically.
 Included common entries: `full_width_slow_rain`, `aimed_stream_riff`,
 `accelerating_aimed_stream`, `calm_ring_and_droplets`, `calm_double_ring_rain`,
 `loud_streams_and_fans`, `build_fans_and_rings`, `rotating_four_rays`,
 `alternating_aimed_fans`, `rising_spiral`, `crystal_lace_counter_spiral`,
 `corner_pinch_left`, `corner_pinch_right`, `aimed_scream_volleys`,
-`end_scream_wide`, and the drum-triggered set `drum_bloom_bursts`,
+`end_scream_wide`, and the drum-triggered set `drum_curve_bursts`,
 `drum_kick_pulse`, `drum_snare_fan`, `drum_hat_drizzle` and `drum_full_kit`
-(kick/snare/hat blocks that fire when chart drum onsets match). Motion-script
+(kick/snare/hat blocks that fire when chart drum onsets match).
+`Patterns/common_variations.sob` adds the family variations listed above. Motion-script
 examples live in `Patterns/common.sob` as `motion_slow_speed_change`,
 `motion_group_release`, `motion_timed_turns` and `motion_curved_arcs`.
 `Patterns/common2.sob` adds nine more showcase patterns inspired by Touhou 6
@@ -793,14 +835,14 @@ voidentropy phases are included as
 `void_phase00_snipe` … `void_phase15_ending_aura` (ring/fan/stream/rain/spiral
 equivalents using the library's `boss` emitter; phase 9 reproduces the original
 player-centred 15/18/8/9/4-bullet rings around the live player, and phase 15,
-which has no projectiles in the original, is a slow final bloom).
+which has no projectiles in the original, is a slow curved ring).
 
 The **Pattern Test Room** (button on the main menu or `P`) shows a file selector
 that groups the library per `.sob` file (`common.sob`, `common2.sob`,
-`voidentropy.sob`, ...), the pattern list for that file, a BPM slider (40–300),
+`common_variations.sob`, `voidentropy.sob`, ...), the pattern list for that file, a BPM slider (40–300),
 drum beat selector (defaults to `No drums`), boss movement
-selector (`Patrol (default)` or `Static`), three colour
-pickers, the description/tags and a 60-second timer. Boss patrol uses the same
+selector (`Patrol (default)` or `Static`), eight colour
+pickers (slots 1–8), the description/tags and a 60-second timer. Boss patrol uses the same
 default sine path as charts (other chart boss modes are `Stay` and `Move` cues on
 the chart timeline); `Static` holds the boss at the top-centre anchor. Drum beats are common rhythms (`Basic 4/4`,
 `Four on the floor`, `Rock beat`, `Half-time`, `Breakbeat`, `Kick only`,
@@ -810,7 +852,12 @@ onsets at the chosen BPM, played audibly through MIT-licensed SR-16 drum samples
 be previewed; changing BPM, beat, colours or pattern restarts the preview with
 the new settings. `Take hits (vulnerable to bullets)` enables real collisions
 (0.15 s hit delay, bombs, lives and respawn; auto-continues if lives run out) for
-testing dodging, while it stays off by default so the player is invulnerable. It runs
+testing dodging, while it stays off by default so the player is invulnerable.
+`Space` (or `P`) pauses/resumes the preview without clearing bullets. `Show hitboxes (H)`
+toggles the Pattern Test Room hitbox overlay: it draws every enemy bullet's actual
+collision ellipse in green and the player's collision point in pink. The overlay
+is only shown in the Pattern Test Room; the checkbox starts enabled with
+`SOB_HITBOXES=1`. It runs
 with no music or decoding, uses the conductor as the boss, hides the HUD, makes
 the player movable with the arrow keys/WASD, and loops the pattern when the
 60 seconds are up. `Replay` / `R` restarts
@@ -856,10 +903,10 @@ Exotic projectiles are chart kinds too, implemented as per-bullet behaviour rule
 
 | Kind | Behaviour |
 | --- | --- |
-| `splitter` | bursts into a small ring after `life` frames (default 45) |
+| `splitter` | spawns one parent that bursts into `count` pieces after `life` frames (default 45), with the piece ring rotated to the parent's heading; pieces use `split_sprite=`, `split_color=` and `split_scale=` (absolute scale multiplier; defaults to the parent's `scale=`) |
 | `waver` | snakes sideways while travelling |
 | `bouncer` | reflects off the playfield walls; `bounce=sides` only reflects left/right (bullets exit through top/bottom), `bounce=no_bottom` skips the bottom edge |
-| `grower` | grows while it flies (a bigger hitbox over time) |
+| `grower` | grows while it flies (a bigger hitbox over time); `growth=` sets scale gained per second (default 0.72), `max_scale=` sets the maximum size multiplier (default 2.6×), while `curve=` is the legacy per-frame rate (`curve × 30` per frame) |
 
 The generator sprinkles the bullet variants into the families that suit them —
 growers in `wall`, wavers in `needle`, splitters in `pulse` — at roughly one in
@@ -868,7 +915,7 @@ three to one in five occurrences, so they stay rare.
 ## Lyrics and genre
 
 **Lyrics.** A `<song>.lrc` next to the track (project or user data) is loaded
-automatically, and the chart gains a vocal layer: every line starts with a bloom
+automatically, and the chart gains a vocal layer: every line starts with a curved crystal ring
 whose size follows the line's length, and its colour follows the line's sentiment —
 gold for positive lines, blue for negative ones (a small valence word list does the
 scoring). Strong lines also throw a ring. Lyric lines are saved with the chart
@@ -1033,6 +1080,7 @@ Set these environment variables before launching (they are inert otherwise):
 | `SOB_EDITFIXTEST=1` | Editor checks: exact Add block start, dynamic lanes to 12, shift-click selection, selected-block priority, live editor boss + boss cue gizmo, adding a library pattern |
 | `SOB_PATTERNROOM=<name>` | Opens the Pattern Test Room directly on the first matching library pattern (for captures/tests); `SOB_ROOMBPM`, `SOB_ROOMDRUMS` and `SOB_ROOMBOSS` set the initial BPM, beat and boss mode |
 | `SOB_LIBRARYTEST=1` | Loads and compiles every pattern library entry with custom colours (and synthetic drums) |
+| `SOB_GENTEST=1` | Generates a synthetic multi-section chart and checks pattern-block round-trip/save/reload |
 | `SOB_ROOMTEST=1` | Checks the pattern room starts, runs, switches pattern, recolours live, changes BPM/drum beat and switches boss movement modes |
 | `SOB_DEATHBOMBTEST=1` | Checks hit delay/bomb lock, death screen pause, Enter continue (3 lives, -50% score) |
 | `SOB_SEEKTEST=1` | Scrubs, resumes, and checks the audio clock, the chart clock and the spawned bullets |
@@ -1136,7 +1184,7 @@ Scripts/Audio/      decoder, resampler, FFT, song analysis, song library, music 
                     lyrics (LRC parsing, sentiment, LRCLIB fetch)
 Scripts/Charts/     chart model + file format, pattern language + library, generator,
                     player, storage
-Patterns/           common pattern library (.sob files, three colour slots each)
+Patterns/           common pattern library (.sob files, up to eight colour slots each)
 Scripts/Editor/     in-game chart editor
 Scripts/Menu/       main menu and results screen
 Scripts/Game/       player, bullets, enemies, patterns, stage, fx, starfield, lasers

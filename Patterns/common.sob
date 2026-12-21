@@ -4,7 +4,6 @@
 pattern calm_double_ring_rain
 colors:#9fd0ff,#b7e3ff,#ff7fd2
 tags:common,calm,rain
-desc:"Calm double ring (wave + droplet) with aimed side droplets and slow rain from the top."
 default:
   shot(boss, 0, form=ring, count=14, speed=1.6, sprite=wave, color={color1})
   shot(boss, 0, form=ring, count=14, speed=1.6, sprite=droplet, color={color1})
@@ -20,7 +19,6 @@ end
 pattern crystal_lace_counter_spiral
 colors:#ffe04a,#9ad7ff,#ff7fd2
 tags:common,spiral
-desc:"Three-arm crystal spiral rotating the opposite way every 0.34 s - a decorative lace layer."
 start:
   b = 0
   c = 0
@@ -43,7 +41,6 @@ end
 pattern full_width_slow_rain  
 colors:#9fd0ff,#b7e3ff,#ff7fd2
 tags:common,calm,rain
-desc:"Slow full-width rain: a wave ring with two aimed side droplets, plus a steady drizzle falling from random positions across the top edge."
 default:
   shot(boss, 0, form=ring, count=14, speed=1.6, sprite=wave, color={color1})
   shot_aimed(boss, player, offset=16, speed=2.4, sprite=droplet, color={color2})
@@ -59,7 +56,6 @@ end
 pattern rising_spiral
 colors:#9ad7ff,#ffb86c,#ff7fd2,#d45087
 tags:common,spiral
-desc:"Two opposing big bullets rotating steadily (14.6 degrees every 0.09 s) - a fast two-arm spiral."
 start:
   a = -90
   b = 90
@@ -97,7 +93,6 @@ end
 
 pattern motion_slow_speed_change
 colors:#9ad7ff,#ffb86c,#ff7fd2
-tags:common,motion,speed
 default:
   for (i = 0; i < 150; i++) {
     shot(boss, 0+i*7.17, form=ring, count=3, speed=1.8, sprite=flea, color={color1}, motion=motion(move(0.25), speed(0.1, 1.0), move()))

@@ -1,47 +1,236 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Text.RegularExpressions;
 using Godot;
 using SoundOfBullets.Audio;
-using SoundOfBullets.Core;
-using SoundOfBullets.Game;
 
 namespace SoundOfBullets.Charts;
 
 /// <summary>
-/// Builds a chart from an analysed track.
+/// Turns an analysed track into an editable pattern-driven chart by reusing the
+/// pattern library (<c>Patterns/common.sob</c>, <c>Patterns/common2.sob</c>, ...).
 ///
-/// <para>This is the "automatic authoring" half of the pipeline: it decides
-/// <i>which</i> notes to place and with what parameters, but it emits plain
-/// <see cref="ChartNote"/> data. Nothing here talks to the bullet field, so the
-/// result can be saved, reopened in the editor and changed by hand.</para>
+/// <para>For every detected song section the generator picks a fitting library
+/// pattern, renders its colour slots with a palette derived from the song's key
+/// and the section's energy, and makes a section-specific variation by slightly
+/// adjusting cadence (<c>sleep</c> times) and bullet <c>speed=</c> to match the
+/// section's energy/brightness. The resulting chart contains compact
+/// <c>pattern ... end</c> + <c>block ...</c> + <c>drums ...</c> data, so a human
+/// can tweak the actual generated patterns in the editor instead of editing
+/// thousands of expanded notes.</para>
 ///
-/// <para>Authoring is section aware. The analyser splits the track into stretches
-/// with a distinct character (<see cref="SongSection"/>) and the generator gives
-/// each section its own <b>pattern family</b>, so a chorus does not look like the
-/// verse:</para>
-/// <list type="bullet">
-/// <item><description><b>pulse</b> — rings on the kick, aimed fans on the snare,
-/// side streams on the hats (the classic danmaku reading).</description></item>
-/// <item><description><b>spiral</b> — rotating arm bursts, big slow blooms on the
-/// downbeat, single spiral ticks on the hats.</description></item>
-/// <item><description><b>weave</b> — everything comes from the left and right edges
-/// and crosses the field.</description></item>
-/// <item><description><b>wall</b> — dense, slow, heavy bullets: fewer notes that
-/// each place a lot, with the hats mostly silent.</description></item>
-/// <item><description><b>needle</b> — fast thin rings, narrow aimed fans and rapid
-/// stream ticks.</description></item>
-/// </list>
-///
-/// <para>On top of that, each section change gets a transition flourish, and a band
-/// becoming prominent (a new instrument entering) adds a one-off accent ring.</para>
+/// <para>Short accent blocks mark section changes / instrument entrances / layer
+/// changes, and lyrics become a separate block lane.</para>
 /// </summary>
 public static class ChartGenerator
 {
-    /// <summary>Spiral-layer notes per second at full intensity.</summary>
-    private const float SpiralRate = 3.2f;
+    private sealed class SectionProfile
+    {
+        public int Index;
+        public float Start;
+        public float End;
+        public float Length;
+        public string Kind = "pulse";
+        public float Energy;
+        public float Bright;
+        public float Density;
+        public float Sparse;
+        public float KickMix = 0.25f;
+        public float SnareMix = 0.25f;
+        public float HatMix = 0.25f;
+        public float MelodicMix = 0.25f;
+        public Color Main;
+        public Color Accent;
+    }
+
+    /// <summary>
+    /// Measured character of a library pattern, used to match it against a song
+    /// section's measured energy/brightness/density and kick/snare/hat/melodic mix.
+    /// </summary>
+    private sealed class PatternProfile
+    {
+        public float Energy;
+        public float Bright;
+        public float Density;
+        public float Kick = 0.25f;
+        public float Snare = 0.25f;
+        public float Hat = 0.25f;
+        public float Melodic = 0.25f;
+        public string Mood = "pulse";
+    }
+
+    /// <summary>
+    /// All library patterns sharing a <c>family:</c> label (or a pattern's own name
+    /// when it has no explicit family). Selection scores the family, then its
+    /// entries rotate as variants.
+    /// </summary>
+    private sealed class PatternFamily
+    {
+        public string Key = string.Empty;
+        public readonly List<PatternLibraryEntry> Entries = new();
+        public PatternProfile Profile = new();
+    }
+
+    private static readonly Dictionary<string, PatternProfile> Profiles = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["full_width_slow_rain"] = new PatternProfile
+        {
+            Energy = 0.15f, Bright = 0.50f, Density = 0.25f,
+            Kick = 0.10f, Snare = 0.10f, Hat = 0.65f, Melodic = 0.15f, Mood = "hush",
+        },
+        ["calm_double_ring_rain"] = new PatternProfile
+        {
+            Energy = 0.22f, Bright = 0.50f, Density = 0.32f,
+            Kick = 0.15f, Snare = 0.15f, Hat = 0.55f, Melodic = 0.15f, Mood = "hush",
+        },
+        ["crystal_lace_counter_spiral"] = new PatternProfile
+        {
+            Energy = 0.82f, Bright = 0.72f, Density = 0.85f,
+            Kick = 0.20f, Snare = 0.20f, Hat = 0.50f, Melodic = 0.10f, Mood = "spiral",
+        },
+        ["rising_spiral"] = new PatternProfile
+        {
+            Energy = 0.78f, Bright = 0.62f, Density = 0.82f,
+            Kick = 0.30f, Snare = 0.20f, Hat = 0.40f, Melodic = 0.10f, Mood = "spiral",
+        },
+        ["spiraling_time_rays"] = new PatternProfile
+        {
+            Energy = 0.90f, Bright = 0.65f, Density = 0.95f,
+            Kick = 0.15f, Snare = 0.15f, Hat = 0.60f, Melodic = 0.10f, Mood = "spiral",
+        },
+        ["cirno_icicle_curtain"] = new PatternProfile
+        {
+            Energy = 0.48f, Bright = 0.62f, Density = 0.48f,
+            Kick = 0.15f, Snare = 0.20f, Hat = 0.45f, Melodic = 0.20f, Mood = "weave",
+        },
+        ["flandre_four_of_a_kind"] = new PatternProfile
+        {
+            Energy = 0.68f, Bright = 0.52f, Density = 0.62f,
+            Kick = 0.30f, Snare = 0.25f, Hat = 0.30f, Melodic = 0.15f, Mood = "pulse",
+        },
+        ["maze_of_love"] = new PatternProfile
+        {
+            Energy = 0.82f, Bright = 0.60f, Density = 0.80f,
+            Kick = 0.20f, Snare = 0.25f, Hat = 0.40f, Melodic = 0.15f, Mood = "weave",
+        },
+        ["meiling_rainbow_wind"] = new PatternProfile
+        {
+            Energy = 0.52f, Bright = 0.60f, Density = 0.52f,
+            Kick = 0.15f, Snare = 0.25f, Hat = 0.35f, Melodic = 0.25f, Mood = "weave",
+        },
+        ["patchouli_royal_flare"] = new PatternProfile
+        {
+            Energy = 0.48f, Bright = 0.50f, Density = 0.45f,
+            Kick = 0.30f, Snare = 0.25f, Hat = 0.25f, Melodic = 0.20f, Mood = "wall",
+        },
+        ["perfect_freeze"] = new PatternProfile
+        {
+            Energy = 0.62f, Bright = 0.65f, Density = 0.62f,
+            Kick = 0.25f, Snare = 0.25f, Hat = 0.35f, Melodic = 0.15f, Mood = "wall",
+        },
+        ["player_orbit_pulse"] = new PatternProfile
+        {
+            Energy = 0.42f, Bright = 0.58f, Density = 0.38f,
+            Kick = 0.20f, Snare = 0.25f, Hat = 0.20f, Melodic = 0.35f, Mood = "pulse",
+        },
+        ["sakuya_time_stop"] = new PatternProfile
+        {
+            Energy = 0.64f, Bright = 0.62f, Density = 0.55f,
+            Kick = 0.20f, Snare = 0.30f, Hat = 0.35f, Melodic = 0.15f, Mood = "pulse",
+        },
+        ["scarlet_shoot"] = new PatternProfile
+        {
+            Energy = 0.78f, Bright = 0.75f, Density = 0.75f,
+            Kick = 0.15f, Snare = 0.30f, Hat = 0.40f, Melodic = 0.15f, Mood = "needle",
+        },
+        ["starbow_rainbow"] = new PatternProfile
+        {
+            Energy = 0.72f, Bright = 0.72f, Density = 0.70f,
+            Kick = 0.20f, Snare = 0.25f, Hat = 0.40f, Melodic = 0.15f, Mood = "spiral",
+        },
+    };
+
+    // Base sleep scales: dense library patterns are slowed so they still read as
+    // a pattern in a song rather than a wall of bullets. Section energy scales
+    // this further (busy sections run a little faster, quiet ones slower).
+    private static readonly Dictionary<string, float> BaseCadence = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["full_width_slow_rain"] = 1.05f,
+        ["calm_double_ring_rain"] = 1.05f,
+        ["crystal_lace_counter_spiral"] = 3.6f,
+        ["rising_spiral"] = 2.4f,
+        ["spiraling_time_rays"] = 5.0f,
+        ["cirno_icicle_curtain"] = 1.0f,
+        ["flandre_four_of_a_kind"] = 1.15f,
+        ["maze_of_love"] = 1.6f,
+        ["meiling_rainbow_wind"] = 1.0f,
+        ["patchouli_royal_flare"] = 1.0f,
+        ["perfect_freeze"] = 1.7f,
+        ["player_orbit_pulse"] = 1.0f,
+        ["sakuya_time_stop"] = 1.0f,
+        ["scarlet_shoot"] = 1.8f,
+        ["starbow_rainbow"] = 1.3f,
+    };
 
     public static Chart Generate(SongAnalysis song, string songPath, List<LyricLine>? lyrics = null)
     {
+        List<PatternLibraryEntry> library = PatternLibrary.LoadAll();
+        var byName = new Dictionary<string, PatternLibraryEntry>(StringComparer.OrdinalIgnoreCase);
+        var familiesByKey = new Dictionary<string, PatternFamily>(StringComparer.OrdinalIgnoreCase);
+        var families = new List<PatternFamily>();
+
+        foreach (PatternLibraryEntry entry in library)
+        {
+            if (byName.ContainsKey(entry.Name))
+            {
+                continue;
+            }
+
+            byName[entry.Name] = entry;
+
+            bool voidentropy = entry.Tags.Contains("voidentropy", StringComparison.OrdinalIgnoreCase);
+            bool demo = entry.Name.StartsWith("motion_", StringComparison.OrdinalIgnoreCase);
+
+            if (voidentropy || demo)
+            {
+                continue;
+            }
+
+            string key = entry.FamilyKey;
+
+            if (!familiesByKey.TryGetValue(key, out PatternFamily? family))
+            {
+                family = new PatternFamily { Key = key };
+                familiesByKey[key] = family;
+                families.Add(family);
+            }
+
+            family.Entries.Add(entry);
+        }
+
+        foreach (PatternFamily family in families)
+        {
+            // The base pattern (whose name equals the family key) comes first, then
+            // variants alphabetically so rotation is deterministic.
+            family.Entries.Sort((a, b) =>
+            {
+                bool aBase = string.Equals(a.Name, family.Key, StringComparison.OrdinalIgnoreCase);
+                bool bBase = string.Equals(b.Name, family.Key, StringComparison.OrdinalIgnoreCase);
+
+                if (aBase != bBase)
+                {
+                    return aBase ? -1 : 1;
+                }
+
+                return string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase);
+            });
+
+            family.Profile = Describe(family.Entries[0]);
+        }
+
+        families.Sort((a, b) => string.Compare(a.Key, b.Key, StringComparison.OrdinalIgnoreCase));
+
         var chart = new Chart
         {
             Name = song.SongName,
@@ -50,534 +239,19 @@ public static class ChartGenerator
             Offset = song.BeatTimes.Length > 0 ? song.BeatTimes[0] : 0f,
             BeatsPerBar = song.BeatsPerBar,
             Volume = ApparentLoudness.NormalisedGain(song.IntegratedLufs, song.Peak),
-            Generator = $"automatic ({song.Bpm:0.0} BPM, {song.KeyName}, {song.Genre}, " +
+            Generator = $"automatic library patterns ({song.Bpm:0.0} BPM, {song.KeyName}, {song.Genre}, " +
                         $"{song.Sections.Length} sections" +
                         $"{(lyrics != null ? $", {lyrics.Count} lyric lines" : string.Empty)})",
         };
 
         foreach (SongSection section in song.Sections)
         {
-            chart.Sections.Add((section.Start, section.Mood));
+            chart.Sections.Add((RoundTime(section.Start), section.Mood));
         }
-
-        var rng = new RandomNumberGenerator { Seed = 0x5011D0 };
-
-        int melodicCounter = 0;
-        int sideCursor = 0;
-
-        // Sparse passages are authored as melodic chains; these track the phrase.
-        int chainSide = 0;
-        float lastChainTime = -99f;
-        int chainIndex = 0;
-        int chainNotes = 0;
-
-        foreach (MusicEvent e in song.Events)
-        {
-            SongSection? section = song.SectionAt(e.Time);
-            string mood = section?.Mood ?? "pulse";
-            int index = section?.Index ?? 0;
-
-            float intensity = song.BarIntensityAt(e.Time);
-            float strength = Math.Clamp(e.Strength, 0f, 1f);
-
-            Color palette = MoodColour(song, index, 0.58f);
-            Color accent = MoodColour(song, index + 2, 0.62f);
-
-            // A quiet, thin stretch is the melody's moment: no section family, no
-            // filler, just a chain the player streams. Pauses stay empty.
-            if (IsSparse(song, e.Time))
-            {
-                // A real silence stays silent, even if the onset picker caught a
-                // reverb tail or a click.
-                if (strength >= 0.2f && song.LoudnessAt(e.Time) >= 0.10f)
-                {
-                    Chain(e, intensity, palette);
-                }
-
-                continue;
-            }
-
-            switch (mood)
-            {
-                case "spiral":
-                    spiral(song, e, ref melodicCounter, ref sideCursor);
-                    break;
-
-                case "weave":
-                    weave(song, e, intensity, strength, palette, accent, ref sideCursor);
-                    break;
-
-                case "wall":
-                    wall(song, e, intensity, strength, palette, accent);
-                    break;
-
-                case "needle":
-                    needle(song, e, intensity, strength, palette, accent, ref sideCursor);
-                    break;
-
-                default:
-                    pulse(song, e, intensity, strength, palette, accent, ref melodicCounter, ref sideCursor);
-                    break;
-            }
-
-            if (e.IsDownbeat)
-            {
-                Downbeat(chart, mood, e, intensity, accent, index);
-            }
-        }
-
-        // One bullet per onset, from alternating sides, placed by pitch. Successive
-        // notes draw the melody as a line the player streams along; when the phrase
-        // stops, the chain stops.
-        void Chain(MusicEvent e, float intensity, Color palette)
-        {
-            if (e.Time - lastChainTime > 0.6f)
-            {
-                chainSide ^= 1;
-                chainIndex = 0;
-            }
-
-            lastChainTime = e.Time;
-            chainIndex++;
-
-            // Breathe on very fast runs: every other note keeps the chain readable.
-            if (LocalRate(song, e.Time, 0.75f) > 9f && chainIndex % 2 == 0)
-            {
-                return;
-            }
-
-            float midi = e.Midi > 0f ? Math.Clamp(e.Midi, 40f, 88f) : 60f;
-
-            // Keep the chain in the upper-middle of the field: it has to be visible and
-            // dodgeable, not a free hit on a player resting at the bottom.
-            float y = Math.Clamp(0.50f - (midi - 45f) / 43f * 0.38f, 0.12f, 0.52f);
-            bool left = chainSide == 0;
-
-            chart.Notes.Add(new ChartNote
-            {
-                Time = e.Time,
-                Kind = NoteKind.Stream,
-                X = left ? 0.07f : 0.93f,
-                Y = y,
-                Angle = left ? 0.10f : (float)(Math.PI - 0.10),
-                Count = 1,
-                Speed = 3.2f + 1.2f * intensity,
-                Spread = 0.03f,
-                ColorValue = palette,
-                Proto = "rice",
-            });
-
-            chainNotes++;
-        }
-
-        void spiral(SongAnalysis song, MusicEvent e, ref int melodic, ref int side)        {
-            float intensity = song.BarIntensityAt(e.Time);
-            Color palette = MoodColour(song, song.SectionAt(e.Time)?.Index ?? 0, 0.58f);
-            Color accent = MoodColour(song, song.SectionAt(e.Time)?.Index ?? 0, 0.72f);
-
-            switch (e.Kind)
-            {
-                case DrumKind.Kick:
-                {
-                    int arms = 3;
-                    chart.Notes.Add(new ChartNote
-                    {
-                        Time = e.Time,
-                        Kind = NoteKind.Spiral,
-                        X = 0.5f,
-                        Y = 0.16f,
-                        Angle = e.Time * 2.4f,
-                        Count = arms,
-                        Speed = 1.5f + 1.1f * intensity,
-                        Spread = (float)Math.Tau / arms,
-                        ColorValue = palette,
-                        Proto = "diamond",
-                    });
-
-                    break;
-                }
-
-                case DrumKind.Snare:
-                    chart.Notes.Add(new ChartNote
-                    {
-                        Time = e.Time,
-                        Kind = NoteKind.Bloom,
-                        X = 0.5f,
-                        Y = 0.16f,
-                        Angle = e.Time * 0.9f,
-                        Count = 6,
-                        Speed = 1.0f + 0.7f * intensity,
-                        Spread = (float)Math.Tau,
-                        Curve = 0.014f,
-                        ColorValue = MoodColour(song, song.SectionAt(e.Time)?.Index ?? 0, 0.7f),
-                        Proto = "crystal",
-                    });
-                    break;
-
-                case DrumKind.Hat:
-                    chart.Notes.Add(new ChartNote
-                    {
-                        Time = e.Time,
-                        Kind = NoteKind.Stream,
-                        X = 0.5f,
-                        Y = 0.16f,
-                        Angle = e.Time * 3.1f,
-                        Count = 1,
-                        Speed = 2.6f + intensity,
-                        Spread = 0.08f,
-                        ColorValue = palette,
-                        Proto = "rice",
-                    });
-                    break;
-
-                default:
-                    if (++melodic % 4 == 0)
-                    {
-                        chart.Notes.Add(HomingNote(e, 0.5f, 0.16f, intensity, palette, "flea"));
-                    }
-
-                    break;
-            }
-
-            side++;
-        }
-
-        void weave(SongAnalysis song, MusicEvent e, float intensity, float strength, Color palette, Color accent, ref int side)
-        {
-            bool left = side++ % 2 == 0;
-            float x = left ? 0.07f : 0.93f;
-            float inward = left ? 0.55f : (float)(Math.PI - 0.55);
-
-            switch (e.Kind)
-            {
-                case DrumKind.Kick:
-                    // Opposite fans from both edges, crossing the field.
-                    chart.Notes.Add(new ChartNote
-                    {
-                        Time = e.Time,
-                        Kind = NoteKind.Fan,
-                        X = 0.07f,
-                        Y = 0.2f,
-                        Angle = 0.55f,
-                        Count = (int)Math.Clamp(4 + 4 * intensity, 2, 12),
-                        Speed = 2.0f + intensity,
-                        Spread = 0.5f,
-                        ColorValue = palette,
-                        Proto = "ball",
-                    });
-
-                    chart.Notes.Add(new ChartNote
-                    {
-                        Time = e.Time,
-                        Kind = NoteKind.Fan,
-                        X = 0.93f,
-                        Y = 0.2f,
-                        Angle = (float)(Math.PI - 0.55),
-                        Count = (int)Math.Clamp(4 + 4 * intensity, 2, 12),
-                        Speed = 2.0f + intensity,
-                        Spread = 0.5f,
-                        ColorValue = accent,
-                        Proto = "ball",
-                    });
-
-                    break;
-
-                case DrumKind.Snare:
-                    chart.Notes.Add(new ChartNote
-                    {
-                        Time = e.Time,
-                        Kind = NoteKind.Fan,
-                        X = x,
-                        Y = 0.18f,
-                        Angle = inward,
-                        AimPlayer = true,
-                        Count = (int)Math.Clamp(3 + 5 * intensity, 2, 11),
-                        Speed = 2.4f + intensity,
-                        Spread = 0.7f + 0.5f * intensity,
-                        ColorValue = accent,
-                        Proto = strength > 0.6f ? "rice" : "thickrice",
-                    });
-
-                    break;
-
-                case DrumKind.Hat:
-                {
-                    float speed = 3.4f + 1.2f * intensity;
-
-                    for (int i = 0; i < 2; i++)
-                    {
-                        bool fromLeft = (side + i) % 2 == 0;
-
-                        chart.Notes.Add(new ChartNote
-                        {
-                            Time = e.Time,
-                            Kind = NoteKind.Stream,
-                            X = fromLeft ? 0.05f : 0.95f,
-                            Y = 0.14f + 0.05f * (side % 3),
-                            Angle = fromLeft ? 0.5f : (float)(Math.PI - 0.5),
-                            Count = 1,
-                            Speed = speed,
-                            Spread = 0.12f,
-                            ColorValue = palette,
-                            Proto = "rice",
-                        });
-                    }
-
-                    break;
-                }
-            }
-        }
-
-        void wall(SongAnalysis song, MusicEvent e, float intensity, float strength, Color palette, Color accent)
-        {
-            switch (e.Kind)
-            {
-                case DrumKind.Kick:
-                    chart.Notes.Add(new ChartNote
-                    {
-                        Time = e.Time,
-                        Kind = NoteKind.Ring,
-                        X = 0.5f,
-                        Y = 0.16f,
-                        Angle = e.Time * 0.8f,
-                        Count = (int)Math.Clamp(10 + 10 * intensity, 6, 24),
-                        Speed = 1.15f + 0.55f * intensity,
-                        Spread = (float)Math.Tau,
-                        ColorValue = palette,
-                        Proto = "bigball",
-                    });
-
-                    break;
-
-                case DrumKind.Snare when (int)(e.Time * 2f) % 3 == 1:
-                    // Growing bullets: they start small and swell into obstacles.
-                    chart.Notes.Add(new ChartNote
-                    {
-                        Time = e.Time,
-                        Kind = NoteKind.Grower,
-                        X = 0.5f,
-                        Y = 0.16f,
-                        AimPlayer = true,
-                        Count = 4 + (int)(4 * intensity),
-                        Speed = 1.1f + 0.4f * intensity,
-                        Spread = 1.1f,
-                        ColorValue = accent,
-                        Proto = "plainball",
-                        Curve = 0.01f,
-                    });
-                    break;
-
-                case DrumKind.Snare:
-                    chart.Notes.Add(new ChartNote
-                    {
-                        Time = e.Time,
-                        Kind = NoteKind.Fan,
-                        X = 0.5f,
-                        Y = 0.16f,
-                        AimPlayer = true,
-                        Count = (int)Math.Clamp(3 + 3 * intensity, 2, 9),
-                        Speed = 1.6f + 0.7f * intensity,
-                        Spread = 0.9f + 0.5f * intensity,
-                        ColorValue = accent,
-                        Proto = "plainball",
-                    });
-                    break;
-
-                case DrumKind.Hat:
-                    // Deliberately sparse: the wall family is about big slow bullets.
-                    if (strength > 0.75f)
-                    {
-                        chart.Notes.Add(new ChartNote
-                        {
-                            Time = e.Time,
-                            Kind = NoteKind.Stream,
-                            X = 0.5f,
-                            Y = 0.1f,
-                            Angle = 1.2f + 0.8f * intensity,
-                            Count = 1,
-                            Speed = 1.8f,
-                            Spread = 0.1f,
-                            ColorValue = palette,
-                            Proto = "droplet",
-                        });
-                    }
-
-                    break;
-            }
-        }
-
-        void needle(SongAnalysis song, MusicEvent e, float intensity, float strength, Color palette, Color accent, ref int side)
-        {
-            switch (e.Kind)
-            {
-                case DrumKind.Kick:
-                    chart.Notes.Add(new ChartNote
-                    {
-                        Time = e.Time,
-                        Kind = NoteKind.Ring,
-                        X = 0.5f,
-                        Y = 0.16f,
-                        Angle = e.Time * 1.9f,
-                        Count = (int)Math.Clamp(10 + 12 * intensity, 6, 40),
-                        Speed = 2.0f + 1.1f * intensity,
-                        Spread = (float)Math.Tau,
-                        ColorValue = palette,
-                        Proto = "rice",
-                    });
-
-                    break;
-
-                case DrumKind.Snare:
-                    chart.Notes.Add(new ChartNote
-                    {
-                        Time = e.Time,
-                        Kind = NoteKind.Fan,
-                        X = 0.5f,
-                        Y = 0.16f,
-                        AimPlayer = true,
-                        Count = (int)Math.Clamp(4 + 5 * intensity, 2, 12),
-                        Speed = 3.0f + 1.2f * intensity,
-                        Spread = 0.28f + 0.2f * intensity,
-                        ColorValue = accent,
-                        Proto = "rice",
-                    });
-
-                    break;
-
-                case DrumKind.Hat:
-                {
-                    bool left = side++ % 2 == 0;
-
-                    // Every few hats, a snaking bullet instead of a straight one.
-                    if ((int)(e.Time * 8f) % 5 == 0)
-                    {
-                        chart.Notes.Add(new ChartNote
-                        {
-                            Time = e.Time,
-                            Kind = NoteKind.Waver,
-                            X = left ? 0.06f : 0.94f,
-                            Y = 0.16f,
-                            Angle = left ? 0.55f : (float)(Math.PI - 0.55),
-                            Count = 2,
-                            Speed = 2.8f + intensity,
-                            Spread = 0.35f,
-                            ColorValue = accent,
-                            Proto = "droplet",
-                        });
-
-                        break;
-                    }
-
-                    chart.Notes.Add(new ChartNote
-                    {
-                        Time = e.Time,
-                        Kind = NoteKind.Stream,
-                        X = left ? 0.06f : 0.94f,
-                        Y = 0.16f,
-                        Angle = left ? 0.45f : (float)(Math.PI - 0.45),
-                        Count = intensity > 0.55f ? 3 : 2,
-                        Speed = 3.6f + 1.4f * intensity,
-                        Spread = 0.2f,
-                        ColorValue = palette,
-                        Proto = "rice",
-                    });
-
-                    break;
-                }
-            }
-        }
-
-        void pulse(SongAnalysis song, MusicEvent e, float intensity, float strength, Color palette,
-            Color accent, ref int melodic, ref int side)
-        {
-            switch (e.Kind)
-            {
-                case DrumKind.Kick:
-                    chart.Notes.Add(new ChartNote
-                    {
-                        Time = e.Time,
-                        Kind = NoteKind.Ring,
-                        X = 0.5f,
-                        Y = 0.16f,
-                        Angle = e.Time * 1.7f,
-                        Count = (int)Math.Clamp(9 + 15 * intensity * (0.65f + 0.6f * strength), 4, 40),
-                        Speed = 0.85f + 0.75f * intensity,
-                        Spread = (float)Math.Tau,
-                        ColorValue = palette,
-                        Proto = BrightProto(song, e.Time),
-                    });
-
-                    break;
-
-                case DrumKind.Snare:
-                {
-                    bool mirror = (int)(e.Time * 8f) % 2 == 1;
-
-                    chart.Notes.Add(new ChartNote
-                    {
-                        Time = e.Time,
-                        Kind = NoteKind.Fan,
-                        X = 0.5f,
-                        Y = 0.16f,
-                        Angle = mirror ? (float)(Math.PI / 2 + (rng.Randf() - 0.5f) * 0.9) : 0f,
-                        AimPlayer = !mirror,
-                        Count = (int)Math.Clamp(3 + 5 * intensity, 2, 11),
-                        Speed = 2.1f + 1.4f * intensity,
-                        Spread = 0.3f + 0.45f * intensity,
-                        ColorValue = accent,
-                        Proto = strength > 0.6f ? "rice" : "thickrice",
-                    });
-
-                    break;
-                }
-
-                case DrumKind.Hat:
-                {
-                    bool left = side++ % 2 == 0;
-
-                    chart.Notes.Add(new ChartNote
-                    {
-                        Time = e.Time,
-                        Kind = NoteKind.Stream,
-                        X = left ? 0.06f : 0.94f,
-                        Y = 0.16f,
-                        Angle = left ? 0.45f : (float)(Math.PI - 0.45),
-                        Count = intensity > 0.55f ? 2 : 1,
-                        Speed = 3.0f + 1.6f * intensity,
-                        Spread = 0.16f,
-                        ColorValue = palette,
-                        Proto = "rice",
-                    });
-
-                    break;
-                }
-
-                default:
-                    if (++melodic % 3 == 0)
-                    {
-                        chart.Notes.Add(HomingNote(e, 0.5f, 0.16f, intensity, palette, "flea"));
-                    }
-
-                    break;
-            }
-        }
-
-        AddSpiralLayer(chart, song);
-        AddSectionTransitions(chart, song);
-        AddInstrumentAccents(chart, song);
-
-        if (lyrics != null && lyrics.Count > 0)
-        {
-            AddLyricNotes(chart, song, lyrics);
-        }
-
-        chart.Sort();
-        LimitLasers(chart);
-        LimitDensity(chart);
 
         foreach (MusicEvent drum in song.Events)
         {
-            chart.Drums.Add((drum.Time, drum.Kind switch
+            chart.Drums.Add((RoundTime(drum.Time), drum.Kind switch
             {
                 DrumKind.Kick => "K",
                 DrumKind.Snare => "S",
@@ -586,46 +260,839 @@ public static class ChartGenerator
             }));
         }
 
+        List<SongSection> sections = BuildSections(song);
+        var profiles = new List<SectionProfile>(sections.Count);
+
+        for (int i = 0; i < sections.Count; i++)
+        {
+            profiles.Add(BuildProfile(song, sections[i], i, sections.Count));
+        }
+
+        string? previousFamilyKey = null;
+        var familyUseCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        PatternLibraryEntry? forcedEntry = null;
+        string forced = OS.GetEnvironment("SOB_GENFORCE");
+
+        if (!string.IsNullOrEmpty(forced) && byName.TryGetValue(forced, out PatternLibraryEntry? forcedMatch))
+        {
+            forcedEntry = forcedMatch;
+        }
+
+        for (int i = 0; i < sections.Count; i++)
+        {
+            SongSection section = sections[i];
+            SectionProfile profile = profiles[i];
+
+            PatternFamily? family;
+            float bestScore;
+            float previousScore;
+            bool keptPrevious;
+
+            if (forcedEntry != null)
+            {
+                familiesByKey.TryGetValue(forcedEntry.FamilyKey, out family);
+                bestScore = 0f;
+                previousScore = 0f;
+                keptPrevious = previousFamilyKey != null
+                    && string.Equals(previousFamilyKey, forcedEntry.FamilyKey, StringComparison.OrdinalIgnoreCase);
+            }
+            else
+            {
+                family = PickLibraryFamily(profile, families, familiesByKey, previousFamilyKey,
+                    out bestScore, out previousScore, out keptPrevious);
+            }
+
+            string sourceName = forcedEntry?.Name ?? family?.Key ?? "fallback";
+            List<(float Start, float End)> chunks = family != null && forcedEntry == null
+                && family.Entries.Count > 1
+                ? SectionChunks(section, i, sections.Count, song)
+                : new List<(float Start, float End)>
+                {
+                    (section.Start, BlockEnd(section, i, sections.Count)),
+                };
+
+            if (OS.GetEnvironment("SOB_SCRIPTDEBUG") == "1")
+            {
+                string mode = family == null ? "" : keptPrevious ? " kept" : " switch";
+                string scores = family == null || forcedEntry != null ? "" :
+                    previousScore >= float.MaxValue * 0.5f
+                        ? $" best={bestScore:0.00}"
+                        : $" best={bestScore:0.00} prev={previousScore:0.00}";
+                GD.Print($"CHART section {i} {profile.Kind} {profile.Start:0.0}-{profile.End:0.0}s " +
+                         $"energy={profile.Energy:0.00} bright={profile.Bright:0.00} " +
+                         $"dens={profile.Density:0.00} mix K/S/H/M=" +
+                         $"{profile.KickMix:0.00}/{profile.SnareMix:0.00}/{profile.HatMix:0.00}/{profile.MelodicMix:0.00}" +
+                         $" -> {sourceName}{mode}{scores} chunks={chunks.Count}");
+            }
+
+            if (family != null)
+            {
+                previousFamilyKey = family.Key;
+            }
+
+            for (int c = 0; c < chunks.Count; c++)
+            {
+                (float chunkStart, float chunkEnd) = chunks[c];
+                PatternLibraryEntry? entry;
+                int variantIndex = 0;
+
+                if (forcedEntry != null)
+                {
+                    entry = forcedEntry;
+                }
+                else if (family != null)
+                {
+                    entry = NextVariant(family, familyUseCounts, out variantIndex);
+                }
+                else
+                {
+                    entry = null;
+                }
+
+                string mainName = c == 0
+                    ? $"auto_s{i}_{profile.Kind}"
+                    : $"auto_s{i}_{profile.Kind}_{c + 1}";
+
+                if (entry != null)
+                {
+                    float cadence = CadenceFor(entry, profile, song.Bpm);
+                    float tempo = Mathf.Clamp((song.Bpm - 70f) / 130f, 0f, 1f);
+                    float speedScale = Mathf.Lerp(0.90f, 1.10f, profile.Energy)
+                                       * (0.96f + 0.08f * profile.Bright)
+                                       * Mathf.Lerp(0.92f, 1.08f, tempo);
+                    Color[] palette = SectionPalette(song, profile, variantIndex);
+                    var pattern = new ChartScript.Pattern { Name = mainName };
+
+                    foreach ((string key, string value) in entry.Defaults)
+                    {
+                        pattern.Fields[key] = value;
+                    }
+
+                    pattern.Lines.AddRange(AdaptLibraryLines(entry, palette, profile, cadence, speedScale, song.Bpm));
+                    chart.Patterns.Add(pattern);
+                }
+                else
+                {
+                    AddFallbackPattern(chart, mainName, profile);
+                }
+
+                chart.Blocks.Add(new ChartBlock
+                {
+                    Start = chunkStart,
+                    End = chunkEnd,
+                    Pattern = mainName,
+                    Lane = 0,
+                });
+
+                if (OS.GetEnvironment("SOB_SCRIPTDEBUG") == "1" && entry != null)
+                {
+                    GD.Print($"CHART variation s{i}c{c} {chunkStart:0.0}-{chunkEnd:0.0}s -> {entry.Name}");
+                }
+            }
+        }
+
+        AddSectionFlourishBlocks(chart, song, profiles, sections);
+        AddAccentBlocks(chart, song, profiles, sections);
+        AddLyricBlocks(chart, song, lyrics);
+
+        chart.Blocks.Sort((a, b) =>
+        {
+            int byStart = a.Start.CompareTo(b.Start);
+
+            if (byStart != 0)
+            {
+                return byStart;
+            }
+
+            int byEnd = a.End.CompareTo(b.End);
+            return byEnd != 0 ? byEnd : a.Lane.CompareTo(b.Lane);
+        });
+
+        for (int i = 0; i < chart.Blocks.Count; i++)
+        {
+            chart.Blocks[i].Id = $"b{i}";
+        }
+
+        ChartScript.Compile(chart);
+        chart.Sort();
+
         if (OS.GetEnvironment("SOB_ANALYZE") == "1")
         {
-            float sparse = 0f;
-
-            for (float t = 0; t < song.Duration; t += 0.25f)
-            {
-                if (IsSparse(song, t))
-                {
-                    sparse += 0.25f;
-                }
-            }
-
-            GD.Print($"CHART sparse={sparse:0.0}s/{song.Duration:0.0}s chains={chainNotes} " +
-                     $"notes={chart.Notes.Count}");
-
-            float maxGap = 0f;
-            int gaps = 0;
-
-            for (int i = 1; i < song.Events.Length; i++)
-            {
-                float gap = song.Events[i].Time - song.Events[i - 1].Time;
-
-                if (gap > maxGap)
-                {
-                    maxGap = gap;
-                }
-
-                if (gap > 0.5f)
-                {
-                    gaps++;
-                }
-            }
-
-            GD.Print($"CHART gaps>0.5s={gaps} max={maxGap:0.00}s");
+            GD.Print($"CHART patterns={chart.Patterns.Count} blocks={chart.Blocks.Count} " +
+                     $"drums={chart.Drums.Count} notes={chart.Notes.Count} sections={sections.Count}");
         }
 
         return chart;
     }
 
-    /// <summary>Onsets per second within <paramref name="window"/> seconds of <paramref name="time"/>.</summary>
+    // ---------------------------------------------------------------------
+    // Section profiles and selection
+    // ---------------------------------------------------------------------
+
+    private static List<SongSection> BuildSections(SongAnalysis song)
+    {
+        var list = new List<SongSection>();
+
+        if (song.Sections.Length > 0)
+        {
+            foreach (SongSection section in song.Sections)
+            {
+                list.Add(new SongSection
+                {
+                    Start = RoundTime(section.Start),
+                    End = RoundTime(Math.Max(section.Start + 0.05f, section.End)),
+                    Mood = section.Mood,
+                    Energy = section.Energy,
+                    Index = section.Index,
+                });
+            }
+
+            return list;
+        }
+
+        list.Add(new SongSection
+        {
+            Start = 0f,
+            End = Math.Max(1f, song.Duration),
+            Mood = "pulse",
+            Energy = 0.5f,
+            Index = 0,
+        });
+        return list;
+    }
+
+    private static SectionProfile BuildProfile(SongAnalysis song, SongSection section,
+        int index, int sectionCount)
+    {
+        float length = Math.Max(0.1f, section.End - section.Start);
+        const float step = 0.25f;
+        float sumIntensity = 0f;
+        float sumBright = 0f;
+        float sumLoud = 0f;
+        float sparseSeconds = 0f;
+        int samples = 0;
+
+        for (float t = section.Start; t < section.End; t += step)
+        {
+            float loud = song.LoudnessAt(t);
+            float rate = LocalRate(song, t);
+            sumIntensity += song.BarIntensityAt(t);
+            sumBright += song.BrightnessAt(t);
+            sumLoud += loud;
+
+            if (loud < 0.30f || rate < 2.0f)
+            {
+                sparseSeconds += step;
+            }
+
+            samples++;
+        }
+
+        float inv = samples > 0 ? 1f / samples : 0f;
+        float avgIntensity = sumIntensity * inv;
+        float brightness = Math.Clamp(sumBright * inv, 0f, 1f);
+        float avgLoud = sumLoud * inv;
+        float sparse = Math.Clamp(sparseSeconds / length, 0f, 1f);
+
+        int kickCount = 0;
+        int snareCount = 0;
+        int hatCount = 0;
+        int melodicCount = 0;
+
+        foreach (MusicEvent e in song.Events)
+        {
+            if (e.Time >= section.Start && e.Time < section.End)
+            {
+                switch (e.Kind)
+                {
+                    case DrumKind.Kick: kickCount++; break;
+                    case DrumKind.Snare: snareCount++; break;
+                    case DrumKind.Hat: hatCount++; break;
+                    default: melodicCount++; break;
+                }
+            }
+        }
+
+        int eventCount = kickCount + snareCount + hatCount + melodicCount;
+        float density = section.Density >= 0f
+            ? section.Density
+            : Math.Clamp(eventCount / length / 6f, 0f, 1f);
+        float energy = Math.Clamp(0.45f * avgIntensity + 0.35f * avgLoud + 0.20f * section.Energy, 0f, 1f);
+
+        if (section.Brightness >= 0f)
+        {
+            brightness = Math.Clamp(section.Brightness, 0f, 1f);
+        }
+
+        bool quiet = energy < 0.28f || sparse > 0.52f || density < 0.18f;
+        string kind = quiet
+            ? index == 0 ? "intro" : index == sectionCount - 1 ? "outro" : "hush"
+            : section.Mood switch
+            {
+                "spiral" or "weave" or "wall" or "needle" or "pulse" => section.Mood,
+                _ => "pulse",
+            };
+
+        int pitch = song.DominantPitchClass();
+        float hue = ((pitch + index * 4) % 12) / 12f;
+
+        float invEvents = eventCount > 0 ? 1f / eventCount : 0f;
+
+        return new SectionProfile
+        {
+            Index = index,
+            Start = section.Start,
+            End = section.End,
+            Length = length,
+            Kind = kind,
+            Energy = energy,
+            Bright = brightness,
+            Density = density,
+            Sparse = sparse,
+            KickMix = section.KickMix >= 0f ? section.KickMix : eventCount > 0 ? kickCount * invEvents : 0.25f,
+            SnareMix = section.SnareMix >= 0f ? section.SnareMix : eventCount > 0 ? snareCount * invEvents : 0.25f,
+            HatMix = section.HatMix >= 0f ? section.HatMix : eventCount > 0 ? hatCount * invEvents : 0.25f,
+            MelodicMix = section.MelodicMix >= 0f ? section.MelodicMix : eventCount > 0 ? melodicCount * invEvents : 0.25f,
+            Main = Color.FromHsv(hue, 0.62f, 0.96f),
+            Accent = Color.FromHsv((hue + 0.13f + (index % 2) * 0.06f) % 1f, 0.68f, 1f),
+        };
+    }
+
+    // How much worse the previous pattern family may match before a new section
+    // switches away from it. Small enough that a real change still picks a new
+    // family, large enough that a mild continuation keeps developing the same one.
+    private const float ContinuityMargin = 0.35f;
+
+    private static PatternFamily? PickLibraryFamily(SectionProfile profile,
+        List<PatternFamily> families, Dictionary<string, PatternFamily> byKey,
+        string? previousFamilyKey, out float bestScore, out float previousScore, out bool keptPrevious)
+    {
+        bestScore = float.MaxValue;
+        previousScore = float.MaxValue;
+        keptPrevious = false;
+
+        if (families.Count == 0)
+        {
+            return null;
+        }
+
+        var scored = new List<(PatternFamily Family, float Score)>(families.Count);
+
+        foreach (PatternFamily family in families)
+        {
+            scored.Add((family, MatchScore(profile, family.Profile)));
+        }
+
+        scored.Sort((a, b) =>
+        {
+            int byScore = a.Score.CompareTo(b.Score);
+            return byScore != 0 ? byScore
+                : string.Compare(a.Family.Key, b.Family.Key, StringComparison.OrdinalIgnoreCase);
+        });
+
+        if (OS.GetEnvironment("SOB_SCRIPTDEBUG") == "1")
+        {
+            var top = new List<string>(3);
+
+            for (int k = 0; k < Math.Min(3, scored.Count); k++)
+            {
+                top.Add($"{scored[k].Family.Key}={scored[k].Score:0.00} [{scored[k].Family.Entries.Count} var]");
+            }
+
+            GD.Print($"CHART candidates: {string.Join(" ", top)}");
+        }
+
+        bestScore = scored[0].Score;
+
+        if (previousFamilyKey != null && byKey.TryGetValue(previousFamilyKey, out PatternFamily? previousFamily))
+        {
+            previousScore = MatchScore(profile, previousFamily.Profile);
+
+            if (previousScore <= bestScore + ContinuityMargin)
+            {
+                keptPrevious = true;
+                return previousFamily;
+            }
+        }
+
+        return scored[0].Family;
+    }
+
+    /// <summary>
+    /// Advances the variation cursor for a family. Every use of a family (a new
+    /// section, or another chunk of a long section) takes the next variant so a
+    /// long or repeated pattern evolves instead of replaying identically.
+    /// </summary>
+    private static PatternLibraryEntry NextVariant(PatternFamily family,
+        Dictionary<string, int> useCounts, out int variantIndex)
+    {
+        useCounts.TryGetValue(family.Key, out int used);
+        variantIndex = family.Entries.Count > 1 ? used % family.Entries.Count : 0;
+        useCounts[family.Key] = used + 1;
+        return family.Entries[variantIndex];
+    }
+
+    private static PatternProfile Describe(PatternLibraryEntry entry)
+    {
+        if (Profiles.TryGetValue(entry.Name, out PatternProfile? known))
+        {
+            return known;
+        }
+
+        if (!string.IsNullOrWhiteSpace(entry.Family)
+            && Profiles.TryGetValue(entry.Family, out PatternProfile? familyKnown))
+        {
+            return familyKnown;
+        }
+
+        // Unknown/user-added library pattern: neutral descriptor, slightly biased
+        // by common tags so it can still be chosen sensibly.
+        var profile = new PatternProfile();
+
+        if (entry.Tags.Contains("calm", StringComparison.OrdinalIgnoreCase)
+            || entry.Tags.Contains("rain", StringComparison.OrdinalIgnoreCase))
+        {
+            profile.Energy = 0.3f;
+            profile.Mood = "hush";
+        }
+        else if (entry.Tags.Contains("spiral", StringComparison.OrdinalIgnoreCase))
+        {
+            profile.Mood = "spiral";
+        }
+
+        return profile;
+    }
+
+    private static float MatchScore(SectionProfile section, PatternProfile pattern)
+    {
+        // The mix fields are measured and logged for diagnostics, but the hand-set
+        // per-pattern mix numbers are too coarse to steer selection. Energy,
+        // brightness and density are directly measurable on both sides.
+        float score = 2.2f * MathF.Abs(section.Energy - pattern.Energy)
+                      + 1.4f * MathF.Abs(section.Bright - pattern.Bright)
+                      + 1.8f * MathF.Abs(section.Density - pattern.Density);
+
+        string sectionMood = section.Kind is "intro" or "outro" or "hush"
+            ? "hush"
+            : section.Kind;
+
+        if (!string.Equals(sectionMood, pattern.Mood, StringComparison.OrdinalIgnoreCase))
+        {
+            score += 0.20f;
+        }
+
+        return score;
+    }
+
+    private static float CadenceFor(PatternLibraryEntry entry, SectionProfile profile, float bpm)
+    {
+        float baseScale = 1.25f;
+
+        if (!BaseCadence.TryGetValue(entry.Name, out baseScale)
+            && !BaseCadence.TryGetValue(entry.FamilyKey, out baseScale))
+        {
+            baseScale = 1.25f;
+        }
+
+        float energyScale = Mathf.Lerp(1.18f, 0.82f, profile.Energy);
+        float densityScale = Mathf.Lerp(1.10f, 0.92f, Math.Clamp(profile.Density, 0f, 1f));
+        float tempo = Mathf.Clamp((bpm - 70f) / 130f, 0f, 1f);
+        float tempoScale = Mathf.Lerp(1.06f, 0.94f, tempo);
+        return baseScale * energyScale * densityScale * tempoScale;
+    }
+
+    private static Color[] SectionPalette(SongAnalysis song, SectionProfile profile, int variantIndex)
+    {
+        int pitch = song.DominantPitchClass();
+        float baseHue = (((pitch + profile.Index * 4) % 12) / 12f + variantIndex * 0.045f) % 1f;
+        var colors = new Color[PatternLibraryEntry.MaxColors];
+        float value = 0.90f + 0.08f * profile.Bright;
+
+        for (int i = 0; i < colors.Length; i++)
+        {
+            float hue = (baseHue + i * 0.117f + (i % 2) * 0.03f) % 1f;
+            float saturation = Mathf.Lerp(0.42f, 0.72f, profile.Energy) * (i % 2 == 0 ? 1f : 0.85f);
+            colors[i] = Color.FromHsv(hue, saturation, value);
+        }
+
+        return colors;
+    }
+
+    // ---------------------------------------------------------------------
+    // Library pattern adaptation
+    // ---------------------------------------------------------------------
+
+    private static List<string> AdaptLibraryLines(PatternLibraryEntry entry, Color[] palette,
+        SectionProfile profile, float cadenceScale, float speedScale, float bpm)
+    {
+        List<string> rendered = entry.RenderLines(palette);
+        var lines = new List<string>
+        {
+            $"// Variation of library pattern '{entry.Name}' for section {profile.Index} ({profile.Kind})",
+            $"// measured: energy={F(profile.Energy, "0.00")}, brightness={F(profile.Bright, "0.00")}, " +
+            $"density={F(profile.Density, "0.0")}/s, onsets K/S/H/M=" +
+            $"{F(profile.KickMix, "0.00")}/{F(profile.SnareMix, "0.00")}/" +
+            $"{F(profile.HatMix, "0.00")}/{F(profile.MelodicMix, "0.00")}, bpm={F(bpm, "0.0")}",
+            $"// variation: cadence x{F(cadenceScale)}, speed x{F(speedScale)}",
+        };
+
+        foreach (string raw in rendered)
+        {
+            string line = raw.TrimEnd();
+            string trimmed = line.TrimStart();
+
+            if (trimmed.Length == 0 || trimmed.StartsWith("//", StringComparison.Ordinal)
+                || trimmed.StartsWith('#'))
+            {
+                lines.Add(line);
+                continue;
+            }
+
+            string? comment = null;
+            int commentIndex = line.IndexOf("//", StringComparison.Ordinal);
+
+            if (commentIndex >= 0)
+            {
+                comment = line[commentIndex..];
+                line = line[..commentIndex].TrimEnd();
+                trimmed = line.TrimStart();
+            }
+
+            if (trimmed.StartsWith("sleep ", StringComparison.Ordinal)
+                || trimmed.StartsWith("sleep\t", StringComparison.Ordinal))
+            {
+                Match match = Regex.Match(line, @"^(\s*)sleep\s+(.+)$");
+
+                if (match.Success)
+                {
+                    // Modern's `sleep (...)` syntax consumes only the parenthesised
+                    // expression, so double-wrap to apply the cadence multiplier.
+                    line = $"{match.Groups[1].Value}sleep (({match.Groups[2].Value}) * {F(cadenceScale)})";
+                }
+            }
+
+            line = Regex.Replace(line, @"\bspeed=(-?\d+(?:\.\d+)?)", match =>
+            {
+                if (!double.TryParse(match.Groups[1].Value, NumberStyles.Float,
+                        CultureInfo.InvariantCulture, out double value))
+                {
+                    return match.Value;
+                }
+
+                return "speed=" + F(value * speedScale);
+            });
+
+            if (comment != null)
+            {
+                line = line.Length > 0 ? line + " " + comment : comment;
+            }
+
+            lines.Add(line);
+        }
+
+        return lines;
+    }
+
+    private static void AddFallbackPattern(Chart chart, string name, SectionProfile profile)
+    {
+        string hex = Hex(profile.Main);
+        var lines = new List<string>
+        {
+            "// Fallback pattern (no library patterns found).",
+            "start:",
+            $"  a = {F((profile.Index * 37) % 180)}",
+            "default:",
+            $"  shot(boss, a, form=ring, count={Count(10 + 8 * profile.Energy)}, " +
+            $"speed={F(1.2 + 0.5 * profile.Energy)}, sprite=ball, color={hex})",
+            $"  a += {F(17 + 9 * profile.Energy)}",
+            $"  sleep {F(1.4 - 0.4 * profile.Energy)}",
+        };
+
+        var pattern = new ChartScript.Pattern { Name = name };
+        pattern.Lines.AddRange(lines);
+        chart.Patterns.Add(pattern);
+    }
+
+    // ---------------------------------------------------------------------
+    // Accent, flourish and lyric blocks
+    // ---------------------------------------------------------------------
+
+    private static float BlockEnd(SongSection section, int index, int count)
+    {
+        float end = index + 1 < count ? section.End - 0.001f : section.End;
+        return Math.Max(section.Start + 0.05f, RoundTime(end));
+    }
+
+    /// <summary>
+    /// Splits a long section into shorter main-pattern blocks (about six bars each)
+    /// so variations of the same family can take over during a long groove instead
+    /// of replaying one pattern unchanged for the whole section.
+    /// </summary>
+    private static List<(float Start, float End)> SectionChunks(SongSection section, int index,
+        int count, SongAnalysis song)
+    {
+        float end = BlockEnd(section, index, count);
+        float start = section.Start;
+        float span = Math.Max(0.05f, end - start);
+        float barSeconds = Math.Max(0.25f, song.BeatsPerBar * 60f / Math.Max(1f, song.Bpm));
+        float maxChunk = 6f * barSeconds;
+        int chunks = span > maxChunk * 1.25f ? (int)Math.Ceiling(span / maxChunk) : 1;
+        var list = new List<(float Start, float End)>();
+
+        if (chunks <= 1)
+        {
+            list.Add((RoundTime(start), end));
+            return list;
+        }
+
+        float offset = song.BeatTimes.Length > 0 ? song.BeatTimes[0] : 0f;
+        var cuts = new List<float> { start };
+
+        for (int c = 1; c < chunks; c++)
+        {
+            float target = start + span * c / chunks;
+            float snapped = target;
+
+            if (target > offset)
+            {
+                float candidate = offset + MathF.Round((target - offset) / barSeconds) * barSeconds;
+
+                if (candidate > start + 1.0f && candidate < end - 1.0f)
+                {
+                    snapped = candidate;
+                }
+            }
+
+            float minLen = Math.Max(0.75f, Math.Min(2.5f, span / (chunks * 2f)));
+
+            if (snapped <= cuts[^1] + minLen)
+            {
+                snapped = target;
+            }
+
+            if (snapped >= end - minLen)
+            {
+                snapped = end - minLen;
+            }
+
+            if (snapped <= cuts[^1] + 0.05f)
+            {
+                snapped = cuts[^1] + (end - cuts[^1]) / (chunks - c + 1);
+            }
+
+            cuts.Add(RoundTime(snapped));
+        }
+
+        for (int c = 0; c < chunks; c++)
+        {
+            float chunkStart = RoundTime(cuts[c]);
+            float chunkEnd = c + 1 < chunks
+                ? Math.Max(chunkStart + 0.05f, RoundTime(cuts[c + 1] - 0.001f))
+                : end;
+            list.Add((chunkStart, chunkEnd));
+        }
+
+        return list;
+    }
+
+    private static void AddPattern(Chart chart, string name, List<string> lines)
+    {
+        foreach (ChartScript.Pattern existing in chart.Patterns)
+        {
+            if (string.Equals(existing.Name, name, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+        }
+
+        var pattern = new ChartScript.Pattern { Name = name };
+        pattern.Lines.AddRange(lines);
+        chart.Patterns.Add(pattern);
+    }
+
+    private static void AddSectionFlourishBlocks(Chart chart, SongAnalysis song,
+        List<SectionProfile> profiles, List<SongSection> sections)
+    {
+        foreach (SectionProfile profile in profiles)
+        {
+            if (profile.Index == 0 || profile.Kind is "intro" or "outro" or "hush")
+            {
+                continue;
+            }
+
+            string name = $"auto_flourish_{profile.Index}";
+            string hex = Hex(profile.Main);
+            string accentHex = Hex(profile.Accent);
+            int count = Math.Clamp(Count(10 + 6 * profile.Energy), 8, 20);
+            var lines = new List<string>
+            {
+                "// Section-change flourish.",
+                "start:",
+                $"  shot(boss, time * {F(23 + profile.Index * 5)}, form=ring, count={count}, " +
+                $"speed={F(1.5 + 0.45 * profile.Energy)}, sprite=crystal, color={hex})",
+                $"  shot(boss, time * {F(15 + profile.Index * 3)} + 110, form=ring, count=" +
+                $"{Count(4 + 2 * profile.Energy)}, speed={F(0.95 + 0.35 * profile.Energy)}, " +
+                $"sprite=crystal, color={accentHex}, " +
+                "motion=motion(move(0.25), curve(55, 1.2, 0.85), move()))",
+            };
+
+            AddPattern(chart, name, lines);
+            chart.Blocks.Add(new ChartBlock
+            {
+                Start = profile.Start,
+                End = RoundTime(Math.Min(song.Duration, profile.Start + 0.5f)),
+                Pattern = name,
+                Lane = 2,
+            });
+        }
+    }
+
+    private static void AddAccentBlocks(Chart chart, SongAnalysis song,
+        List<SectionProfile> profiles, List<SongSection> sections)
+    {
+        var events = new List<(float Time, int Band, bool Layer, float Strength)>(
+            song.Entrances.Length + song.LayerChanges.Length);
+
+        foreach (InstrumentEntrance entrance in song.Entrances)
+        {
+            events.Add((entrance.Time, entrance.Band, false, 1f));
+        }
+
+        foreach (LayerChange change in song.LayerChanges)
+        {
+            events.Add((change.Time, change.Band, true, Math.Clamp(change.Strength / 2f, 0.5f, 1.5f)));
+        }
+
+        events.Sort((a, b) => a.Time.CompareTo(b.Time));
+        float lastTime = -99f;
+        int accentIndex = 0;
+
+        foreach ((float time, int band, bool layer, float strength) in events)
+        {
+            if (time <= 0.2f || time >= song.Duration - 0.2f || time - lastTime < 1.6f)
+            {
+                continue;
+            }
+
+            SectionProfile? profile = ProfileAt(profiles, sections, time);
+
+            if (profile != null && profile.Kind is "intro" or "outro" or "hush")
+            {
+                continue;
+            }
+
+            float accentTime = RoundTime(time);
+            lastTime = time;
+            bool strong = layer && strength > 1.0f;
+            Color colour = Color.FromHsv((band + 0.15f) / 5f, 0.58f, 1f);
+            string hex = Hex(colour);
+            string sprite = band >= 3 ? "diamond" : "ball";
+            string name = $"auto_accent_{accentIndex++}";
+            var lines = new List<string>
+            {
+                $"// {(layer ? "layer change" : "instrument entrance")} in band {band}",
+                "start:",
+                $"  shot(boss, time * {F(17 + band * 4)}, form=ring, count={(strong ? 12 : 8)}, " +
+                $"speed={F(strong ? 2.1 : 1.9)}, sprite={sprite}, color={hex})",
+            };
+
+            if (strong)
+            {
+                lines.Add($"  shot(boss, time * 0.7 + 45, form=ring, count=5, speed=1.3, " +
+                          $"sprite=crystal, color={hex}, " +
+                          "motion=motion(move(0.2), curve(75, 1.0, 0.8), move()))");
+            }
+
+            AddPattern(chart, name, lines);
+            chart.Blocks.Add(new ChartBlock
+            {
+                Start = accentTime,
+                End = RoundTime(Math.Min(song.Duration, accentTime + 0.5f)),
+                Pattern = name,
+                Lane = 2,
+            });
+        }
+    }
+
+    private static SectionProfile? ProfileAt(List<SectionProfile> profiles,
+        List<SongSection> sections, float time)
+    {
+        for (int i = 0; i < sections.Count; i++)
+        {
+            if (time >= sections[i].Start && time < sections[i].End)
+            {
+                return profiles[i];
+            }
+        }
+
+        return null;
+    }
+
+    private static void AddLyricBlocks(Chart chart, SongAnalysis song, List<LyricLine>? lyrics)
+    {
+        if (lyrics == null || lyrics.Count == 0)
+        {
+            return;
+        }
+
+        var defined = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (LyricLine line in lyrics)
+        {
+            if (line.Time <= 0.2f || line.Time >= song.Duration - 0.5f)
+            {
+                continue;
+            }
+
+            float sentiment = Math.Clamp(line.Sentiment, -1f, 1f);
+            bool warm = sentiment >= 0f;
+            bool strong = Math.Abs(sentiment) > 0.35f || line.Text.Length > 28;
+            string name = $"auto_lyric_{(warm ? "warm" : "cold")}_{(strong ? "strong" : "soft")}";
+            string colour = warm ? (strong ? "#ffb347" : "#ffcb66") : (strong ? "#8f8cff" : "#6fb8ff");
+
+            if (defined.Add(name))
+            {
+                var lines = new List<string>
+                {
+                    $"// Lyric accent layer ({(warm ? "warm" : "cold")}, {(strong ? "strong" : "soft")})",
+                    "start:",
+                };
+
+                if (strong)
+                {
+                    lines.Add($"  shot(boss, time * 46, form=ring, count=7, speed=1.45, " +
+                              $"sprite=crystal, color={colour}, " +
+                              "motion=motion(move(0.25), curve(60, 1.15, 0.85), move()))");
+                    lines.Add($"  shot(boss, time * 30 + 90, form=ring, count=8, speed=1.5, " +
+                              $"sprite=ball, color={colour})");
+                }
+                else
+                {
+                    lines.Add($"  shot(boss, time * 46, form=ring, count=4, speed=1.1, " +
+                              $"sprite=crystal, color={colour}, " +
+                              "motion=motion(move(0.25), curve(55, 1.2, 0.85), move()))");
+                }
+
+                AddPattern(chart, name, lines);
+            }
+
+            string words = line.Text.Length > 42 ? line.Text[..42] : line.Text;
+            float lyricTime = RoundTime(line.Time);
+            chart.Lyrics.Add((lyricTime, words));
+            chart.Blocks.Add(new ChartBlock
+            {
+                Start = lyricTime,
+                End = RoundTime(Math.Min(song.Duration, lyricTime + 0.4f)),
+                Pattern = name,
+                Lane = 3,
+            });
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Small helpers
+    // ---------------------------------------------------------------------
+
     private static float LocalRate(SongAnalysis song, float time, float window = 1.5f)
     {
         MusicEvent[] events = song.Events;
@@ -656,473 +1123,12 @@ public static class ChartGenerator
         return lo;
     }
 
-    /// <summary>
-    /// True in a quiet, thin stretch: an intro, a breakdown, the gap before a drop.
-    /// These are authored as melodic chains instead of a section family, which is what
-    /// lets the pauses stay empty and the melody be the thing you see.
-    /// </summary>
-    private static bool IsSparse(SongAnalysis song, float time) =>
-        song.LoudnessAt(time) < 0.30f || LocalRate(song, time) < 2.0f;
+    private static float RoundTime(float time) => MathF.Round(time, 4);
 
-    private static ChartNote HomingNote(MusicEvent e, float x, float y, float intensity, Color colour, string proto) => new()    {
-        Time = e.Time,
-        Kind = NoteKind.Homing,
-        X = x,
-        Y = y,
-        Count = intensity > 0.6f ? 3 : 2,
-        Speed = 1.5f,
-        Spread = 0.9f,
-        ColorValue = colour,
-        Proto = proto,
-        Turn = 0.035f,
-        Life = 150f,
-    };
+    private static string Hex(Color colour) => "#" + colour.ToHtml(false);
 
-    /// <summary>Bigger shapes on the downbeat, tailored to the section family.</summary>
-    private static void Downbeat(Chart chart, string mood, MusicEvent e, float intensity, Color accent, int index)
-    {
-        switch (mood)
-        {
-            case "wall":
-                // Two heavy rings, the second offset so they interleave.
-                chart.Notes.Add(new ChartNote
-                {
-                    Time = e.Time,
-                    Kind = NoteKind.Ring,
-                    X = 0.5f,
-                    Y = 0.16f,
-                    Angle = 0f,
-                    Count = (int)Math.Clamp(14 + 10 * intensity, 8, 30),
-                    Speed = 0.62f,
-                    Spread = (float)Math.Tau,
-                    ColorValue = accent,
-                    Proto = "bigball",
-                });
+    private static int Count(double value) => (int)Math.Round(value);
 
-                chart.Notes.Add(new ChartNote
-                {
-                    Time = e.Time + 0.12f,
-                    Kind = NoteKind.Ring,
-                    X = 0.5f,
-                    Y = 0.16f,
-                    Angle = 0.18f,
-                    Count = (int)Math.Clamp(8 + 6 * intensity, 4, 18),
-                    Speed = 1.15f,
-                    Spread = (float)Math.Tau,
-                    ColorValue = accent,
-                    Proto = "plainball",
-                });
-                break;
-
-            case "needle":
-for (int arm = 0; arm < 2; arm++)
-                {
-                    chart.Notes.Add(new ChartNote
-                    {
-                        Time = e.Time,
-                        Kind = NoteKind.Spiral,
-                        X = 0.5f,
-                        Y = 0.16f,
-                        Angle = arm * MathF.PI + e.Time * 1.3f,
-                        Count = 4,
-                        Speed = 3.2f,
-                        Spread = (float)(Math.Tau / 4),
-                        ColorValue = accent,
-                        Proto = "rice",
-                    });
-                }
-
-                break;
-
-            case "weave":
-                for (int arm = 0; arm < 2; arm++)
-                {
-                    chart.Notes.Add(new ChartNote
-                    {
-                        Time = e.Time,
-                        Kind = NoteKind.Fan,
-                        X = 0.5f,
-                        Y = 0.16f,
-                        Angle = arm * MathF.PI,
-                        Count = 5,
-                        Speed = 2.2f + intensity,
-                        Spread = 0.55f,
-                        ColorValue = accent,
-                        Proto = "ball",
-                    });
-                }
-
-                break;
-
-            default:
-                chart.Notes.Add(new ChartNote
-                {
-                    Time = e.Time,
-                    Kind = NoteKind.Bloom,
-                    X = 0.5f,
-                    Y = 0.16f,
-                    Angle = e.Time * 0.6f,
-                    Count = 5 + index % 3,
-                    Speed = 1.0f + 0.9f * intensity,
-                    Spread = (float)Math.Tau,
-                    Curve = 0.012f,
-                    ColorValue = accent,
-                    Proto = "crystal",
-                });
-                break;
-        }
-    }
-
-    /// <summary>
-    /// The always-on layer: fixed-rate spiral bursts whose density follows the
-    /// track's loudness. Emitted only in the families where a steady pulse helps.
-    /// </summary>
-    private static void AddSpiralLayer(Chart chart, SongAnalysis song)
-    {
-        float step = 1f / SpiralRate;
-
-        for (float t = 0.5f; t < song.Duration - 1f; t += step)
-        {
-            SongSection? section = song.SectionAt(t);
-            string mood = section?.Mood ?? "pulse";
-
-            if (mood is "wall" or "weave")
-            {
-                continue;
-            }
-
-            if (IsSparse(song, t))
-            {
-                continue;
-            }
-
-            float intensity = song.BarIntensityAt(t);
-
-            if (intensity < 0.18f)
-            {
-                continue;
-            }
-
-            float loudness = Math.Clamp(song.LoudnessAt(t) * 6f, 0f, 1f);
-            int arms = mood == "spiral" ? 2 + (int)(loudness * 2f) : 1 + (int)(loudness * 2f);
-
-            chart.Notes.Add(new ChartNote
-            {
-                Time = chart.Quantise(t, 0.125f),
-                Kind = NoteKind.Spiral,
-                X = 0.5f,
-                Y = 0.16f,
-                Angle = t * (float)Math.Tau / (chart.BeatSeconds * 4f),
-                Count = arms,
-                Speed = 1.3f + 1.1f * intensity,
-                Spread = (float)Math.Tau / arms,
-                ColorValue = MoodColour(song, section?.Index ?? 0, 0.58f),
-                Proto = mood == "spiral" ? "diamond" : song.BrightnessAt(t) > 0.55f ? "diamond" : "rice",
-            });
-        }
-    }
-
-    /// <summary>A flourish at every section change so the switch is audible/visible.</summary>
-    private static void AddSectionTransitions(Chart chart, SongAnalysis song)
-    {
-        foreach (SongSection section in song.Sections)
-        {
-            if (section.Index == 0)
-            {
-                continue;
-            }
-
-            // Do not punctuate a section change that lands in a quiet passage: the
-            // silence there is the point.
-            if (IsSparse(song, section.Start))
-            {
-                continue;
-            }
-
-            float time = section.Start;
-            Color colour = MoodColour(song, section.Index, 0.7f);
-
-            chart.Notes.Add(new ChartNote
-            {
-                Time = time,
-                Kind = NoteKind.Ring,
-                X = 0.5f,
-                Y = 0.18f,
-                Angle = time,
-                Count = 20,
-                Speed = 1.6f,
-                Spread = (float)Math.Tau,
-                ColorValue = colour,
-                Proto = "crystal",
-            });
-
-            chart.Notes.Add(new ChartNote
-            {
-                Time = time + 0.05f,
-                Kind = NoteKind.Bloom,
-                X = 0.5f,
-                Y = 0.18f,
-                Angle = time * 0.5f,
-                Count = 6,
-                Speed = 1.2f,
-                Spread = (float)Math.Tau,
-                Curve = 0.02f,
-                ColorValue = colour,
-                Proto = "crystal",
-            });
-        }
-    }
-
-    /// <summary>
-    /// One-off accents where an instrument comes in. Two signals feed this: an
-    /// entrance (a band returning after being quiet) and a layer change (a new part
-    /// starting on top of a busy mix, e.g. a piano over a guitar bed). Both mean
-    /// "something was added", so both add extra shapes on top of the section's
-    /// pattern without changing its family.
-    /// </summary>
-    private static void AddInstrumentAccents(Chart chart, SongAnalysis song)
-    {
-        var events = new List<(float Time, int Band, bool Layer, float Strength)>(
-            song.Entrances.Length + song.LayerChanges.Length);
-
-        foreach (InstrumentEntrance entrance in song.Entrances)
-        {
-            events.Add((entrance.Time, entrance.Band, false, 1f));
-        }
-
-        foreach (LayerChange change in song.LayerChanges)
-        {
-            events.Add((change.Time, change.Band, true,
-                Math.Clamp(change.Strength / 2f, 0.5f, 1.5f)));
-        }
-
-        events.Sort((a, b) => a.Time.CompareTo(b.Time));
-
-        float lastTime = -99f;
-
-        foreach ((float time, int band, bool layer, float strength) in events)
-        {
-            if (time - lastTime < 1.6f)
-            {
-                continue;
-            }
-
-            lastTime = time;
-
-            float hue = band / 5f;
-            var colour = Color.FromHsv(hue, 0.6f, 1f);
-            bool strong = layer && strength > 1.0f;
-
-            chart.Notes.Add(new ChartNote
-            {
-                Time = time,
-                Kind = NoteKind.Ring,
-                X = 0.5f,
-                Y = 0.16f,
-                Angle = time * 1.1f,
-                Count = strong ? 12 : 8,
-                Speed = strong ? 2.1f : 1.9f,
-                Spread = (float)Math.Tau,
-                ColorValue = colour,
-                Proto = band >= 3 ? "diamond" : "ball",
-            });
-
-            if (strong)
-            {
-                // A strong layer change gets a second, slower shape so it reads like a
-                // new part joining the mix rather than a stray accent.
-                chart.Notes.Add(new ChartNote
-                {
-                    Time = time + 0.12f,
-                    Kind = NoteKind.Fan,
-                    X = 0.5f,
-                    Y = 0.16f,
-                    Angle = time * 0.7f,
-                    Count = 5,
-                    Speed = 1.3f,
-                    Spread = 2.4f,
-                    ColorValue = colour,
-                    Proto = "crystal",
-                });
-            }
-        }
-    }
-
-    /// <summary>
-    /// Keeps the number of bullets on screen roughly constant.
-    ///
-    /// Each family gets its own counts, and without a global budget a slow heavy
-    /// section stacks up until the screen is solid while a fast section looks empty.
-    /// This walks the chart, tracks how many bullets are still alive (estimated from
-    /// each note's speed), and trims or drops notes that would overshoot the budget.
-    /// </summary>
-    private static void LimitDensity(Chart chart, float budget = 260f)
-    {
-        var expiries = new List<(float Time, int Count)>();
-        int head = 0;
-        float live = 0f;
-
-        foreach (ChartNote note in chart.Notes)
-        {
-            while (head < expiries.Count && expiries[head].Time <= note.Time)
-            {
-                live -= expiries[head].Count;
-                head++;
-            }
-
-            if (live > budget * 1.6f)
-            {
-                note.Count = 0;
-                continue;
-            }
-
-            if (live > budget)
-            {
-                int allowed = (int)MathF.Max(1f, budget - live + note.Count * 0.25f);
-                note.Count = Math.Min(note.Count, Math.Max(1, allowed));
-            }
-
-            float speed = MathF.Max(0.4f, note.Speed);
-            float lifetime = Math.Clamp(560f / speed / 60f, 1.2f, 8f);
-
-            expiries.Add((note.Time + lifetime, note.Count));
-            live += note.Count;
-        }
-
-        chart.Notes.RemoveAll(n => n.Count <= 0);
-    }
-
-    /// <summary>
-    /// Lyrics give the chart a vocal layer: every sung line starts with a bloom whose
-    /// size follows the line's length, and whose colour follows its sentiment — warm
-    /// gold for positive lines, cold blue for negative ones. The words are also saved
-    /// with the chart so the editor can show where lines land.
-    /// </summary>
-    private static void AddLyricNotes(Chart chart, SongAnalysis song, List<LyricLine> lyrics)
-    {
-        foreach (LyricLine line in lyrics)
-        {
-            if (line.Time <= 0.2f || line.Time >= song.Duration - 0.5f)
-            {
-                continue;
-            }
-
-            float sentiment = Math.Clamp(line.Sentiment, -1f, 1f);
-            float hue = sentiment >= 0f
-                ? Mathf.Lerp(0.13f, 0.05f, 1f - sentiment)   // gold -> orange
-                : Mathf.Lerp(0.58f, 0.72f, -sentiment);      // blue -> violet
-
-            var colour = Color.FromHsv(hue, 0.55f, 1f);
-
-            int arms = Math.Clamp(3 + (int)(line.Length * 2f), 3, 8);
-            float strength = 0.8f + Math.Abs(sentiment) * 0.8f;
-
-            chart.Notes.Add(new ChartNote
-            {
-                Time = line.Time,
-                Kind = NoteKind.Bloom,
-                X = 0.5f,
-                Y = 0.16f,
-                Angle = line.Time * 0.8f,
-                Count = arms,
-                Speed = 1.1f * strength,
-                Spread = (float)Math.Tau,
-                Curve = 0.016f,
-                ColorValue = colour,
-                Proto = "crystal",
-            });
-
-            // Emphasis: a strong line also throws a small ring.
-            if (Math.Abs(sentiment) > 0.35f)
-            {
-                chart.Notes.Add(new ChartNote
-                {
-                    Time = line.Time + 0.08f,
-                    Kind = NoteKind.Ring,
-                    X = 0.5f,
-                    Y = 0.16f,
-                    Angle = line.Time,
-                    Count = 8,
-                    Speed = 1.5f + 0.5f * Math.Abs(sentiment),
-                    Spread = (float)Math.Tau,
-                    ColorValue = colour,
-                    Proto = "ball",
-                });
-            }
-
-            string words = line.Text.Length > 42 ? line.Text[..42] : line.Text;
-            chart.Lyrics.Add((line.Time, words));
-        }
-    }
-
-    /// <summary>
-    /// Keeps beams fair. Only one beam may be on screen at a time, its rotation is
-    /// capped so it can always be walked around, wide beams get a long warning, and
-    /// overlapping groups are dropped. Without this a busy section could stack three
-    /// sweeps into the same half second and make the screen unwinnable.
-    /// </summary>
-    private static void LimitLasers(Chart chart)
-    {
-        float previousEnd = -99f;
-
-        foreach (ChartNote note in chart.Notes)
-        {
-            if (note.Kind is not (NoteKind.Laser or NoteKind.Sweep or NoteKind.Curve))
-            {
-                continue;
-            }
-
-            note.Warn = Math.Max(note.Warn, 55f);
-            note.Width = Math.Min(note.Width, 10f);
-            note.Count = Math.Clamp(note.Count, 1, 2);
-            note.Spread = Math.Min(note.Spread, 0.45f);
-
-            float active = Math.Clamp(note.Life, 8f, 90f);
-            note.Life = active;
-
-            // At most ~0.85 rad of travel over the beam's life.
-            float maxSpeed = 0.85f / (active / 60f);
-            note.Speed = Math.Clamp(note.Speed, -maxSpeed, maxSpeed);
-
-            float start = note.Time;
-            float end = start + (note.Warn + active) / 60f;
-
-            if (start < previousEnd + 0.3f)
-            {
-                // Another beam is still on screen: drop this one.
-                note.Count = 0;
-                continue;
-            }
-
-            previousEnd = end;
-        }
-
-        chart.Notes.RemoveAll(n => n.Count <= 0);
-    }
-
-    /// <summary>Section colour: the track's key, shifted a major third per section.</summary>
-    private static Color MoodColour(SongAnalysis song, int sectionIndex, float lightness)
-    {
-        int pc = song.DominantPitchClass();
-        float hue = ((pc + sectionIndex * 4) % 12) / 12f;
-        return Color.FromHsv(hue, 0.62f, Math.Clamp(lightness + 0.3f, 0f, 1f));
-    }
-
-    /// <summary>Sprite choice from the track's brightness.</summary>
-    private static string BrightProto(SongAnalysis song, float time)
-    {
-        float brightness = song.BrightnessAt(time);
-
-        if (brightness < 0.35f)
-        {
-            return "bigball";
-        }
-
-        if (brightness < 0.6f)
-        {
-            return "plainball";
-        }
-
-        return "ball";
-    }
+    private static string F(double value, string format = "0.###") =>
+        value.ToString(format, CultureInfo.InvariantCulture);
 }

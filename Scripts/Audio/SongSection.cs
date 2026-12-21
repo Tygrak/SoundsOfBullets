@@ -14,6 +14,18 @@ public sealed class SongSection
     /// <summary>0..1, how loud/busy the section is.</summary>
     public float Energy;
 
+    /// <summary>Measured 0..1 spectral brightness (-1 when not computed).</summary>
+    public float Brightness = -1f;
+
+    /// <summary>Measured 0..1 onset density relative to the track (-1 when not computed).</summary>
+    public float Density = -1f;
+
+    /// <summary>Measured shares of spectral-flux activity. Sum to ~1.</summary>
+    public float KickMix = -1f;
+    public float SnareMix = -1f;
+    public float HatMix = -1f;
+    public float MelodicMix = -1f;
+
     /// <summary>Index in the song, used to vary colours.</summary>
     public int Index;
 

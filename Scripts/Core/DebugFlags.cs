@@ -13,6 +13,9 @@ public static class DebugFlags
     /// <summary><c>SOB_GOD=1</c> - the player cannot be hit (useful for screenshots).</summary>
     public static readonly bool GodMode = OS.GetEnvironment("SOB_GOD") == "1";
 
+    /// <summary><c>SOB_HITBOXES=1</c> - draw bullet/player collision hitboxes on startup.</summary>
+    public static readonly bool Hitboxes = OS.GetEnvironment("SOB_HITBOXES") == "1";
+
     /// <summary><c>SOB_AUTOFIRE=1</c> - hold the shot button automatically.</summary>
     public static readonly bool AutoFire = OS.GetEnvironment("SOB_AUTOFIRE") == "1";
 
@@ -56,6 +59,7 @@ public static class DebugFlags
         "SOB_OPENPAUSE", "SOB_OPENOPTS", "SOB_SETTINGSTEST",
         "SOB_LYRICSTEST", "SOB_LYRICQUERY", "SOB_RESTARTFRAME", "SOB_BOMBFRAME",
         "SOB_MMTEST", "SOB_MMTEST2", "SOB_TESTMOVE", "SOB_WDBG", "SOB_NOMUSIC",
+        "SOB_HITBOXES", "SOB_GENTEST", "SOB_GENFORCE",
     };
 
     /// <summary>

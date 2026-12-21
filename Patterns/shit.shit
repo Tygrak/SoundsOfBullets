@@ -1,21 +1,21 @@
 # Pattern library file (common): same pattern ... end syntax as charts.
 # Library properties go inside each block before the script: colors, tags, desc.
 
-pattern drum_bloom_bursts
+pattern drum_curve_bursts
 colors:#ffb86c,#ffa26c,#89ff6c
-tags:common,drums,bloom
-desc:"Drum-triggered offset blooms: kick/snare/hat each add a rotating bloom fan (needs drum onsets in the chart)."
+tags:common,drums,curve
+desc:"Drum-triggered offset curved rings: kick/snare/hat each add a rotating crystal ring that curls outward on a curve (needs drum onsets in the chart)."
 start:
   a = -90
 kick:
   a += 13
-  shot_aimed(boss, player, form=bloom, count=8, offset=a, spread=16, speed=2.6, sprite=ball, color={color1})
+  shot(boss, a, form=ring, count=8, speed=2.6, sprite=ball, color={color1}, motion=motion(move(0.2), curve(60, 1.0, 0.85), move()))
 snare:
   a += 13
-  shot_aimed(boss, player, form=bloom, count=5, offset=a, spread=16, speed=2.4, sprite=ball, color={color2})
+  shot(boss, a, form=ring, count=5, speed=2.4, sprite=ball, color={color2}, motion=motion(move(0.2), curve(60, 1.0, 0.85), move()))
 hat:
   a += 7
-  shot_aimed(boss, player, form=bloom, count=13, offset=a, spread=16, speed=2.2, sprite=ball, color={color3})
+  shot(boss, a, form=ring, count=13, speed=2.2, sprite=ball, color={color3}, motion=motion(move(0.2), curve(60, 1.0, 0.85), move()))
 end
 
 pattern drum_full_kit

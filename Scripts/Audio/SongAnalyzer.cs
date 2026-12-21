@@ -336,6 +336,9 @@ public sealed class SongAnalyzer
         }
         float[] centroid = _centroid.ToArray();
         float[] flux = _flux.ToArray();
+        float[] rawKickFlux = _kickFlux.ToArray();
+        float[] rawSnareFlux = _snareFlux.ToArray();
+        float[] rawHatFlux = _hatFlux.ToArray();
 
         // --- onset envelope: flux minus its local average --------------------
         float[] envelope = new float[flux.Length];
@@ -356,6 +359,7 @@ public sealed class SongAnalyzer
             envelope[i] = Math.Max(0f, flux[i] - mean * 1.15f);
         }
 
+        float[] rawEnvelope = (float[])envelope.Clone();
         envelope = Normalise(envelope);
 
         // --- onsets ---------------------------------------------------------
@@ -575,7 +579,9 @@ public sealed class SongAnalyzer
 
         // --- sections + instrument entrances ---------------------------------
         (SongSection[] sections, InstrumentEntrance[] entrances) =
-            BuildSections(bands, rms, centroid, envelope, beatTimes, beatSeconds, frameRate, duration);
+            BuildSections(bands, rms, _rms.ToArray(), centroid, envelope, rawEnvelope,
+                flux, rawKickFlux, rawSnareFlux, rawHatFlux,
+                beatTimes, beatSeconds, frameRate, duration);
 
         // --- genre ----------------------------------------------------------
         string genre = GuessGenre(bpm, rms, centroid, envelope, _chroma);
@@ -781,8 +787,20 @@ public sealed class SongAnalyzer
     /// four bars apart. Each section is then labelled with a "mood" from its mean
     /// features, which the chart generator maps to a pattern family.</para>
     /// </summary>
+    /// <summary>
+    /// Finds musical sections by change-point segmentation instead of a fixed
+    /// section count. Bars are described by eight core features (loudness, onset
+    /// density, kick/snare activity, bass/low/mid/high band energy) plus three
+    /// lightly weighted texture features (brightness, air band, hi-hat activity).
+    /// A penalised piecewise-linear fit finds sustained changes; gradual builds
+    /// fit a line and are not split, and weak trend kinks are pruned. Boundaries
+    /// are then refined on the frame-level signal so a change in the middle of a
+    /// bar snaps to the onset where it actually happens.
+    /// </summary>
     private static (SongSection[] Sections, InstrumentEntrance[] Entrances) BuildSections(
-        float[][] bands, float[] rms, float[] centroid, float[] envelope,
+        float[][] bands, float[] rmsNorm, float[] rawRms, float[] centroid,
+        float[] envelopeNorm, float[] rawEnvelope,
+        float[] totalFlux, float[] kickFlux, float[] snareFlux, float[] hatFlux,
         List<float> beatTimes, float beatSeconds, int frameRate, float duration)
     {
         if (beatTimes.Count < 8)
@@ -800,288 +818,361 @@ public sealed class SongAnalyzer
         }
 
         float barSeconds = Math.Max(0.05f, beatSeconds * 4f);
+        int frames = Math.Max(1, Math.Min(rawRms.Length, rawEnvelope.Length));
+        frames = Math.Min(frames, Math.Min(centroid.Length, kickFlux.Length));
+        frames = Math.Min(frames, Math.Min(snareFlux.Length, hatFlux.Length));
+        frames = Math.Min(frames, bands[0].Length);
+        frames = Math.Min(frames, (int)(duration * frameRate) + 256);
         int bars = Math.Max(1, (int)Math.Ceiling((duration - beatTimes[0]) / barSeconds));
-        int features = 8;
-        var bar = new float[bars, features];
+
+        float[] barRmsNorm = new float[bars];
+        float[] barRawRms = new float[bars];
+        float[] barEnvNorm = new float[bars];
+        float[] barRawEnv = new float[bars];
+        float[] barKick = new float[bars];
+        float[] barSnare = new float[bars];
+        float[] barHat = new float[bars];
+        float[] barCentroid = new float[bars];
+        float[,] barBands = new float[bars, 5];
 
         for (int b = 0; b < bars; b++)
         {
             float from = beatTimes[0] + b * barSeconds;
-            int f0 = Math.Clamp((int)(from * frameRate), 0, rms.Length - 1);
-            int f1 = Math.Clamp((int)((from + barSeconds) * frameRate), 0, rms.Length - 1);
+            int f0 = Math.Clamp((int)(from * frameRate), 0, frames - 1);
+            int f1 = Math.Clamp((int)((from + barSeconds + 0.001f) * frameRate), f0 + 1, frames);
+            int n = Math.Max(1, f1 - f0);
 
-            float loud = 0f, bright = 0f, density = 0f;
-            var bandMean = new float[bandNames.Length];
-            int count = 0;
+            float rmsSum = 0f, rawRmsSum = 0f, envSum = 0f, rawEnvSum = 0f;
+            float kickSum = 0f, snareSum = 0f, hatSum = 0f, centSum = 0f;
+            var bandSum = new float[5];
 
-            for (int f = f0; f <= f1; f++)
+            for (int f = f0; f < f1; f++)
             {
-                loud += rms[f];
-                bright += centroid[f];
-                density += envelope[f];
+                rmsSum += rmsNorm[f];
+                rawRmsSum += rawRms[f];
+                envSum += envelopeNorm[f];
+                rawEnvSum += rawEnvelope[f];
+                kickSum += kickFlux[f];
+                snareSum += snareFlux[f];
+                hatSum += hatFlux[f];
+                centSum += centroid[f];
 
-                for (int i = 0; i < bandNames.Length; i++)
+                for (int i = 0; i < 5; i++)
                 {
-                    bandMean[i] += bands[i][f];
+                    bandSum[i] += bands[i][f];
                 }
-
-                count++;
             }
 
-            int n = Math.Max(1, count);
-            bar[b, 0] = bandMean[0] / n;
-            bar[b, 1] = bandMean[1] / n;
-            bar[b, 2] = bandMean[2] / n;
-            bar[b, 3] = bandMean[3] / n;
-            bar[b, 4] = bandMean[4] / n;
-            bar[b, 5] = loud / n;
-            bar[b, 6] = Math.Clamp(bright / n / 3000f, 0f, 1f);
-            bar[b, 7] = Math.Clamp(density / n * 2.2f, 0f, 1f);
+            barRmsNorm[b] = rmsSum / n;
+            barRawRms[b] = rawRmsSum / n;
+            barEnvNorm[b] = envSum / n;
+            barRawEnv[b] = rawEnvSum / n;
+            barKick[b] = kickSum / n;
+            barSnare[b] = snareSum / n;
+            barHat[b] = hatSum / n;
+            barCentroid[b] = centSum / n;
+
+            for (int i = 0; i < 5; i++)
+            {
+                barBands[b, i] = bandSum[i] / n;
+            }
         }
 
-        // Standardise every feature so loudness and spectrum contribute equally to
-        // novelty (otherwise one big feature dominates and sections are missed).
-        var featureMean = new float[features];
-        var featureStd = new float[features];
+        // Trailing silence is not a musical section. Trim it so the silent tail
+        // neither creates a section nor distorts the feature standardisation.
+        float[] rmsSorted = (float[])barRawRms.Clone();
+        Array.Sort(rmsSorted);
+        float rmsHigh = rmsSorted[Math.Clamp((int)(bars * 0.95f), 0, bars - 1)];
+        float silenceFloor = Math.Max(0.006f, rmsHigh * 0.10f);
+        int musicBars = bars;
 
-        for (int i = 0; i < features; i++)
+        while (musicBars > 1 && barRawRms[musicBars - 1] < silenceFloor)
         {
-            float sum = 0f;
+            musicBars--;
+        }
 
+        bars = musicBars;
+
+        if (Environment.GetEnvironmentVariable("SOB_ANALYSEBARS") == "1")
+        {
             for (int b = 0; b < bars; b++)
             {
-                sum += bar[b, i];
+                Console.WriteLine($"ANALYSEBAR {b} t={beatTimes[0] + b * barSeconds:0.000} " +
+                                  $"rms={barRawRms[b]:0.0000} env={barRawEnv[b]:0.000} " +
+                                  $"kick={barKick[b]:0.000} snare={barSnare[b]:0.000} hat={barHat[b]:0.000} " +
+                                  $"cent={barCentroid[b]:0.0} f0={barBands[b, 0]:0.000} f1={barBands[b, 1]:0.000} " +
+                                  $"f2={barBands[b, 2]:0.000} f3={barBands[b, 3]:0.000} f4={barBands[b, 4]:0.000}");
             }
-
-            featureMean[i] = sum / Math.Max(1, bars);
         }
 
-        for (int i = 0; i < features; i++)
-        {
-            float sum = 0f;
+        // Build the bar feature matrix used for segmentation. Core features
+        // describe intensity, rhythmic activity and register; texture features
+        // carry a lower weight so a timbre change such as drums entering still
+        // marks a boundary without letting timbre noise fragment steady parts.
+        const int coreCount = 8;
+        const int featureCount = 11;
+        double[,] rawFeatures = new double[bars, featureCount];
 
-            for (int b = 0; b < bars; b++)
-            {
-                float d = bar[b, i] - featureMean[i];
-                sum += d * d;
-            }
-
-            featureStd[i] = MathF.Max(0.02f, MathF.Sqrt(sum / Math.Max(1, bars)));
-        }
-
-        // Novelty: how far this bar is from the previous one, in standard deviations.
-        var novelty = new float[bars];
-        for (int b = 1; b < bars; b++)
-        {
-            float sum = 0f;
-
-            for (int i = 0; i < features; i++)
-            {
-                sum += Math.Abs(bar[b, i] - bar[b - 1, i]) / featureStd[i];
-            }
-
-            novelty[b] = sum / features;
-        }
-
-        // Smooth novelty over three bars so single odd bars do not split sections.
-        var smoothNovelty = new float[bars];
         for (int b = 0; b < bars; b++)
         {
-            float sum = 0f;
-            int n = 0;
+            rawFeatures[b, 0] = Math.Log(barRawRms[b] * 100.0 + 1.0);
+            rawFeatures[b, 1] = Math.Log(barRawEnv[b] + 1.0);
+            rawFeatures[b, 2] = Math.Log(barKick[b] + 1.0);
+            rawFeatures[b, 3] = Math.Log(barSnare[b] + 1.0);
 
-            for (int k = -1; k <= 1; k++)
+            for (int i = 0; i < 4; i++)
             {
-                int i = b + k;
-                if (i >= 0 && i < bars)
+                rawFeatures[b, 4 + i] = barBands[b, i];
+            }
+
+            rawFeatures[b, 8] = Math.Log2(Math.Max(barCentroid[b], 50.0));
+            rawFeatures[b, 9] = barBands[b, 4];
+            rawFeatures[b, 10] = Math.Log(barHat[b] + 1.0);
+        }
+
+        double[,] coreZ = new double[bars, coreCount];
+        double[,] weightedZ = new double[bars, featureCount];
+        const double textureWeight = 0.35;
+
+        for (int j = 0; j < featureCount; j++)
+        {
+            double mean = 0.0;
+
+            for (int b = 0; b < bars; b++)
+            {
+                mean += rawFeatures[b, j];
+            }
+
+            mean /= Math.Max(1, bars);
+            double variance = 0.0;
+
+            for (int b = 0; b < bars; b++)
+            {
+                double d = rawFeatures[b, j] - mean;
+                variance += d * d;
+            }
+
+            double std = Math.Sqrt(variance / Math.Max(1, bars));
+
+            if (std < 1e-6)
+            {
+                std = 1.0;
+            }
+
+            double weight = j < coreCount ? 1.0 : textureWeight;
+
+            for (int b = 0; b < bars; b++)
+            {
+                double z = (rawFeatures[b, j] - mean) / std;
+
+                if (j < coreCount)
                 {
-                    sum += novelty[i];
-                    n++;
+                    coreZ[b, j] = z;
                 }
-            }
 
-            smoothNovelty[b] = sum / Math.Max(1, n);
+                weightedZ[b, j] = z * weight;
+            }
         }
 
-        // Choose boundaries from the strongest novelty peaks rather than a fixed
-        // threshold: that keeps the section count sane whether the track is a
-        // repetitive loop or a busy production. Roughly one section per 18 s.
-        int target = Math.Clamp((int)Math.Round(duration / 18f), 3, 12);
-        var candidates = new List<int>();
+        int minLen = Math.Max(2, (int)Math.Round(10f / barSeconds, MidpointRounding.AwayFromZero));
+        var segments = new List<(int Start, int End)>();
 
-        for (int b = 2; b < bars - 1; b++)
+        if (bars <= minLen)
         {
-            if (smoothNovelty[b] < smoothNovelty[b - 1] || smoothNovelty[b] < smoothNovelty[b + 1])
-            {
-                continue;
-            }
-
-            candidates.Add(b);
+            segments.Add((0, bars));
         }
-
-        candidates.Sort((a, b) => smoothNovelty[b].CompareTo(smoothNovelty[a]));
-
-        var picked = new List<int>();
-
-        foreach (int candidate in candidates)
+        else
         {
-            bool tooClose = false;
+            segments = SegmentBars(weightedZ, bars, featureCount, minLen, 7.5);
 
-            foreach (int existing in picked)
+            // The fit can still put a boundary on a slight trend kink with almost
+            // no sustained level change. Merge those away: a boundary must move
+            // the core features by a real amount.
+            const double minBoundaryStrength = 0.50;
+
+            while (segments.Count > 1)
             {
-                if (Math.Abs(existing - candidate) < 4)
+                int weakest = -1;
+                double weakestStrength = double.MaxValue;
+
+                for (int s = 0; s < segments.Count - 1; s++)
                 {
-                    tooClose = true;
+                    double strength = BoundaryStrength(coreZ, coreCount, segments[s], segments[s + 1]);
+
+                    if (strength < weakestStrength)
+                    {
+                        weakestStrength = strength;
+                        weakest = s;
+                    }
+                }
+
+                if (weakest < 0 || weakestStrength >= minBoundaryStrength)
+                {
                     break;
                 }
-            }
 
-            if (tooClose)
-            {
-                continue;
-            }
-
-            picked.Add(candidate);
-
-            if (picked.Count >= target - 1)
-            {
-                break;
+                segments[weakest] = (segments[weakest].Start, segments[weakest + 1].End);
+                segments.RemoveAt(weakest + 1);
             }
         }
 
-        picked.Sort();
-        var boundaries = new List<int> { 0 };
-        boundaries.AddRange(picked);
+        int sectionCount = segments.Count;
+        var nominal = new float[sectionCount + 1];
 
-        // Average every section's profile first, then label them by how they rank
-        // against each other. Ranking (rather than fixed thresholds) guarantees a
-        // section's character is expressed *relative to the rest of the track*.
-        int sectionCount = boundaries.Count;
-        var profiles = new float[sectionCount, 8];
+        for (int i = 0; i < sectionCount; i++)
+        {
+            nominal[i] = beatTimes[0] + segments[i].Start * barSeconds;
+        }
+
+        nominal[sectionCount] = Math.Min(duration, beatTimes[0] + bars * barSeconds);
+
         var starts = new float[sectionCount];
         var ends = new float[sectionCount];
 
         for (int i = 0; i < sectionCount; i++)
         {
-            int startBar = boundaries[i];
-            int endBar = i + 1 < sectionCount ? boundaries[i + 1] : bars;
-
-            starts[i] = beatTimes[0] + startBar * barSeconds;
-            ends[i] = Math.Min(duration, beatTimes[0] + endBar * barSeconds);
+            starts[i] = nominal[i];
+            ends[i] = nominal[i + 1];
         }
 
-        // The first section starts where the music actually starts, not at 0: the
-        // spectrogram shows silence until the first instrument, and a section marker
-        // sitting in that silence is a lie.
-        int firstLoud = 0;
+        // Start where the music actually starts, including quiet ambient intros
+        // that sit far below an absolute loudness threshold.
+        float[] sortedRms = (float[])rawRms[..frames].Clone();
+        Array.Sort(sortedRms);
+        float rms90 = sortedRms[Math.Clamp((int)(frames * 0.90f), 0, frames - 1)];
+        float startThreshold = Math.Max(0.004f, rms90 * 0.03f);
+        int firstAudible = 0;
 
-        for (int i = 0; i < rms.Length; i++)
+        for (int f = 0; f < frames; f++)
         {
-            if (rms[i] >= 0.10f)
+            if (rawRms[f] >= startThreshold)
             {
-                firstLoud = i;
+                firstAudible = f;
                 break;
             }
         }
 
-        starts[0] = Math.Min(firstLoud / (float)frameRate,
-            Math.Max(0f, ends[0] - 0.5f));
+        float musicStart = Math.Max(0f, Math.Min(ends[0] - 0.5f, firstAudible / (float)frameRate - 0.05f));
+        starts[0] = musicStart;
 
-        // Interior boundaries: find the steepest sustained level change near the
-        // novelty peak. A bar line is quantised to ~2 s; the music changes on a
-        // specific beat, which is what the spectrogram shows.
-        int halfWindow = Math.Max(4, frameRate / 2);
-        int searchRadius = (int)(0.9f * frameRate);
-
-        for (int i = 1; i < sectionCount; i++)
+        // Refine interior boundaries on the frame-level signal so a boundary in
+        // the middle of a bar (drums kicking in, say) lands on the onset rather
+        // than the start of the bar window that contains it.
+        if (sectionCount > 1)
         {
-            int centre = (int)(starts[i] * frameRate);
-            float bestScore = 0f;
-            float bestTime = starts[i];
-
-            for (int f = Math.Max(halfWindow, centre - searchRadius);
-                 f <= Math.Min(rms.Length - halfWindow - 1, centre + searchRadius); f++)
-            {
-                float before = 0f;
-                float after = 0f;
-
-                for (int k = 1; k <= halfWindow; k++)
-                {
-                    before += rms[f - k];
-                    after += rms[f + k];
-                }
-
-                float score = MathF.Abs(after - before) / halfWindow;
-
-                if (score > bestScore)
-                {
-                    bestScore = score;
-                    bestTime = f / (float)frameRate;
-                }
-            }
-
-            if (bestScore > 0.04f && bestTime > starts[i - 1] + 1f && bestTime < ends[i] - 1f)
-            {
-                starts[i] = bestTime;
-                ends[i - 1] = bestTime;
-            }
+            RefineBoundaries(starts, ends, nominal, barSeconds,
+                bands, rawRms, rawEnvelope, kickFlux, snareFlux, frameRate, frames);
         }
 
         for (int i = 0; i < sectionCount; i++)
         {
-            int startBar = boundaries[i];
-            int endBar = i + 1 < sectionCount ? boundaries[i + 1] : bars;
+            starts[i] = Math.Max(0f, Math.Min(duration, starts[i]));
+            ends[i] = Math.Max(starts[i] + 0.05f, Math.Min(duration, ends[i]));
+        }
 
-            int n = 0;
+        // --- per-section character + mood label -----------------------------
+        double[,] profiles = new double[sectionCount, 8];
+        float[] sectionBright = new float[sectionCount];
+        float[] sectionDensity = new float[sectionCount];
+        float[] sectionKick = new float[sectionCount];
+        float[] sectionSnare = new float[sectionCount];
+        float[] sectionHat = new float[sectionCount];
+        float[] sectionMelodic = new float[sectionCount];
 
-            for (int b = startBar; b < endBar && b < bars; b++)
+        // Reference envelope level so onset density is expressed on a 0..1 scale
+        // comparable to the pattern profiles.
+        float[] envSorted = new float[Math.Max(1, bars)];
+        for (int b = 0; b < bars; b++)
+        {
+            envSorted[b] = barRawEnv[b];
+        }
+        Array.Sort(envSorted);
+        float envReference = Math.Max(1e-4f, envSorted[Math.Clamp((int)(bars * 0.95f), 0, Math.Max(0, bars - 1))]);
+
+        for (int i = 0; i < sectionCount; i++)
+        {
+            int f0 = Math.Clamp((int)(starts[i] * frameRate), 0, frames - 1);
+            int f1 = Math.Clamp((int)(ends[i] * frameRate), f0 + 1, frames);
+            int n = Math.Max(1, f1 - f0);
+            double[] sum = new double[8];
+            double brightSum = 0.0;
+            double envSum = 0.0;
+            double fluxSum = 0.0, kickSum = 0.0, snareSum = 0.0, hatSum = 0.0;
+
+            for (int f = f0; f < f1; f++)
             {
-                for (int f = 0; f < 8; f++)
-                {
-                    profiles[i, f] += bar[b, f];
-                }
+                sum[0] += bands[0][f];
+                sum[1] += bands[1][f];
+                sum[2] += bands[2][f];
+                sum[3] += bands[3][f];
+                sum[4] += bands[4][f];
+                sum[5] += rmsNorm[f];
+                sum[6] += Math.Clamp(centroid[f] / 3000f, 0f, 1f);
+                sum[7] += envelopeNorm[f];
 
-                n++;
+                brightSum += Math.Clamp((float)(Math.Log2(Math.Max(60.0, centroid[f]) / 200.0) / 5.0), 0f, 1f);
+                envSum += rawEnvelope[f];
+                fluxSum += totalFlux[f];
+                kickSum += kickFlux[f];
+                snareSum += snareFlux[f];
+                hatSum += hatFlux[f];
             }
 
-            n = Math.Max(1, n);
-
-            for (int f = 0; f < 8; f++)
+            for (int j = 0; j < 8; j++)
             {
-                profiles[i, f] /= n;
+                profiles[i, j] = sum[j] / n;
+            }
+
+            sectionBright[i] = (float)(brightSum / n);
+            sectionDensity[i] = Math.Clamp((float)(envSum / n / envReference), 0f, 1f);
+            double other = Math.Max(0.0, fluxSum - kickSum - snareSum - hatSum);
+            double total = kickSum + snareSum + hatSum + other;
+
+            if (total <= 1e-9)
+            {
+                sectionKick[i] = sectionSnare[i] = sectionHat[i] = sectionMelodic[i] = 0.25f;
+            }
+            else
+            {
+                sectionKick[i] = (float)(kickSum / total);
+                sectionSnare[i] = (float)(snareSum / total);
+                sectionHat[i] = (float)(hatSum / total);
+                sectionMelodic[i] = (float)(other / total);
             }
         }
 
-        // Rank of each section within the track for a given feature (0..1).
         float Rank(int section, int feature)
         {
-            float value = profiles[section, feature];
+            float value = (float)profiles[section, feature];
             int below = 0;
+            int equal = 0;
 
             for (int other = 0; other < sectionCount; other++)
             {
-                if (profiles[other, feature] < value)
+                float candidate = (float)profiles[other, feature];
+
+                if (candidate < value - 1e-6f)
                 {
                     below++;
                 }
+                else if (Math.Abs(candidate - value) <= 1e-6f)
+                {
+                    equal++;
+                }
             }
 
-            return sectionCount <= 1 ? 0.5f : below / (float)(sectionCount - 1);
+            if (sectionCount <= 1)
+            {
+                return 0.5f;
+            }
+
+            return (below + 0.5f * (equal - 1)) / (sectionCount - 1);
         }
 
         var sections = new List<SongSection>(sectionCount);
-        string previous = string.Empty;
 
         for (int i = 0; i < sectionCount; i++)
         {
-            float bass = profiles[i, 0];
-            float mid = profiles[i, 2];
-            float high = profiles[i, 3];
-            float air = profiles[i, 4];
-            float loud = profiles[i, 5];
-            float bright = profiles[i, 6];
-            float density = profiles[i, 7];
-
             float rankDensity = Rank(i, 7);
             float rankBass = Rank(i, 0);
             float rankMid = Rank(i, 2);
@@ -1102,33 +1193,319 @@ public sealed class SongAnalyzer
 
             string mood = scores[0].Score >= 0.45f ? scores[0].Mood : scores[1].Mood;
 
-            // Never repeat the previous section's family: consecutive sections should
-            // look different, which is the whole point of segmenting.
-            if (mood == previous && scores.Length > 1)
-            {
-                mood = scores[0].Mood == previous ? scores[1].Mood : scores[0].Mood;
-            }
-
-            previous = mood;
-
             sections.Add(new SongSection
             {
                 Start = starts[i],
                 End = ends[i],
                 Index = i,
-                Energy = Math.Clamp(loud, 0f, 1f),
+                Energy = Math.Clamp((float)profiles[i, 5], 0f, 1f),
+                Brightness = sectionBright[i],
+                Density = sectionDensity[i],
+                KickMix = sectionKick[i],
+                SnareMix = sectionSnare[i],
+                HatMix = sectionHat[i],
+                MelodicMix = sectionMelodic[i],
                 Mood = mood,
             });
-
-            _ = bass;
-            _ = high;
-            _ = air;
-            _ = bright;
-            _ = density;
-            _ = mid;
         }
 
         return (sections.ToArray(), FindEntrances(bands, frameRate, duration));
+    }
+
+    /// <summary>
+    /// Optimal piecewise-linear change-point segmentation of the bar feature
+    /// matrix: minimise the residual error of a line per segment plus a fixed
+    /// penalty per boundary. Linear segments let a gradual intro build stay in
+    /// one piece; the penalty decides how strong a sustained change has to be,
+    /// so the section count is data-driven instead of fixed.
+    /// </summary>
+    private static List<(int Start, int End)> SegmentBars(double[,] z, int bars, int features,
+        int minLen, double penalty)
+    {
+        var prefix = new double[features, bars + 1];
+        var prefixI = new double[features, bars + 1];
+        var prefixSq = new double[features, bars + 1];
+
+        for (int j = 0; j < features; j++)
+        {
+            for (int b = 0; b < bars; b++)
+            {
+                double x = z[b, j];
+                prefix[j, b + 1] = prefix[j, b] + x;
+                prefixI[j, b + 1] = prefixI[j, b] + b * x;
+                prefixSq[j, b + 1] = prefixSq[j, b] + x * x;
+            }
+        }
+
+        double[] sumI = new double[bars + 1];
+        double[] sumI2 = new double[bars + 1];
+
+        for (int b = 0; b < bars; b++)
+        {
+            sumI[b + 1] = sumI[b] + b;
+            sumI2[b + 1] = sumI2[b] + (double)b * b;
+        }
+
+        double Cost(int a, int b)
+        {
+            int m = b - a;
+            double si = sumI[b] - sumI[a];
+            double si2 = sumI2[b] - sumI2[a];
+            double sxx = si2 - si * si / m;
+            double cost = 0.0;
+
+            for (int j = 0; j < features; j++)
+            {
+                double sy = prefix[j, b] - prefix[j, a];
+                double syy = prefixSq[j, b] - prefixSq[j, a];
+
+                if (m <= 2 || sxx <= 1e-12)
+                {
+                    cost += syy - sy * sy / m;
+                }
+                else
+                {
+                    double sxy = prefixI[j, b] - prefixI[j, a] - si * sy / m;
+                    cost += syy - sy * sy / m - sxy * sxy / sxx;
+                }
+            }
+
+            return Math.Max(0.0, cost);
+        }
+
+        double[] dp = new double[bars + 1];
+        int[] previous = new int[bars + 1];
+
+        for (int b = 0; b <= bars; b++)
+        {
+            dp[b] = double.PositiveInfinity;
+            previous[b] = -1;
+        }
+
+        dp[0] = 0.0;
+
+        for (int b = minLen; b <= bars; b++)
+        {
+            double best = double.PositiveInfinity;
+            int bestStart = -1;
+
+            for (int a = 0; a <= b - minLen; a++)
+            {
+                if (double.IsPositiveInfinity(dp[a]))
+                {
+                    continue;
+                }
+
+                double candidate = dp[a] + Cost(a, b) + penalty;
+
+                if (candidate < best)
+                {
+                    best = candidate;
+                    bestStart = a;
+                }
+            }
+
+            dp[b] = best;
+            previous[b] = bestStart;
+        }
+
+        var segments = new List<(int Start, int End)>();
+        int cursor = bars;
+
+        while (cursor > 0)
+        {
+            int start = previous[cursor];
+
+            if (start < 0)
+            {
+                segments.Clear();
+                segments.Add((0, bars));
+                return segments;
+            }
+
+            segments.Add((start, cursor));
+            cursor = start;
+        }
+
+        segments.Reverse();
+        return segments;
+    }
+
+    private static double BoundaryStrength(double[,] coreZ, int coreFeatures,
+        (int Start, int End) left, (int Start, int End) right)
+    {
+        double sum = 0.0;
+
+        for (int j = 0; j < coreFeatures; j++)
+        {
+            double leftMean = 0.0;
+            double rightMean = 0.0;
+
+            for (int b = left.Start; b < left.End; b++)
+            {
+                leftMean += coreZ[b, j];
+            }
+
+            for (int b = right.Start; b < right.End; b++)
+            {
+                rightMean += coreZ[b, j];
+            }
+
+            leftMean /= Math.Max(1, left.End - left.Start);
+            rightMean /= Math.Max(1, right.End - right.Start);
+            double d = rightMean - leftMean;
+            sum += d * d;
+        }
+
+        return Math.Sqrt(sum / coreFeatures);
+    }
+
+    private static void RefineBoundaries(float[] starts, float[] ends, float[] nominal,
+        float barSeconds, float[][] bands, float[] rawRms, float[] rawEnvelope,
+        float[] kickFlux, float[] snareFlux, int frameRate, int frames)
+    {
+        const int featureCount = 8;
+        int w = Math.Max(3, (int)(0.35f * frameRate));
+        int length = Math.Min(frames, Math.Min(rawRms.Length, rawEnvelope.Length));
+        length = Math.Min(length, Math.Min(kickFlux.Length, snareFlux.Length));
+        length = Math.Min(length, bands[0].Length);
+
+        if (length <= w * 2 + 2)
+        {
+            return;
+        }
+
+        double[][] values = new double[featureCount][];
+
+        for (int j = 0; j < featureCount; j++)
+        {
+            values[j] = new double[length];
+        }
+
+        for (int f = 0; f < length; f++)
+        {
+            double env = 0.0, kick = 0.0, snare = 0.0;
+            int count = 0;
+
+            for (int k = Math.Max(0, f - 2); k <= Math.Min(length - 1, f + 2); k++)
+            {
+                env += rawEnvelope[k];
+                kick += kickFlux[k];
+                snare += snareFlux[k];
+                count++;
+            }
+
+            env /= Math.Max(1, count);
+            kick /= Math.Max(1, count);
+            snare /= Math.Max(1, count);
+
+            values[0][f] = Math.Log(Math.Max(0f, rawRms[f]) * 100.0 + 1.0);
+            values[1][f] = Math.Log(env + 1.0);
+            values[2][f] = Math.Log(kick + 1.0);
+            values[3][f] = Math.Log(snare + 1.0);
+
+            for (int i = 0; i < 4; i++)
+            {
+                values[4 + i][f] = bands[i][f];
+            }
+        }
+
+        // Standardise each frame feature, then store prefix sums so the
+        // before/after window contrast at any frame is O(features).
+        double[][] prefix = new double[featureCount][];
+
+        for (int j = 0; j < featureCount; j++)
+        {
+            double mean = 0.0;
+
+            for (int f = 0; f < length; f++)
+            {
+                mean += values[j][f];
+            }
+
+            mean /= length;
+            double variance = 0.0;
+
+            for (int f = 0; f < length; f++)
+            {
+                double d = values[j][f] - mean;
+                variance += d * d;
+            }
+
+            double std = Math.Sqrt(variance / length);
+
+            if (std < 1e-6)
+            {
+                std = 1.0;
+            }
+
+            prefix[j] = new double[length + 1];
+            double acc = 0.0;
+
+            for (int f = 0; f < length; f++)
+            {
+                acc += (values[j][f] - mean) / std;
+                prefix[j][f + 1] = acc;
+            }
+        }
+
+        int sectionCount = starts.Length;
+
+        for (int i = 1; i < sectionCount; i++)
+        {
+            float centre = starts[i];
+            float loTime = Math.Max(starts[i - 1] + 1.0f, centre - barSeconds);
+            float hiTime = Math.Min(ends[i] - 1.0f, centre + barSeconds);
+
+            if (i + 1 < sectionCount)
+            {
+                hiTime = Math.Min(hiTime, nominal[i + 1] - 1.0f);
+            }
+
+            int lo = Math.Max(w, (int)(loTime * frameRate));
+            int hi = Math.Min(length - w - 1, (int)(hiTime * frameRate));
+
+            if (hi <= lo)
+            {
+                continue;
+            }
+
+            int bestFrame = -1;
+            double bestScore = -1.0;
+
+            for (int f = lo; f <= hi; f++)
+            {
+                double score = 0.0;
+
+                for (int j = 0; j < featureCount; j++)
+                {
+                    double before = (prefix[j][f] - prefix[j][f - w]) / w;
+                    double after = (prefix[j][f + w] - prefix[j][f]) / w;
+                    double d = after - before;
+                    score += d * d;
+                }
+
+                score = Math.Sqrt(score / featureCount);
+
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    bestFrame = f;
+                }
+            }
+
+            if (bestFrame > 0)
+            {
+                float refined = bestFrame / (float)frameRate;
+                const float minGap = 0.75f;
+
+                if (refined > starts[i - 1] + minGap && refined < ends[i] - minGap)
+                {
+                    starts[i] = refined;
+                    ends[i - 1] = refined;
+                }
+            }
+        }
     }
 
     /// <summary>
