@@ -286,6 +286,28 @@ public sealed class Chart
     public double BossHp = DefaultBossHp;
 
     /// <summary>
+    /// Boss character sprite from the chart's <c>boss_sprite</c> header: a built-in
+    /// id (<c>cirno</c>, <c>hina</c>, <c>kurumi</c>, <c>scuttle</c>), one custom
+    /// image path (static), or comma-separated image paths for an animation. Empty
+    /// picks one automatically from a hash of the song name.
+    /// </summary>
+    public string BossSprite = string.Empty;
+
+    /// <summary>
+    /// Animation frame rate for <see cref="BossSprite"/>; 0 holds the first frame
+    /// (static). Defaults to the built-in idle animation rate.
+    /// </summary>
+    public const float DefaultBossSpriteFps = 5.5f;
+
+    public float BossSpriteFps = DefaultBossSpriteFps;
+
+    /// <summary>
+    /// Draw scale for a custom <see cref="BossSprite"/>; 0 means automatic
+    /// (built-ins keep their atlas scale, custom images draw 1:1).
+    /// </summary>
+    public float BossSpriteScale;
+
+    /// <summary>
     /// Score achieved by the chart author during validation, with hit penalties
     /// ignored. 0 means the chart has no validated author score yet.
     /// </summary>
@@ -568,6 +590,15 @@ public sealed class Chart
                         {
                             chart.BossHp = Math.Max(1.0, bossHp);
                         }
+                        break;
+                    case "boss_sprite":
+                        chart.BossSprite = value.Trim();
+                        break;
+                    case "boss_sprite_fps":
+                        chart.BossSpriteFps = Math.Max(0f, ParseFloat(value, chart.BossSpriteFps));
+                        break;
+                    case "boss_sprite_scale":
+                        chart.BossSpriteScale = Math.Max(0f, ParseFloat(value, chart.BossSpriteScale));
                         break;
                     case "author_score":
                         if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture,

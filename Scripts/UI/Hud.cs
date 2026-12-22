@@ -37,6 +37,7 @@ public partial class Hud : CanvasLayer
     private Control _restartHold = null!;
     private ColorRect _restartHoldFill = null!;
     private Label _restartHoldLabel = null!;
+    private BossPositionBlob _bossBlob = null!;
 
     /// <summary>Width of the hold-to-restart bar, in pixels (matches the scene).</summary>
     private const float RestartBarWidth = 220f;
@@ -66,6 +67,7 @@ public partial class Hud : CanvasLayer
         _restartHold = GetNode<Control>("RestartHold");
         _restartHoldFill = GetNode<ColorRect>("RestartHold/RestartHoldFill");
         _restartHoldLabel = GetNode<Label>("RestartHold/RestartHoldLabel");
+        _bossBlob = GetNode<BossPositionBlob>("BossBlob");
 
         _bossBarBack.Visible = false;
         _bossBarFill.Visible = false;
@@ -73,6 +75,7 @@ public partial class Hud : CanvasLayer
         _songBarFill.Visible = false;
         _banner.Visible = false;
         _restartHold.Visible = false;
+        _bossBlob.Visible = false;
     }
 
     /// <summary>
@@ -195,6 +198,14 @@ public partial class Hud : CanvasLayer
         }
 
         SyncMusicPanel(game);
+
+        bool showBossBlob = GameSettings.BossPositionBlob && boss != null;
+        _bossBlob.Visible = showBossBlob;
+
+        if (showBossBlob)
+        {
+            _bossBlob.SetBossX((float)boss!.Pos.X);
+        }
 
         // Banner fade.
         if (_bannerAge < 120f)

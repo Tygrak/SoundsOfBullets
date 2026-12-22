@@ -464,17 +464,21 @@ far into the track you are.
 pause and the chart editor all see the same position. With no cues the boss does
 the original sine patrol `x = 240 + 84 sin(0.55t), y = 96 + 16 sin(0.9t)`. Cues on
 the chart timeline can switch at any time to:
-- `patrol` — resume the sine patrol from wherever the boss currently is (anchored
-  so it does not jump);
-- `stay` — stop and hold the current position;
-- `move x,y speed=s` — move toward normalised position `(x, y)` at `s` pixels per
+- `patrol` - smoothly move onto the absolute sine patrol path (default, or configured
+  with `x=`/`y=` centre in 0..1, `amp_x=`/`amp_y=` in pixels, `freq_x=`/`freq_y=` in
+  rad/s, and `speed=` approach speed in px/frame; `speed=0` snaps) and then follow
+  that path. No sudden jump: the approach eases in and out, then tracks the path exactly;
+- `stay` - stop and hold the current position;
+- `move x,y speed=s` - move toward normalised position `(x, y)` at `s` pixels per
   frame (default 2.0; `s=0` snaps there), then hold until the next cue.
 Cues can be hand-placed in the editor's **Boss** panel (`Patrol @ head`, `Stay @
 head`, `Move @ head`), edited with the playfield gizmo (drag the marker to set X/Y)
-and the speed/time spin boxes, or written in the chart file as
-`boss <time> move 0.35,0.2 speed=2.5` / `boss <time> stay` / `boss <time> patrol`.
-Pattern scripts can also control movement with `boss_patrol()`, `boss_stay()` and
-`boss_move({x, y}, speed=2.5)` (percentage vector or x,y numbers 0–100); those
+and the time/speed/patrol parameter spin boxes, or written in the chart file as
+`boss <time> patrol [x=0.5 y=0.1714 amp_x=84 amp_y=16 freq_x=0.55 freq_y=0.9 speed=2]`
+/ `boss <time> stay` / `boss <time> move 0.35,0.2 speed=2.5`.
+Pattern scripts can also control movement with `boss_patrol(x=50, y=17, amp_x=84,
+amp_y=16, freq_x=0.55, freq_y=0.9, speed=2)`, `boss_stay()` and
+`boss_move({x, y}, speed=2.5)` (percentage vector or x,y numbers 0-100); those
 compile into block-owned cues that recompile with the block. The boss lane shows
 markers coloured purple (patrol), teal (stay) and amber (move). The editor preview
 now spawns and updates the conductor too, so the boss visibly moves while scrubbing
@@ -538,9 +542,30 @@ Commands: `pattern <name> … end`, `at <time> <pattern|form> [fields]`,
 `note`/`bullet [at=<time>] [fields]`, `group <time> … end`,
 `repeat <n> every <s> [start <t>] … end`, `section <time> <name>`,
 `lyric <time> <text>`, `boss <time> patrol|stay|move <x>,<y> [speed=px]`, and the
-`title`/`bpm`/`offset`/`beats`/`song`/`generator`/`volume`/`boss_hp`/`author_score`
-headers. `author_score <n>` stores the chart's validated author score (written by
-the editor's Validate flow).
+`title`/`bpm`/`offset`/`beats`/`song`/`generator`/`volume`/`boss_hp`/`boss_sprite`/`author_score`
+headers. `boss_sprite` selects the boss character:
+- a built-in id: `cirno`, `hina`, `kurumi` or `scuttle`;
+- one custom image path, drawn static;
+- or a comma-separated list of image paths, one per animation frame.
+
+`boss_sprite_fps <fps>` sets the frame rate (default `5.5`; `0` holds the first frame
+only) and `boss_sprite_scale <factor>` scales it (`0` = automatic: built-ins use
+their atlas scale, custom images draw 1:1). Custom paths can use `user://` (writable
+in a published game), `res://`, or absolute filesystem paths. Example:
+
+```sob
+boss_sprite user://bosses/my_boss.png
+boss_sprite_fps 0
+boss_sprite_scale 0.8
+```
+
+```sob
+boss_sprite user://bosses/idle_0.png,user://bosses/idle_1.png,user://bosses/idle_2.png
+boss_sprite_fps 8
+```
+
+Omitting `boss_sprite` picks a built-in one from the song name. `author_score <n>`
+stores the chart's validated author score (written by the editor's Validate flow).
 
 Fields: `form` (`ring`, `fan`, `stream`, `homing`, `spiral`, `waver`,
 `bouncer`, `grower`, `splitter`), `from=x,y` (normalised to 480x560), `aim=player`,
@@ -783,8 +808,17 @@ Open it from the **pause menu** (`Edit chart`). Everything is mouse driven:
 * **Boss movement** (`Boss` button, and the `boss` lane under the note ticks):
   select a cue marker or pick one from the panel; add cues at the play head with
   `Patrol @ head` / `Stay @ head` / `Move @ head`, edit mode, time and speed
-  (px/frame, 0 = snap), delete, or drag the boss marker on the playfield with the
-  gizmo to set its exact X/Y. The previewed conductor follows the same cues live.
+  (px/frame; for patrol this is the smooth approach speed, 0 snaps), delete, or drag
+  the boss marker on the playfield with the gizmo to set its exact X/Y. Patrol cues
+  expose centre `x`/`y` (%), `amp` in pixels and `freq` in rad/s; with defaults it
+  smoothly returns to the absolute default sine path. The previewed conductor
+  follows the same cues live.
+  The panel's **sprite** dropdown chooses a built-in boss (`Auto (by song)`,
+  `Cirno`, `Hina`, `Kurumi`, `Scuttle`) or `Custom...`; the custom path box accepts
+  one image or comma-separated animation frame paths, and the `fps` / `scale`
+  spin boxes control animation (0 fps = static) and size (0 = automatic). These are
+  saved in the chart file as `boss_sprite`, `boss_sprite_fps` and
+  `boss_sprite_scale` and work in normal play too.
 * **Versions**: `Save ver` snapshots the current chart as `Charts/<song>.v1.chart`,
   `v2`, ...; the version dropdown lists the main chart and every saved version and
   `Load` opens the chosen one. `Import` converts an osu!/StepMania/Quaver chart.

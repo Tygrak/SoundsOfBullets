@@ -1,4 +1,4 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource type="Script" path="res://Scripts/Game/GameRoot.cs" id="1_game"]
 
@@ -29,6 +29,8 @@
 [ext_resource type="Script" path="res://Scripts/UI/PatternRoom.cs" id="14_patternroom"]
 
 [ext_resource type="Script" path="res://Scripts/Game/HitboxOverlay.cs" id="15_hitboxes"]
+
+[ext_resource type="Script" path="res://Scripts/UI/BossPositionBlob.cs" id="16_bossblob"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_editor"]
 bg_color = Color(0.02, 0.03, 0.06, 0.9)
@@ -273,6 +275,15 @@ offset_right = 520.0
 offset_bottom = 17.0
 mouse_filter = 2
 color = Color(0.45, 0.95, 0.85, 0.85)
+
+[node name="BossBlob" type="Control" parent="Hud"]
+visible = false
+offset_left = 40.0
+offset_top = 580.0
+offset_right = 520.0
+offset_bottom = 600.0
+mouse_filter = 2
+script = ExtResource("16_bossblob")
 
 [node name="RestartHold" type="Control" parent="Hud"]
 visible = false
@@ -1510,24 +1521,206 @@ offset_bottom = 158.0
 theme_override_font_sizes/font_size = 10
 text = "Close"
 
-[node name="BossHint" type="Label" parent="Editor/BossPanel"]
+[node name="BossSpriteLabel" type="Label" parent="Editor/BossPanel"]
 offset_left = 10.0
-offset_top = 168.0
-offset_right = 270.0
-offset_bottom = 300.0
+offset_top = 166.0
+offset_right = 100.0
+offset_bottom = 181.0
 mouse_filter = 2
 theme_override_colors/font_color = Color(0.6, 0.7, 0.82, 1)
-theme_override_font_sizes/font_size = 10
-text = "Select a cue on the timeline or above.
-Drag the boss marker on the playfield to set X/Y.
-Move speed is px/frame (0 = snap there).
-Without cues the boss does the default patrol.
+theme_override_font_sizes/font_size = 9
+text = "sprite"
 
-Patterns:
-  boss_patrol()
-  boss_stay()
-  boss_move({50, 20}, speed=2.5)"
+[node name="BossSpritePick" type="OptionButton" parent="Editor/BossPanel"]
+offset_left = 104.0
+offset_top = 162.0
+offset_right = 270.0
+offset_bottom = 184.0
+theme_override_font_sizes/font_size = 10
+
+[node name="BossSpritePath" type="LineEdit" parent="Editor/BossPanel"]
+offset_left = 10.0
+offset_top = 188.0
+offset_right = 270.0
+offset_bottom = 210.0
+theme_override_font_sizes/font_size = 9
+placeholder_text = "custom: user://boss.png or frame1.png, frame2.png"
+
+[node name="BossSpriteFpsLabel" type="Label" parent="Editor/BossPanel"]
+offset_left = 10.0
+offset_top = 216.0
+offset_right = 42.0
+offset_bottom = 232.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.6, 0.7, 0.82, 1)
+theme_override_font_sizes/font_size = 9
+text = "fps"
+
+[node name="BossSpriteFps" type="SpinBox" parent="Editor/BossPanel"]
+offset_left = 44.0
+offset_top = 212.0
+offset_right = 118.0
+offset_bottom = 234.0
+max_value = 60.0
+step = 0.1
+value = 5.5
+allow_greater = false
+allow_lesser = false
+theme_override_font_sizes/font_size = 10
+
+[node name="BossSpriteScaleLabel" type="Label" parent="Editor/BossPanel"]
+offset_left = 126.0
+offset_top = 216.0
+offset_right = 184.0
+offset_bottom = 232.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.6, 0.7, 0.82, 1)
+theme_override_font_sizes/font_size = 9
+text = "scale"
+
+[node name="BossSpriteScale" type="SpinBox" parent="Editor/BossPanel"]
+offset_left = 186.0
+offset_top = 212.0
+offset_right = 270.0
+offset_bottom = 234.0
+max_value = 10.0
+step = 0.01
+value = 0.0
+allow_greater = false
+allow_lesser = false
+theme_override_font_sizes/font_size = 10
+
+[node name="BossHint" type="Label" parent="Editor/BossPanel"]
+offset_left = 10.0
+offset_top = 476.0
+offset_right = 270.0
+offset_bottom = 592.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.6, 0.7, 0.82, 1)
+theme_override_font_sizes/font_size = 9
+text = "Sprite: built-in, image, or comma frame list.
+fps 0 = static; scale 0 = auto.
+Select a cue or add one; drag marker for X/Y.
+Patrol: center %, amp px, freq rad/s; speed
+is approach speed (0 = snap).
+Patterns: boss_patrol(x=50, y=17, amp_x=84,
+amp_y=16, freq_x=0.55, freq_y=0.9, speed=2)
+boss_stay()   boss_move({50, 20}, speed=2.5)"
 autowrap_mode = 2
+
+[node name="BossPatrolCenterLabel" type="Label" parent="Editor/BossPanel"]
+offset_left = 10.0
+offset_top = 392.0
+offset_right = 62.0
+offset_bottom = 408.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.6, 0.7, 0.82, 1)
+theme_override_font_sizes/font_size = 9
+text = "center"
+
+[node name="BossPatrolX" type="SpinBox" parent="Editor/BossPanel"]
+offset_left = 64.0
+offset_top = 388.0
+offset_right = 164.0
+offset_bottom = 410.0
+min_value = 0.0
+max_value = 100.0
+step = 0.5
+value = 50.0
+allow_greater = false
+allow_lesser = false
+prefix = "x "
+theme_override_font_sizes/font_size = 9
+
+[node name="BossPatrolY" type="SpinBox" parent="Editor/BossPanel"]
+offset_left = 170.0
+offset_top = 388.0
+offset_right = 270.0
+offset_bottom = 410.0
+min_value = 0.0
+max_value = 100.0
+step = 0.5
+value = 17.14
+allow_greater = false
+allow_lesser = false
+prefix = "y "
+theme_override_font_sizes/font_size = 9
+
+[node name="BossPatrolAmpLabel" type="Label" parent="Editor/BossPanel"]
+offset_left = 10.0
+offset_top = 420.0
+offset_right = 62.0
+offset_bottom = 436.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.6, 0.7, 0.82, 1)
+theme_override_font_sizes/font_size = 9
+text = "amp px"
+
+[node name="BossPatrolAmpX" type="SpinBox" parent="Editor/BossPanel"]
+offset_left = 64.0
+offset_top = 416.0
+offset_right = 164.0
+offset_bottom = 438.0
+min_value = 0.0
+max_value = 240.0
+step = 1.0
+value = 84.0
+allow_greater = false
+allow_lesser = false
+prefix = "x "
+theme_override_font_sizes/font_size = 9
+
+[node name="BossPatrolAmpY" type="SpinBox" parent="Editor/BossPanel"]
+offset_left = 170.0
+offset_top = 416.0
+offset_right = 270.0
+offset_bottom = 438.0
+min_value = 0.0
+max_value = 240.0
+step = 1.0
+value = 16.0
+allow_greater = false
+allow_lesser = false
+prefix = "y "
+theme_override_font_sizes/font_size = 9
+
+[node name="BossPatrolFreqLabel" type="Label" parent="Editor/BossPanel"]
+offset_left = 10.0
+offset_top = 448.0
+offset_right = 62.0
+offset_bottom = 464.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.6, 0.7, 0.82, 1)
+theme_override_font_sizes/font_size = 9
+text = "freq"
+
+[node name="BossPatrolFreqX" type="SpinBox" parent="Editor/BossPanel"]
+offset_left = 64.0
+offset_top = 444.0
+offset_right = 164.0
+offset_bottom = 466.0
+min_value = 0.0
+max_value = 10.0
+step = 0.01
+value = 0.55
+allow_greater = false
+allow_lesser = false
+prefix = "x "
+theme_override_font_sizes/font_size = 9
+
+[node name="BossPatrolFreqY" type="SpinBox" parent="Editor/BossPanel"]
+offset_left = 170.0
+offset_top = 444.0
+offset_right = 270.0
+offset_bottom = 466.0
+min_value = 0.0
+max_value = 10.0
+step = 0.01
+value = 0.9
+allow_greater = false
+allow_lesser = false
+prefix = "y "
+theme_override_font_sizes/font_size = 9
 
 [node name="LibraryPanel" type="ColorRect" parent="Editor"]
 visible = false

@@ -262,17 +262,33 @@ public static class ChartText
                     {
                         if (TryField(tokens[i], out string key, out string value))
                         {
-                            if (key == "speed")
+                            switch (key)
                             {
-                                cue.Speed = ParseFloat(value, cue.Speed);
-                            }
-                            else if (key == "x")
-                            {
-                                cue.X = ParseFloat(value, cue.X);
-                            }
-                            else if (key == "y")
-                            {
-                                cue.Y = ParseFloat(value, cue.Y);
+                                case "speed":
+                                    cue.Speed = ParseFloat(value, cue.Speed);
+                                    break;
+                                case "x":
+                                    cue.X = ParseFloat(value, cue.X);
+                                    break;
+                                case "y":
+                                    cue.Y = ParseFloat(value, cue.Y);
+                                    break;
+                                case "amp_x":
+                                case "ax":
+                                    cue.PatrolAmpX = ParseFloat(value, cue.PatrolAmpX);
+                                    break;
+                                case "amp_y":
+                                case "ay":
+                                    cue.PatrolAmpY = ParseFloat(value, cue.PatrolAmpY);
+                                    break;
+                                case "freq_x":
+                                case "fx":
+                                    cue.PatrolFreqX = ParseFloat(value, cue.PatrolFreqX);
+                                    break;
+                                case "freq_y":
+                                case "fy":
+                                    cue.PatrolFreqY = ParseFloat(value, cue.PatrolFreqY);
+                                    break;
                             }
                         }
                     }
@@ -800,6 +816,15 @@ public static class ChartText
                     chart.BossHp = Math.Max(1.0, bossHp);
                 }
                 break;
+            case "boss_sprite":
+                chart.BossSprite = value.Trim();
+                break;
+            case "boss_sprite_fps":
+                chart.BossSpriteFps = Math.Max(0f, ParseFloat(value, chart.BossSpriteFps));
+                break;
+            case "boss_sprite_scale":
+                chart.BossSpriteScale = Math.Max(0f, ParseFloat(value, chart.BossSpriteScale));
+                break;
             case "author_score":
                 if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture,
                         out int authorScore))
@@ -956,7 +981,8 @@ public static class ChartText
             lines.Add(raw);
 
             if (key is "title" or "name" or "chart" or "song" or "bpm" or "offset"
-                or "beats" or "generator" or "volume" or "boss_hp")
+                or "beats" or "generator" or "volume" or "boss_hp" or "boss_sprite"
+                or "boss_sprite_fps" or "boss_sprite_scale")
             {
                 lastHeader = lines.Count - 1;
             }
@@ -1010,6 +1036,9 @@ public static class ChartText
         sb.Append("#            pattern <name> ... end        |  section <time> <name> | lyric <time> <text>\n");
         sb.Append("#            volume <linear gain>          (1 = unchanged; adjust track loudness)\n");
         sb.Append("#            boss_hp <health>               (boss health bar, default 1000000)\n");
+        sb.Append("#            boss_sprite <name|paths>       (cirno|hina|kurumi|scuttle, one image, or frame1.png,frame2.png)\n");
+        sb.Append("#            boss_sprite_fps <fps>          (0 = static first frame; default 5.5)\n");
+        sb.Append("#            boss_sprite_scale <factor>     (0 = automatic; custom images default 1.0)\n");
         sb.Append("#            author_score <score>           (validation score with hit penalties removed)\n");
         sb.Append("# Fields:    form=ring|fan|stream|homing|spiral|waver|bouncer|grower\n");
         sb.Append("#            from=x,y  aim=player  count=N  speed=px  angle=deg  spread=deg\n");
@@ -1022,6 +1051,21 @@ public static class ChartText
         sb.Append("beats ").Append(chart.BeatsPerBar.ToString(CultureInfo.InvariantCulture)).Append('\n');
         sb.Append("volume ").Append(F(chart.Volume)).Append('\n');
         sb.Append("boss_hp ").Append(chart.BossHp.ToString("0.###", CultureInfo.InvariantCulture)).Append('\n');
+
+        if (!string.IsNullOrWhiteSpace(chart.BossSprite))
+        {
+            sb.Append("boss_sprite ").Append(chart.BossSprite.Trim()).Append('\n');
+
+            if (Math.Abs(chart.BossSpriteFps - Chart.DefaultBossSpriteFps) > 0.0001f)
+            {
+                sb.Append("boss_sprite_fps ").Append(F(chart.BossSpriteFps)).Append('\n');
+            }
+
+            if (chart.BossSpriteScale > 0.0001f)
+            {
+                sb.Append("boss_sprite_scale ").Append(F(chart.BossSpriteScale)).Append('\n');
+            }
+        }
 
         if (chart.AuthorScore > 0)
         {
@@ -1073,6 +1117,42 @@ public static class ChartText
             {
                 case BossCueKind.Patrol:
                     sb.Append("patrol");
+
+                    if (Math.Abs(cue.X - BossTrack.DefaultCenterX) > 0.0001f)
+                    {
+                        sb.Append(" x=").Append(F(cue.X));
+                    }
+
+                    if (Math.Abs(cue.Y - BossTrack.DefaultCenterY) > 0.0001f)
+                    {
+                        sb.Append(" y=").Append(F(cue.Y));
+                    }
+
+                    if (Math.Abs(cue.PatrolAmpX - BossTrack.DefaultAmpX) > 0.0001f)
+                    {
+                        sb.Append(" amp_x=").Append(F(cue.PatrolAmpX));
+                    }
+
+                    if (Math.Abs(cue.PatrolAmpY - BossTrack.DefaultAmpY) > 0.0001f)
+                    {
+                        sb.Append(" amp_y=").Append(F(cue.PatrolAmpY));
+                    }
+
+                    if (Math.Abs(cue.PatrolFreqX - BossTrack.DefaultFreqX) > 0.0001f)
+                    {
+                        sb.Append(" freq_x=").Append(F(cue.PatrolFreqX));
+                    }
+
+                    if (Math.Abs(cue.PatrolFreqY - BossTrack.DefaultFreqY) > 0.0001f)
+                    {
+                        sb.Append(" freq_y=").Append(F(cue.PatrolFreqY));
+                    }
+
+                    if (Math.Abs(cue.Speed - BossTrack.DefaultSpeed) > 0.0001f)
+                    {
+                        sb.Append(" speed=").Append(F(cue.Speed));
+                    }
+
                     break;
                 case BossCueKind.Stay:
                     sb.Append("stay");

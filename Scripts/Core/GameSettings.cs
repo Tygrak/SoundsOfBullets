@@ -38,6 +38,9 @@ public static class GameSettings
     public static float MusicVolume { get; private set; } = 0.85f;
     public static float SfxVolume { get; private set; } = 0.9f;
 
+    /// <summary>Faint boss-X marker on the bottom bar. Enabled by default.</summary>
+    public static bool BossPositionBlob { get; private set; } = true;
+
     private static readonly Dictionary<string, Key> Bound = new(StringComparer.OrdinalIgnoreCase);
     private static bool _loaded;
 
@@ -96,6 +99,7 @@ public static class GameSettings
         MasterVolume = Clamp(config.GetValue("audio", "master", MasterVolume).AsSingle());
         MusicVolume = Clamp(config.GetValue("audio", "music", MusicVolume).AsSingle());
         SfxVolume = Clamp(config.GetValue("audio", "sfx", SfxVolume).AsSingle());
+        BossPositionBlob = config.GetValue("display", "boss_blob", BossPositionBlob).AsBool();
 
         foreach ((string action, Key fallback) in Bindings)
         {
@@ -111,6 +115,7 @@ public static class GameSettings
         config.SetValue("audio", "master", MasterVolume);
         config.SetValue("audio", "music", MusicVolume);
         config.SetValue("audio", "sfx", SfxVolume);
+        config.SetValue("display", "boss_blob", BossPositionBlob);
 
         foreach ((string action, Key fallback) in Bindings)
         {
@@ -254,6 +259,19 @@ public static class GameSettings
         VolumeChannel.Music => MusicVolume,
         _ => SfxVolume,
     };
+
+    /// <summary>Toggles the faint boss-X blob on the bottom bar.</summary>
+    public static void SetBossPositionBlob(bool enabled)
+    {
+        if (BossPositionBlob == enabled)
+        {
+            return;
+        }
+
+        BossPositionBlob = enabled;
+        Save();
+        Changed?.Invoke();
+    }
 
     /// <summary>Human-readable name for a key, used by the options panel.</summary>
     public static string KeyName(Key key)

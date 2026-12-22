@@ -1413,7 +1413,7 @@ public static partial class ChartScript
             Block = ctx.Block.Id,
         };
 
-        if (cue.Kind != BossCueKind.Move)
+        if (cue.Kind == BossCueKind.Stay)
         {
             ctx.Chart.BossCues.Add(cue);
             return;
@@ -1432,8 +1432,8 @@ public static partial class ChartScript
             named[argName] = EvalModern(value, ctx);
         }
 
-        double x = 0.5;
-        double y = 0.1714;
+        double x = BossTrack.DefaultCenterX;
+        double y = BossTrack.DefaultCenterY;
         double speed = BossTrack.DefaultSpeed;
 
         if (pos.Count > 0 && pos[0].IsVector)
@@ -1466,6 +1466,12 @@ public static partial class ChartScript
             }
         }
 
+        if (named.TryGetValue("center", out MValue center) && center.IsVector)
+        {
+            x = center.IsPixelVector ? center.VecX / Constants.ViewportW : center.VecX / 100.0;
+            y = center.IsPixelVector ? center.VecY / Constants.ViewportH : center.VecY / 100.0;
+        }
+
         if (named.TryGetValue("x", out MValue nx))
         {
             x = nx.AsNumber;
@@ -1484,6 +1490,30 @@ public static partial class ChartScript
         cue.X = (float)Math.Clamp(x, 0.0, 1.0);
         cue.Y = (float)Math.Clamp(y, 0.0, 1.0);
         cue.Speed = (float)Math.Max(0.0, speed);
+
+        if (cue.Kind == BossCueKind.Patrol)
+        {
+            if (named.TryGetValue("amp_x", out MValue nax) || named.TryGetValue("ax", out nax))
+            {
+                cue.PatrolAmpX = (float)Math.Max(0.0, nax.AsNumber);
+            }
+
+            if (named.TryGetValue("amp_y", out MValue nay) || named.TryGetValue("ay", out nay))
+            {
+                cue.PatrolAmpY = (float)Math.Max(0.0, nay.AsNumber);
+            }
+
+            if (named.TryGetValue("freq_x", out MValue nfx) || named.TryGetValue("fx", out nfx))
+            {
+                cue.PatrolFreqX = (float)Math.Max(0.0, nfx.AsNumber);
+            }
+
+            if (named.TryGetValue("freq_y", out MValue nfy) || named.TryGetValue("fy", out nfy))
+            {
+                cue.PatrolFreqY = (float)Math.Max(0.0, nfy.AsNumber);
+            }
+        }
+
         ctx.Chart.BossCues.Add(cue);
     }
 

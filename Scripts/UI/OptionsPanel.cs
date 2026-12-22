@@ -22,6 +22,7 @@ public partial class OptionsPanel : Control
     private Label _musicValue = null!;
     private Label _sfxValue = null!;
     private Label? _hint;
+    private CheckButton? _bossBlob;
 
     private readonly Dictionary<string, Button> _bindButtons = new(StringComparer.OrdinalIgnoreCase);
 
@@ -39,6 +40,13 @@ public partial class OptionsPanel : Control
         _musicValue = GetNode<Label>("MusicValue");
         _sfxValue = GetNode<Label>("SfxValue");
         _hint = GetNodeOrNull<Label>("Hint");
+        _bossBlob = GetNodeOrNull<CheckButton>("BossBlobToggle");
+
+        if (_bossBlob != null)
+        {
+            _bossBlob.ButtonPressed = GameSettings.BossPositionBlob;
+            _bossBlob.Toggled += OnBossBlobToggled;
+        }
 
         foreach ((string action, _) in GameSettings.Bindings)
         {
@@ -83,6 +91,14 @@ public partial class OptionsPanel : Control
         if (!_connecting)
         {
             OnVolume(channel, value);
+        }
+    }
+
+    private void OnBossBlobToggled(bool enabled)
+    {
+        if (!_connecting)
+        {
+            GameSettings.SetBossPositionBlob(enabled);
         }
     }
 
@@ -139,6 +155,12 @@ public partial class OptionsPanel : Control
         _master.Value = GameSettings.MasterVolume;
         _music.Value = GameSettings.MusicVolume;
         _sfx.Value = GameSettings.SfxVolume;
+
+        if (_bossBlob != null)
+        {
+            _bossBlob.ButtonPressed = GameSettings.BossPositionBlob;
+        }
+
         _connecting = false;
 
         _masterValue.Text = Percent(GameSettings.MasterVolume);

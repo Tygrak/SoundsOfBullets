@@ -49,7 +49,7 @@ public sealed class Enemy
     public EnemyStyle Style = EnemyStyle.FairyBlue;
 
     /// <summary>When set, the enemy is drawn with a boss character instead of a fairy.</summary>
-    public BossStyle? BossVisual;
+    public BossSpriteSet? BossVisual;
 
     /// <summary>Seconds accumulated for the boss idle animation.</summary>
     public float VisualTime;

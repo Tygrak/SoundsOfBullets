@@ -730,7 +730,7 @@ public partial class GameRoot : Node2D
 
             if (_conductor != null)
             {
-                _conductor.BossVisual = BossSprites.ForSong(Music.SongName);
+                _conductor.BossVisual = ResolveBossVisual(activeChart);
                 _conductor.RefillOnBreak = true;
                 _conductor.OnBroken = OnConductorBroken;
             }
@@ -739,6 +739,14 @@ public partial class GameRoot : Node2D
         if (_conductor == null)
         {
             return;
+        }
+
+        // Chart boss_sprite can be changed live (editor dropdown, undo, live reload).
+        BossSpriteSet wantedBoss = ResolveBossVisual(activeChart);
+
+        if (_conductor.BossVisual != wantedBoss)
+        {
+            _conductor.BossVisual = wantedBoss;
         }
 
         _conductor.Name = roomChartActive ? (activeChart?.Name ?? "pattern") : Music.SongName;
@@ -750,6 +758,10 @@ public partial class GameRoot : Node2D
             : Music.Analysis.LoudnessAt(Music.SongProgress * (Music.Analysis.Duration));
         _conductor.Pulse = 1f + 0.12f * pulse;
     }
+
+    private BossSpriteSet ResolveBossVisual(Chart? chart) =>
+        BossSprites.ResolveSet(chart?.BossSprite, chart?.BossSpriteFps ?? Chart.DefaultBossSpriteFps,
+            chart?.BossSpriteScale ?? 0f, Music.SongName);
 
     public override void _ExitTree()
     {
@@ -1707,16 +1719,46 @@ public partial class GameRoot : Node2D
         int bossCuesBefore = chart.BossCues.Count;
         Editor.PressForTest("BossButton");
         await Frames(2);
+        OptionButton spritePick = Editor.GetNode<OptionButton>("BossPanel/BossSpritePick");
+        spritePick.Select(3);
+        spritePick.EmitSignal(OptionButton.SignalName.ItemSelected, 3L);
+        await Frames(2);
+        bool bossSpriteSet = chart.BossSprite == "kurumi"
+                             && BossSprites.Resolve(chart.BossSprite, "unrelated") == BossStyle.Kurumi
+                             && BossSprites.Resolve(string.Empty, "unrelated") == BossSprites.ForSong("unrelated");
+        LineEdit spritePath = Editor.GetNode<LineEdit>("BossPanel/BossSpritePath");
+        SpinBox spriteFps = Editor.GetNode<SpinBox>("BossPanel/BossSpriteFps");
+        SpinBox spriteScale = Editor.GetNode<SpinBox>("BossPanel/BossSpriteScale");
+        spritePath.Text = "user://edit_boss_1.png, user://edit_boss_2.png";
+        spritePath.EmitSignal(LineEdit.SignalName.TextSubmitted, spritePath.Text);
+        await Frames(2);
+        spriteFps.Value = 8.0;
+        spriteScale.Value = 1.5;
+        await Frames(2);
+        bool bossSpriteCustom = chart.BossSprite == "user://edit_boss_1.png, user://edit_boss_2.png"
+                                && Math.Abs(chart.BossSpriteFps - 8f) < 0.001f
+                                && Math.Abs(chart.BossSpriteScale - 1.5f) < 0.001f;
         Editor.GetNode<Button>("BossPanel/BossAddMove").EmitSignal(BaseButton.SignalName.Pressed);
         await Frames(3);
         BossCue? newCue = chart.BossCues.Find(c => c.Kind == BossCueKind.Move
                                                    && c.Block.Length == 0
                                                    && Math.Abs(c.Time - 200f) < 0.05f);
         bool bossCueAdded = chart.BossCues.Count == bossCuesBefore + 1 && newCue != null;
+        bool bossTimeSpin = false;
+        bool bossTimeDrag = false;
         bool bossGizmo = false;
 
         if (newCue != null)
         {
+            SpinBox bossTime = Editor.GetNode<SpinBox>("BossPanel/BossTime");
+            bossTime.Value = 201.25;
+            await Frames(2);
+            bossTimeSpin = Math.Abs(newCue.Time - 201.25f) < 0.02f;
+
+            Drag(Editor.BossLanePointForTest(newCue.Time), Editor.BossLanePointForTest(203.75f));
+            await Frames(3);
+            bossTimeDrag = Math.Abs(newCue.Time - 203.75f) < 0.15f;
+
             Vector2 fromPoint = Editor.BossGizmoPointForTest(newCue);
             var targetPoint = new Vector2(18f + 60f, 12f + 112f);
             Drag(fromPoint, targetPoint);
@@ -1959,7 +2001,8 @@ public partial class GameRoot : Node2D
                             && reloaded.Blocks.Exists(b => b.Pattern == libPattern?.Name);
         GD.Print($"EDITFIXTEST add={added} exactStart={exactStart} lane7={laneSeven} deleted={deletedAdded} " +
                  $"lanes={lanesAtOpen}->{lanesAfterAdd}->{lanesWhileHigh}->{lanesAfterDelete} laneOk={laneExpandOk} " +
-                 $"bossPreview={bossPreview} bossCue={bossCueAdded} bossGizmo={bossGizmo} bossDel={bossCueDeleted} " +
+                 $"bossPreview={bossPreview} bossCue={bossCueAdded} bossTimeSpin={bossTimeSpin} bossTimeDrag={bossTimeDrag} bossGizmo={bossGizmo} bossDel={bossCueDeleted} " +
+                 $"bossSprite={bossSpriteSet} bossSpriteCustom={bossSpriteCustom} " +
                  $"selectedA={selectedA} shiftKeeps={shiftKeeps} shiftToggleOff={shiftToggleOff} " +
                  $"priority={priority} under={underStart:0.000}->{under.Start:0.000} over={overStart:0.000}->{over.Start:0.000} " +
                  $"box={boxSelectOk}({noteBoxOk}/{blockBoxOk}) " +
@@ -2784,7 +2827,7 @@ public partial class GameRoot : Node2D
             "  sleep 0.5",
             "  boss_stay()",
             "  sleep 0.5",
-            "  boss_patrol()",
+            "  boss_patrol(amp_x=84, amp_y=16, freq_x=0.55, freq_y=0.9, speed=2)",
         });
         chart.Patterns.Add(bossPattern);
         var bBoss = new ChartBlock { Start = 10f, End = 11.4f, Pattern = "bosscmd", Id = "bBoss" };
@@ -2793,29 +2836,65 @@ public partial class GameRoot : Node2D
         List<BossCue> bossCues = chart.BossCues.FindAll(c => c.Block == "bBoss");
         var bossRoundTripChart = new Chart { Name = "boss_rt" };
         bossRoundTripChart.BossCues.Add(new BossCue { Time = 2f, Kind = BossCueKind.Move, X = 0.25f, Y = 0.4f, Speed = 3f });
+        bossRoundTripChart.BossCues.Add(new BossCue
+        {
+            Time = 4f, Kind = BossCueKind.Patrol, X = 0.3f, Y = 0.25f, Speed = 0f,
+            PatrolAmpX = 50f, PatrolAmpY = 10f, PatrolFreqX = 1f, PatrolFreqY = 2f,
+        });
         Chart bossReparsed = Chart.Parse(bossRoundTripChart.Serialise(), "boss_rt");
-        bool bossSerialise = bossReparsed.BossCues.Count == 1
+        bool bossSerialise = bossReparsed.BossCues.Count == 2
                              && bossReparsed.BossCues[0].Kind == BossCueKind.Move
                              && MathF.Abs(bossReparsed.BossCues[0].X - 0.25f) < 0.001f
                              && MathF.Abs(bossReparsed.BossCues[0].Y - 0.4f) < 0.001f
-                             && MathF.Abs(bossReparsed.BossCues[0].Speed - 3f) < 0.001f;
+                             && MathF.Abs(bossReparsed.BossCues[0].Speed - 3f) < 0.001f
+                             && bossReparsed.BossCues[1].Kind == BossCueKind.Patrol
+                             && MathF.Abs(bossReparsed.BossCues[1].X - 0.3f) < 0.001f
+                             && MathF.Abs(bossReparsed.BossCues[1].Y - 0.25f) < 0.001f
+                             && MathF.Abs(bossReparsed.BossCues[1].PatrolAmpX - 50f) < 0.001f
+                             && MathF.Abs(bossReparsed.BossCues[1].PatrolAmpY - 10f) < 0.001f
+                             && MathF.Abs(bossReparsed.BossCues[1].PatrolFreqX - 1f) < 0.001f
+                             && MathF.Abs(bossReparsed.BossCues[1].PatrolFreqY - 2f) < 0.001f;
         Cx bossStart = BossTrack.Evaluate(bossCues, 10f);
         Cx bossMid = BossTrack.Evaluate(bossCues, 10.1f);
         Cx bossTarget = BossTrack.Evaluate(bossCues, 10.45f);
         Cx bossStay = BossTrack.Evaluate(bossCues, 10.8f);
         Cx bossPatrolBase = BossTrack.Evaluate(bossCues, 11f);
+        Cx bossPatrolEarly = BossTrack.Evaluate(bossCues, 11.02f);
         Cx bossPatrolLater = BossTrack.Evaluate(bossCues, 11.3f);
+        Cx bossPatrolSettled = BossTrack.Evaluate(bossCues, 12f);
+        Cx defaultSettled = BossTrack.DefaultPosition(12.0);
+        var customPatrol = new List<BossCue>
+        {
+            new()
+            {
+                Time = 0f, Kind = BossCueKind.Patrol, X = 0.3f, Y = 0.25f, Speed = 0f,
+                PatrolAmpX = 50f, PatrolAmpY = 10f, PatrolFreqX = 1f, PatrolFreqY = 2f,
+            },
+        };
+        Cx customStart = BossTrack.Evaluate(customPatrol, 0.0);
+        Cx customQuarter = BossTrack.Evaluate(customPatrol, Math.PI / 2.0);
         bool bossOk = bossCues.Count == 3
                       && MathF.Abs(bossCues[0].Time - 10f) < 0.001f && bossCues[0].Kind == BossCueKind.Move
                       && MathF.Abs(bossCues[1].Time - 10.5f) < 0.001f && bossCues[1].Kind == BossCueKind.Stay
                       && MathF.Abs(bossCues[2].Time - 11f) < 0.001f && bossCues[2].Kind == BossCueKind.Patrol
+                      && MathF.Abs(bossCues[2].PatrolAmpX - 84f) < 0.001f
+                      && MathF.Abs(bossCues[2].PatrolAmpY - 16f) < 0.001f
+                      && MathF.Abs(bossCues[2].PatrolFreqX - 0.55f) < 0.001f
+                      && MathF.Abs(bossCues[2].PatrolFreqY - 0.9f) < 0.001f
+                      && MathF.Abs(bossCues[2].Speed - 2f) < 0.001f
                       && Math.Abs(bossStart.X - BossTrack.DefaultPosition(10.0).X) < 0.01
                       && bossMid.X > bossStart.X + 10.0 && bossMid.X < 240.0
                       && MathF.Abs((float)bossTarget.X - 240f) < 0.5f
                       && MathF.Abs((float)bossTarget.Y - 112f) < 0.5f
                       && MathF.Abs((float)bossStay.X - 240f) < 0.5f
                       && MathF.Abs((float)bossPatrolBase.X - 240f) < 0.5f
-                      && (bossPatrolLater - bossPatrolBase).Abs > 1.0;
+                      && (bossPatrolEarly - bossPatrolBase).Abs < 2.0
+                      && (bossPatrolLater - bossPatrolBase).Abs > 1.0
+                      && (bossPatrolSettled - defaultSettled).Abs < 0.01
+                      && Math.Abs(customStart.X - 144.0) < 0.01
+                      && Math.Abs(customStart.Y - 140.0) < 0.01
+                      && Math.Abs(customQuarter.X - 194.0) < 0.01
+                      && Math.Abs(customQuarter.Y - 140.0) < 0.01;
 
         string patternDump = chart.Serialise();
         bool noBlankAfterHeader = patternDump.Contains("pattern spec\n  start:")
@@ -2823,19 +2902,59 @@ public partial class GameRoot : Node2D
                                   && !patternDump.Contains("pattern flow\n\n");
 
         // Author score header round-trips and edits in place; grades follow the
-        // closeness thresholds (S+ above author, S within 2%, A down to 90%).
-        var authorChart = new Chart { Name = "author_test", AuthorScore = 1234567 };
+        // closeness thresholds (S+ above author, S within 2%, A down to 90%), and
+        // charts can select their boss sprite.
+        var authorChart = new Chart { Name = "author_test", AuthorScore = 1234567, BossSprite = "kurumi" };
         string authorText = authorChart.Serialise();
         Chart authorParsed = Chart.Parse(authorText, "author_test");
         string authorUpdated = ChartText.SetAuthorScore(
             "title author_test\nbpm 120\n\npattern p\nend\n", 2222333);
         Chart authorUpdatedParsed = Chart.Parse(authorUpdated, "author_test");
         Chart authorAgain = Chart.Parse(ChartText.SetAuthorScore(authorText, 7654321), "author_test");
+        var customBossChart = new Chart
+        {
+            Name = "custom_boss_test",
+            BossSprite = "user://boss_a.png, user://boss_b.png",
+            BossSpriteFps = 8f,
+            BossSpriteScale = 1.5f,
+        };
+        Chart customBossParsed = Chart.Parse(customBossChart.Serialise(), "custom_boss_test");
         bool authorHeaderOk = authorText.Contains("author_score 1234567")
+                              && authorText.Contains("boss_sprite kurumi")
                               && authorParsed.AuthorScore == 1234567
+                              && authorParsed.BossSprite == "kurumi"
+                              && BossSprites.TryParse(authorParsed.BossSprite, out BossStyle parsedBoss)
+                              && parsedBoss == BossStyle.Kurumi
                               && authorUpdated.Contains("author_score 2222333")
                               && authorUpdatedParsed.AuthorScore == 2222333
-                              && authorAgain.AuthorScore == 7654321;
+                              && authorAgain.AuthorScore == 7654321
+                              && authorAgain.BossSprite == "kurumi"
+                              && customBossParsed.BossSprite == "user://boss_a.png, user://boss_b.png"
+                              && Math.Abs(customBossParsed.BossSpriteFps - 8f) < 0.001f
+                              && Math.Abs(customBossParsed.BossSpriteScale - 1.5f) < 0.001f;
+
+        // Custom boss sprites: one image is static; a comma-separated list is an
+        // animation set; missing files fall back to the built-in auto choice.
+        string customA = ProjectSettings.GlobalizePath("user://boss_custom_a.png");
+        string customB = ProjectSettings.GlobalizePath("user://boss_custom_b.png");
+        Image imageA = Image.CreateEmpty(4, 4, false, Image.Format.Rgba8);
+        imageA.Fill(new Color(1f, 0.2f, 0.2f, 1f));
+        imageA.SavePng(customA);
+        Image imageB = Image.CreateEmpty(4, 4, false, Image.Format.Rgba8);
+        imageB.Fill(new Color(0.2f, 0.2f, 1f, 1f));
+        imageB.SavePng(customB);
+        BossSpriteSet staticBoss = BossSprites.ResolveSet("user://boss_custom_a.png", 0f, 0f, "song");
+        BossSpriteSet animBoss = BossSprites.ResolveSet(
+            "user://boss_custom_a.png, user://boss_custom_b.png", 8f, 1.5f, "song");
+        bool customBossOk = staticBoss.IsCustom && staticBoss.Frames.Length == 1
+                            && Math.Abs(staticBoss.Fps) < 0.001f
+                            && Math.Abs(staticBoss.DrawScale - BossSprites.CustomDrawScale) < 0.001f
+                            && animBoss.IsCustom && animBoss.Frames.Length == 2
+                            && Math.Abs(animBoss.Fps - 8f) < 0.001f
+                            && Math.Abs(animBoss.DrawScale - 1.5f) < 0.001f
+                            && !BossSprites.ResolveSet("user://missing_boss.png", 5.5f, 0f, "song").IsCustom;
+        System.IO.File.Delete(customA);
+        System.IO.File.Delete(customB);
         bool gradesOk = RunResult.GradeForScore(1001, 1000) == "S+"
                         && RunResult.GradeForScore(1000, 1000) == "S"
                         && RunResult.GradeForScore(980, 1000) == "S"
@@ -2931,7 +3050,7 @@ public partial class GameRoot : Node2D
                  $"offsets={offsetsOk} (notes={n6.Count} roundtrip={offsetRoundTrip}) time={timeOk} " +
                  $"subframe={subframeOk} twoTick={twoTickOk} hz={Engine.PhysicsTicksPerSecond} motion={motionOk} loopScope={loopScopeOk} " +
                  $"noBlank={noBlankAfterHeader} ordered={orderOk} " +
-                 $"authorHeader={authorHeaderOk} grades={gradesOk} highScores={highScoresOk} " +
+                 $"authorHeader={authorHeaderOk} customBoss={customBossOk} grades={gradesOk} highScores={highScoresOk} " +
                  $"blocks=[{string.Join(",", blockStarts)}] notes=[{string.Join(",", noteStarts)}] " +
                  $"boss={bossOk} bossSerialise={bossSerialise}");
         GD.Print("PATTERNTEST done");

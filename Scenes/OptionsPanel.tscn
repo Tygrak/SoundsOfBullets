@@ -375,3 +375,37 @@ offset_bottom = 225.0
 focus_mode = 0
 theme_override_font_sizes/font_size = 11
 text = "-"
+
+[node name="GameplayCaption" type="Label" parent="." unique_id=938368901]
+layout_mode = 0
+offset_left = 6.0
+offset_top = 400.0
+offset_right = 206.0
+offset_bottom = 416.0
+theme_override_colors/font_color = Color(0.55, 0.62, 0.75, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 10
+text = "GAMEPLAY"
+
+[node name="BossBlobLabel" type="Label" parent="." unique_id=938368902]
+layout_mode = 0
+offset_left = 16.0
+offset_top = 422.0
+offset_right = 236.0
+offset_bottom = 442.0
+theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "Boss position blob"
+
+[node name="BossBlobToggle" type="CheckButton" parent="." unique_id=938368903]
+layout_mode = 0
+offset_left = 344.0
+offset_top = 419.0
+offset_right = 404.0
+offset_bottom = 443.0
+focus_mode = 0
+theme_override_font_sizes/font_size = 11
+text = ""

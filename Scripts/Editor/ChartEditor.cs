@@ -179,12 +179,26 @@ public partial class ChartEditor : CanvasLayer
     private Control _bossPanel = null!;
     private OptionButton _bossCuePick = null!;
     private OptionButton _bossModePick = null!;
+    private OptionButton _bossSpritePick = null!;
+    private LineEdit _bossSpritePath = null!;
+    private SpinBox _bossSpriteFps = null!;
+    private SpinBox _bossSpriteScale = null!;
+    private SpinBox _bossPatrolX = null!;
+    private SpinBox _bossPatrolY = null!;
+    private SpinBox _bossPatrolAmpX = null!;
+    private SpinBox _bossPatrolAmpY = null!;
+    private SpinBox _bossPatrolFreqX = null!;
+    private SpinBox _bossPatrolFreqY = null!;
     private SpinBox _bossSpeed = null!;
     private SpinBox _bossTime = null!;
     private Button _bossDelete = null!;
     private int _selectedBossCue = -1;
     private bool _draggingBoss;
     private bool _bindingBoss;
+    private int _bossCueDragIndex = -1;
+    private float _bossCueDragStartTime;
+    private float _bossCueDragMouse;
+    private bool _bossCueDragMoved;
 
     // Pattern library panel (adds an independent copy of a library pattern to the chart).
     private Control _libraryPanel = null!;
@@ -370,6 +384,10 @@ public partial class ChartEditor : CanvasLayer
     public Vector2 NoteLanePointForTest(float time) =>
         TimelinePointForTest(XAt(time), (NoteTop + NoteBottom) * 0.5f);
 
+    /// <summary>Test hook: viewport point in the middle of the boss lane at a given time.</summary>
+    public Vector2 BossLanePointForTest(float time) =>
+        TimelinePointForTest(XAt(time), (BossLaneTop + BossLaneBottom) * 0.5f);
+
     /// <summary>Test hook: whether a block lane is occupied at a timeline-local x.</summary>
     public bool BlockHitAtLocalForTest(int lane, float localX)
     {
@@ -495,12 +513,28 @@ public partial class ChartEditor : CanvasLayer
         _bossPanel = GetNode<Control>("BossPanel");
         _bossCuePick = GetNode<OptionButton>("BossPanel/BossCuePick");
         _bossModePick = GetNode<OptionButton>("BossPanel/BossModePick");
+        _bossSpritePick = GetNode<OptionButton>("BossPanel/BossSpritePick");
+        _bossSpritePath = GetNode<LineEdit>("BossPanel/BossSpritePath");
+        _bossSpriteFps = GetNode<SpinBox>("BossPanel/BossSpriteFps");
+        _bossSpriteScale = GetNode<SpinBox>("BossPanel/BossSpriteScale");
+        _bossPatrolX = GetNode<SpinBox>("BossPanel/BossPatrolX");
+        _bossPatrolY = GetNode<SpinBox>("BossPanel/BossPatrolY");
+        _bossPatrolAmpX = GetNode<SpinBox>("BossPanel/BossPatrolAmpX");
+        _bossPatrolAmpY = GetNode<SpinBox>("BossPanel/BossPatrolAmpY");
+        _bossPatrolFreqX = GetNode<SpinBox>("BossPanel/BossPatrolFreqX");
+        _bossPatrolFreqY = GetNode<SpinBox>("BossPanel/BossPatrolFreqY");
         _bossSpeed = GetNode<SpinBox>("BossPanel/BossSpeed");
         _bossTime = GetNode<SpinBox>("BossPanel/BossTime");
         _bossDelete = GetNode<Button>("BossPanel/BossDelete");
         _bossModePick.AddItem("Patrol");
         _bossModePick.AddItem("Stay");
         _bossModePick.AddItem("Move");
+        _bossSpritePick.AddItem("Auto (by song)");
+        _bossSpritePick.AddItem("Cirno");
+        _bossSpritePick.AddItem("Hina");
+        _bossSpritePick.AddItem("Kurumi");
+        _bossSpritePick.AddItem("Scuttle");
+        _bossSpritePick.AddItem("Custom...");
 
         _libraryPanel = GetNode<Control>("LibraryPanel");
         _libList = GetNode<ItemList>("LibraryPanel/LibList");
@@ -576,6 +610,17 @@ public partial class ChartEditor : CanvasLayer
         _bossDelete.Pressed += DeleteSelectedBossCue;
         _bossCuePick.ItemSelected += _ => OnBossCuePicked();
         _bossModePick.ItemSelected += _ => OnBossModeChanged();
+        _bossSpritePick.ItemSelected += _ => OnBossSpriteChanged();
+        _bossSpritePath.TextSubmitted += _ => ApplyBossCustomSprite();
+        _bossSpritePath.FocusExited += ApplyBossCustomSprite;
+        _bossSpriteFps.ValueChanged += OnBossSpriteFpsChanged;
+        _bossSpriteScale.ValueChanged += OnBossSpriteScaleChanged;
+        _bossPatrolX.ValueChanged += OnBossPatrolSpinChanged;
+        _bossPatrolY.ValueChanged += OnBossPatrolSpinChanged;
+        _bossPatrolAmpX.ValueChanged += OnBossPatrolSpinChanged;
+        _bossPatrolAmpY.ValueChanged += OnBossPatrolSpinChanged;
+        _bossPatrolFreqX.ValueChanged += OnBossPatrolSpinChanged;
+        _bossPatrolFreqY.ValueChanged += OnBossPatrolSpinChanged;
         _bossSpeed.ValueChanged += OnBossSpinChanged;
         _bossTime.ValueChanged += OnBossSpinChanged;
 
@@ -633,6 +678,8 @@ public partial class ChartEditor : CanvasLayer
         _editingPattern = null;
         _selectedBossCue = -1;
         _draggingBoss = false;
+        _bossCueDragIndex = -1;
+        _bossCueDragMoved = false;
         _marqueePending = false;
         _marqueeActive = false;
         _draggingTimeline = false;
@@ -926,6 +973,9 @@ public partial class ChartEditor : CanvasLayer
         public readonly List<ChartScript.Pattern> Patterns = new();
         public readonly List<BossCue> BossCues = new();
         public readonly List<ChartRelease> Releases = new();
+        public string BossSprite = string.Empty;
+        public float BossSpriteFps = Chart.DefaultBossSpriteFps;
+        public float BossSpriteScale;
     }
 
     private static ChartScript.Pattern CopyPattern(ChartScript.Pattern pattern)
@@ -966,7 +1016,12 @@ public partial class ChartEditor : CanvasLayer
 
     private static Snapshot Capture(Chart chart)
     {
-        var snapshot = new Snapshot();
+        var snapshot = new Snapshot
+        {
+            BossSprite = chart.BossSprite,
+            BossSpriteFps = chart.BossSpriteFps,
+            BossSpriteScale = chart.BossSpriteScale,
+        };
 
         foreach (ChartNote note in chart.Notes)
         {
@@ -1070,6 +1125,9 @@ public partial class ChartEditor : CanvasLayer
             chart.Releases.Add(release.Clone());
         }
 
+        chart.BossSprite = snapshot.BossSprite;
+        chart.BossSpriteFps = snapshot.BossSpriteFps;
+        chart.BossSpriteScale = snapshot.BossSpriteScale;
         chart.Sort();
         _pickedNotes.Clear();
         _pickedBlocks.Clear();
@@ -2311,10 +2369,37 @@ public partial class ChartEditor : CanvasLayer
         BossCue? cue = SelectedBossCue();
         _bindingBoss = true;
         bool enabled = cue != null;
+        bool patrolCue = enabled && cue != null && cue.Kind == BossCueKind.Patrol;
         _bossModePick.Disabled = !enabled;
-        _bossSpeed.Editable = enabled && cue != null && cue.Kind == BossCueKind.Move;
+        _bossSpeed.Editable = enabled && cue != null
+                              && cue.Kind is BossCueKind.Move or BossCueKind.Patrol;
         _bossTime.Editable = enabled;
         _bossDelete.Disabled = !enabled;
+        _bossPatrolX.Editable = patrolCue;
+        _bossPatrolY.Editable = patrolCue;
+        _bossPatrolAmpX.Editable = patrolCue;
+        _bossPatrolAmpY.Editable = patrolCue;
+        _bossPatrolFreqX.Editable = patrolCue;
+        _bossPatrolFreqY.Editable = patrolCue;
+
+        Chart? chart = _music.Chart;
+        BossStyle bossStyle = BossStyle.Cirno;
+        bool builtInSprite = chart != null && BossSprites.TryParse(chart.BossSprite, out bossStyle);
+        bool customSprite = chart != null && !builtInSprite && !string.IsNullOrWhiteSpace(chart.BossSprite);
+        _bossSpritePick.Disabled = chart == null;
+        _bossSpritePick.Selected = builtInSprite
+            ? (int)bossStyle + 1
+            : customSprite ? _bossSpritePick.ItemCount - 1 : 0;
+        _bossSpritePath.Editable = chart != null;
+        _bossSpritePath.Text = customSprite ? chart!.BossSprite : string.Empty;
+        _bossSpriteFps.Editable = chart != null;
+        _bossSpriteScale.Editable = chart != null;
+
+        if (chart != null)
+        {
+            _bossSpriteFps.Value = chart.BossSpriteFps;
+            _bossSpriteScale.Value = chart.BossSpriteScale;
+        }
 
         if (cue != null)
         {
@@ -2326,6 +2411,12 @@ public partial class ChartEditor : CanvasLayer
             };
             _bossSpeed.Value = cue.Speed;
             _bossTime.Value = cue.Time;
+            _bossPatrolX.Value = cue.X * 100.0;
+            _bossPatrolY.Value = cue.Y * 100.0;
+            _bossPatrolAmpX.Value = cue.PatrolAmpX;
+            _bossPatrolAmpY.Value = cue.PatrolAmpY;
+            _bossPatrolFreqX.Value = cue.PatrolFreqX;
+            _bossPatrolFreqY.Value = cue.PatrolFreqY;
         }
 
         _bindingBoss = false;
@@ -2346,6 +2437,126 @@ public partial class ChartEditor : CanvasLayer
         RefreshBossFields();
         _timeline.QueueRedraw();
         _gizmo.QueueRedraw();
+    }
+
+    private void OnBossSpriteChanged()
+    {
+        if (_bindingBoss)
+        {
+            return;
+        }
+
+        Chart? chart = _music.Chart;
+
+        if (chart == null)
+        {
+            return;
+        }
+
+        int selected = _bossSpritePick.Selected;
+        bool customChoice = selected == _bossSpritePick.ItemCount - 1;
+
+        if (customChoice)
+        {
+            string custom = _bossSpritePath.Text.Trim();
+
+            if (custom.Length == 0)
+            {
+                SetStatus("type a custom sprite path (or comma-separated frame paths)");
+                _bossSpritePath.GrabFocus();
+                return;
+            }
+
+            if (chart.BossSprite == custom)
+            {
+                return;
+            }
+
+            PushUndo();
+            chart.BossSprite = custom;
+            MarkBossEdited();
+            SetStatus($"boss sprite: {custom}");
+            return;
+        }
+
+        string next = selected > 0 && selected <= BossSprites.AllNames.Count
+            ? BossSprites.Id((BossStyle)(selected - 1))
+            : string.Empty;
+
+        if (chart.BossSprite == next)
+        {
+            return;
+        }
+
+        PushUndo();
+        chart.BossSprite = next;
+        MarkBossEdited();
+        SetStatus(next.Length > 0
+            ? $"boss sprite: {BossSprites.DisplayName((BossStyle)(selected - 1))}"
+            : "boss sprite: auto");
+    }
+
+    private void ApplyBossCustomSprite()
+    {
+        if (_bindingBoss)
+        {
+            return;
+        }
+
+        Chart? chart = _music.Chart;
+        string text = _bossSpritePath.Text.Trim();
+
+        if (chart == null || text.Length == 0 || chart.BossSprite == text)
+        {
+            return;
+        }
+
+        PushUndo();
+        chart.BossSprite = text;
+        MarkBossEdited();
+        SetStatus($"boss sprite: {text}");
+    }
+
+    private void OnBossSpriteFpsChanged(double value)
+    {
+        if (_bindingBoss)
+        {
+            return;
+        }
+
+        Chart? chart = _music.Chart;
+        float fps = Math.Max(0f, (float)value);
+
+        if (chart == null || Math.Abs(chart.BossSpriteFps - fps) < 0.0001f)
+        {
+            return;
+        }
+
+        PushUndo();
+        chart.BossSpriteFps = fps;
+        MarkBossEdited();
+        SetStatus(fps <= 0f ? "boss animation: static" : $"boss animation: {fps:0.##} fps");
+    }
+
+    private void OnBossSpriteScaleChanged(double value)
+    {
+        if (_bindingBoss)
+        {
+            return;
+        }
+
+        Chart? chart = _music.Chart;
+        float scale = Math.Max(0f, (float)value);
+
+        if (chart == null || Math.Abs(chart.BossSpriteScale - scale) < 0.0001f)
+        {
+            return;
+        }
+
+        PushUndo();
+        chart.BossSpriteScale = scale;
+        MarkBossEdited();
+        SetStatus(scale <= 0f ? "boss scale: automatic" : $"boss scale: {scale:0.##}");
     }
 
     private void OnBossModeChanged()
@@ -2377,6 +2588,44 @@ public partial class ChartEditor : CanvasLayer
 
         PushUndo();
         cue.Kind = kind;
+        cue.Block = string.Empty;
+
+        if (kind == BossCueKind.Patrol)
+        {
+            cue.X = BossTrack.DefaultCenterX;
+            cue.Y = BossTrack.DefaultCenterY;
+            cue.Speed = BossTrack.DefaultSpeed;
+            cue.PatrolAmpX = BossTrack.DefaultAmpX;
+            cue.PatrolAmpY = BossTrack.DefaultAmpY;
+            cue.PatrolFreqX = BossTrack.DefaultFreqX;
+            cue.PatrolFreqY = BossTrack.DefaultFreqY;
+        }
+
+        MarkBossEdited();
+    }
+
+    private void OnBossPatrolSpinChanged(double value)
+    {
+        if (_bindingBoss)
+        {
+            return;
+        }
+
+        Chart? chart = _music.Chart;
+        BossCue? cue = SelectedBossCue(chart);
+
+        if (chart == null || cue == null || cue.Kind != BossCueKind.Patrol)
+        {
+            return;
+        }
+
+        PushUndo();
+        cue.X = Math.Clamp((float)_bossPatrolX.Value / 100f, 0f, 1f);
+        cue.Y = Math.Clamp((float)_bossPatrolY.Value / 100f, 0f, 1f);
+        cue.PatrolAmpX = Math.Max(0f, (float)_bossPatrolAmpX.Value);
+        cue.PatrolAmpY = Math.Max(0f, (float)_bossPatrolAmpY.Value);
+        cue.PatrolFreqX = Math.Max(0f, (float)_bossPatrolFreqX.Value);
+        cue.PatrolFreqY = Math.Max(0f, (float)_bossPatrolFreqY.Value);
         cue.Block = string.Empty;
         MarkBossEdited();
     }
@@ -2420,8 +2669,12 @@ public partial class ChartEditor : CanvasLayer
         {
             Time = Math.Max(0f, Playhead),
             Kind = kind,
-            X = Math.Clamp((float)(current.X / Constants.ViewportW), 0f, 1f),
-            Y = Math.Clamp((float)(current.Y / Constants.ViewportH), 0f, 1f),
+            X = kind == BossCueKind.Patrol
+                ? BossTrack.DefaultCenterX
+                : Math.Clamp((float)(current.X / Constants.ViewportW), 0f, 1f),
+            Y = kind == BossCueKind.Patrol
+                ? BossTrack.DefaultCenterY
+                : Math.Clamp((float)(current.Y / Constants.ViewportH), 0f, 1f),
             Speed = BossTrack.DefaultSpeed,
             Block = string.Empty,
         };
@@ -2859,11 +3112,14 @@ public partial class ChartEditor : CanvasLayer
             if (button.Pressed)
             {
                 GetViewport().GuiReleaseFocus();
+                _bossCueDragIndex = -1;
+                _bossCueDragMoved = false;
 
                 float px = button.Position.X;
                 float py = button.Position.Y;
 
-                // Boss lane: click a boss-movement cue to select it for the gizmo/panel.
+                // Boss lane: click a boss-movement cue to select it; drag sideways to
+                // move the cue's time.
                 if (py >= BossLaneTop && py < BossLaneBottom)
                 {
                     int bossHit = BossCueAt(chart, px);
@@ -2877,8 +3133,11 @@ public partial class ChartEditor : CanvasLayer
                         _pickedBlocks.Clear();
                         _draggingMarker = false;
                         _draggingTimeline = false;
+                        _bossCueDragIndex = bossHit;
+                        _bossCueDragStartTime = chart.BossCues[bossHit].Time;
+                        _bossCueDragMouse = px;
                         RefreshBossPanelList();
-                        SetStatus($"boss cue {bossHit + 1}: {chart.BossCues[bossHit].Kind} at {chart.BossCues[bossHit].Time:0.00}s");
+                        SetStatus($"boss cue {bossHit + 1}: {chart.BossCues[bossHit].Kind} at {chart.BossCues[bossHit].Time:0.00}s - drag to move time");
                         _timeline.QueueRedraw();
                         _gizmo.QueueRedraw();
                         return;
@@ -3023,6 +3282,26 @@ public partial class ChartEditor : CanvasLayer
                 return;
             }
 
+            if (_bossCueDragIndex >= 0)
+            {
+                if (_bossCueDragMoved && _bossCueDragIndex < chart.BossCues.Count)
+                {
+                    BossCue movedCue = chart.BossCues[_bossCueDragIndex];
+                    chart.Sort();
+                    _selectedBossCue = chart.BossCues.IndexOf(movedCue);
+                    _music.MarkChartEdited();
+                    _music.Player.Seek(Playhead);
+                    RefreshBossPanelList();
+                    SetStatus($"boss cue {_selectedBossCue + 1}: {movedCue.Kind} now at {movedCue.Time:0.00}s");
+                    _timeline.QueueRedraw();
+                    _gizmo.QueueRedraw();
+                }
+
+                _bossCueDragIndex = -1;
+                _bossCueDragMoved = false;
+                return;
+            }
+
             if (_blockDragIndex >= 0)
             {
                 FinishBlockDrag(chart);
@@ -3057,6 +3336,38 @@ public partial class ChartEditor : CanvasLayer
                 ApplyMarqueeSelection(chart);
                 SetStatus($"{_pickedNotes.Count} note(s), {_pickedBlocks.Count} block(s) in box");
                 _timeline.QueueRedraw();
+                return;
+            }
+
+            if (_bossCueDragIndex >= 0 && _bossCueDragIndex < chart.BossCues.Count)
+            {
+                if (!_bossCueDragMoved)
+                {
+                    if (MathF.Abs(motion.Position.X - _bossCueDragMouse) < 1f)
+                    {
+                        return;
+                    }
+
+                    PushUndo();
+                    _bossCueDragMoved = true;
+                }
+
+                BossCue cue = chart.BossCues[_bossCueDragIndex];
+                float delta = (motion.Position.X - _bossCueDragMouse)
+                              * (_viewSeconds / (TimelineRight - TimelineLeft));
+                float duration = Math.Max(1f, _music.Analysis?.Duration ?? chart.Duration);
+                float newTime = Math.Clamp(_bossCueDragStartTime + delta, 0f, duration);
+                cue.Time = MathF.Round(newTime * 100f) / 100f;
+                cue.Block = string.Empty;
+                chart.Sort();
+                _selectedBossCue = chart.BossCues.IndexOf(cue);
+                _bossCueDragIndex = _selectedBossCue;
+                _music.MarkChartEdited();
+                _music.Player.Seek(Playhead);
+                RefreshBossPanelList();
+                SetStatus($"boss cue {_selectedBossCue + 1}: {cue.Kind} at {cue.Time:0.00}s");
+                _timeline.QueueRedraw();
+                _gizmo.QueueRedraw();
                 return;
             }
 

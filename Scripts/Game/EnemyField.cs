@@ -163,9 +163,23 @@ public partial class EnemyField : Node2D
 
         // The magic circle spins and breathes for both fairies and bosses. Its scale
         // is *assigned* every frame (never multiplied into the previous value), or
-        // the aura would grow without bound.
-        bool isBoss = e.BossVisual.HasValue;
-        float circleBase = isBoss ? 1.05f : EnemySprites.CircleScale(e.Style);
+        // the aura would grow without bound. A custom boss scale also scales the
+        // circle behind it so the aura stays proportional to the sprite.
+        BossSpriteSet? boss = e.BossVisual;
+        bool isBoss = boss != null;
+        float circleBase;
+
+        if (isBoss)
+        {
+            float reference = boss!.IsCustom ? BossSprites.CustomDrawScale : BossSprites.DrawScale;
+            float relative = reference > 0f ? boss.DrawScale / reference : 1f;
+            circleBase = 1.05f * relative;
+        }
+        else
+        {
+            circleBase = EnemySprites.CircleScale(e.Style);
+        }
+
         float breathe = 1f + 0.14f * Mathf.Sin(e.Age * 0.1f);
         float pulse = Mathf.Clamp(e.Pulse, 0.5f, 1.6f);
         float circleScale = circleBase * breathe * pulse;
@@ -173,12 +187,17 @@ public partial class EnemyField : Node2D
 
         if (isBoss)
         {
-            // Taisei's boss "main" animation: six frames at 5-6 fps.
-            BossStyle boss = e.BossVisual!.Value;
-            int index = (int)(e.VisualTime * BossSprites.FrameRate) % 6;
-            body.Texture = BossSprites.Frame(boss, index);
+            BossSpriteSet bossSet = boss!;
 
-            float bossScale = BossSprites.DrawScale * pulse;
+            if (bossSet.Frames.Length > 0)
+            {
+                int index = bossSet.Fps > 0.0001f
+                    ? (int)(e.VisualTime * bossSet.Fps) % bossSet.Frames.Length
+                    : 0;
+                body.Texture = bossSet.Frames[index];
+            }
+
+            float bossScale = bossSet.DrawScale * pulse;
             body.Scale = new Vector2(bossScale, bossScale);
         }
         else
