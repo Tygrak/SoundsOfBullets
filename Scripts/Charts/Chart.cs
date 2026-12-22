@@ -97,6 +97,13 @@ public sealed class ChartNote
     public BulletMotion? Motion;
 
     /// <summary>
+    /// Per-bullet base speeds for a multi-bullet note whose script <c>speed=</c>
+    /// expression contains <c>rand(...)</c>/<c>random(...)</c>. Empty/null means
+    /// every bullet uses <see cref="Speed"/>.
+    /// </summary>
+    public List<float>? SpeedVariants;
+
+    /// <summary>
     /// Per-bullet variants of <see cref="Motion"/> when a multi-bullet shot evaluates
     /// a motion expression containing randomness: entry i belongs to bullet i.
     /// </summary>
@@ -160,14 +167,26 @@ public sealed class ChartNote
 
     /// <summary>
     /// Which walls a <see cref="NoteKind.Bouncer"/> reflects from: <c>all</c> (default),
-    /// <c>sides</c> (left/right only; bullets leave through top/bottom), or
-    /// <c>no_bottom</c> (top and sides, but not the bottom edge).
+    /// <c>sides</c> (<c>left_right</c>, left and right walls only), <c>left</c> (left
+    /// wall only), <c>right</c> (right wall only), or <c>no_bottom</c> (top and sides,
+    /// but not the bottom edge).
     /// </summary>
     public string Bounce = "all";
+
+    /// <summary>
+    /// Maximum wall reflections for a <see cref="NoteKind.Bouncer"/>: -1 means
+    /// unlimited (the legacy default), 0 means no reflection at all.
+    /// </summary>
+    public int Bounces = -1;
 
     public ChartNote Clone()
     {
         var copy = (ChartNote)MemberwiseClone();
+
+        if (SpeedVariants != null)
+        {
+            copy.SpeedVariants = new List<float>(SpeedVariants);
+        }
 
         if (MotionVariants != null)
         {
@@ -256,6 +275,21 @@ public sealed class Chart
     /// loudness so tracks sit near the same level.
     /// </summary>
     public float Volume = 1f;
+
+    /// <summary>Default boss health when a chart does not override <c>boss_hp</c>.</summary>
+    public const double DefaultBossHp = 1_000_000.0;
+
+    /// <summary>
+    /// Maximum health of the conductor boss, from the chart's <c>boss_hp</c> header.
+    /// Does not scale with song length or note count.
+    /// </summary>
+    public double BossHp = DefaultBossHp;
+
+    /// <summary>
+    /// Score achieved by the chart author during validation, with hit penalties
+    /// ignored. 0 means the chart has no validated author score yet.
+    /// </summary>
+    public int AuthorScore;
 
     public readonly List<ChartNote> Notes = new();
 
@@ -528,6 +562,20 @@ public sealed class Chart
                     case "beats": chart.BeatsPerBar = (int)ParseFloat(value, chart.BeatsPerBar); break;
                     case "generator": chart.Generator = value; break;
                     case "volume": chart.Volume = Math.Clamp(ParseFloat(value, chart.Volume), 0f, 4f); break;
+                    case "boss_hp":
+                        if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture,
+                                out double bossHp))
+                        {
+                            chart.BossHp = Math.Max(1.0, bossHp);
+                        }
+                        break;
+                    case "author_score":
+                        if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture,
+                                out int authorScore))
+                        {
+                            chart.AuthorScore = Math.Max(0, authorScore);
+                        }
+                        break;
 
                     case "section":
                     {

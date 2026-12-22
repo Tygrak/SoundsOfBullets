@@ -1,0 +1,477 @@
+# Sound of Bullets chart v2
+# Readable and hand-editable: run `dotnet build` then play, or open it in
+# the in-game editor (pause menu > Edit chart) and press Save to rewrite it.
+#
+# Commands:  at <time> <pattern> [fields]   |  note/bullet [at=<time>] [fields]
+#            group <time> ... end          |  repeat <n> every <s> [start <t>] ... end
+#            pattern <name> ... end        |  section <time> <name> | lyric <time> <text>
+#            volume <linear gain>          (1 = unchanged; adjust track loudness)
+#            boss_hp <health>               (boss health bar, default 1000000)
+# Fields:    form=ring|fan|stream|homing|spiral|waver|bouncer|grower
+#            from=x,y  aim=player  count=N  speed=px  angle=deg  spread=deg
+#            gap=seconds  sprite=name  color=#rrggbb  curve=  turn=  life=
+#
+title Scene - Out of love
+song res://TestData/Ignored/Scene - Out of love.mp3
+bpm 105.3061
+offset 0.5
+beats 4
+volume 0.778
+boss_hp 1000000
+generator automatic library patterns (105,3 BPM, F major, rock, 5 sections, 46 lyric lines)
+author_score 4206790
+
+section 0.1244 full_width_slow_rain
+
+section 28.5233 meiling_rainbow_wind
+
+section 57.6977 meiling_rainbow_wind
+
+section 83.4651 meiling_rainbow_wind
+
+section 139.3023 full_width_slow_rain
+lyric 2.29 You tell me all of your secrets you hide i
+lyric 5.65 I tell you all of my feelings I have in my
+lyric 9.42 Going in circles it goes on and on
+lyric 12.93 Uh I'm tired of making up
+lyric 15.79 And all of the things that I say to you
+lyric 19.27 I feel like you take them and leave it beh
+lyric 22.95 It's hard to find
+lyric 24.96 No more reason I wanna rewind
+lyric 27.95 Cause baby I'm out of love
+lyric 31.75 I'm done going through phases of loving yo
+lyric 35.01 Run in and out of love
+lyric 38.67 I've been losing you baby when I do
+lyric 41.81 I'll be all out of love
+lyric 45.57 Boy I'm comin' to terms with not having yo
+lyric 48.83 Run in and out of love
+lyric 52.38 Cause I'm losing you
+lyric 54.12 I've been losing you loving you not
+lyric 56.74 I don't wanna hold on no more
+lyric 58.53 더이상은 못해
+lyric 60.11 제정신이 아냐 지금 우리의 상태를 봐
+lyric 64.27 우린 못 돌아간다고 그때로
+lyric 67.56 사랑한다고 말해놓고
+lyric 70.35 이제는 다 거짓말
+lyric 72.01 같아 전부 다
+lyric 73.97 I don't wanna waste my time
+lyric 75.42 이해 못한다는 네 말
+lyric 78.29 You're right
+lyric 80.13 이젠 끝내야 할 것 같아
+lyric 82.63 Cause baby I'm out of love
+lyric 86.58 I'm done going through phases of loving yo
+lyric 89.9 Run in and out of love
+lyric 93.41 I've been losing you baby when I do
+lyric 96.61 I'll be all out of love
+lyric 100.32 Boy I'm comin' to terms with not having yo
+lyric 103.63 Run in and out of love
+lyric 107.2 Cause I'm losing you
+lyric 108.9 I've been losing you loving you
+lyric 111.57 Out of love
+lyric 114.17 I'm done going through phases of loving yo
+lyric 117.35 Run in and out of love
+lyric 120.82 I've been losing you baby when I do
+lyric 124.27 I'll be all out of Love
+lyric 127.61 Boy I'm comin' to terms with not having yo
+lyric 131.02 Run in and out of love
+lyric 134.55 Cause I'm losing you
+lyric 136.25 I've been losing you loving you not
+drums 0.186:S 0.2442:H 0.3605:S 0.3953:H 1.0698:K 1.5698:H 1.7907:K 2.2093:K 2.7791:K 3.3488:K 3.9186:K 4.4884:K 5.0465:H 5.6279:H 6.1977:K 6.7674:K 7.3837:S 7.907:K 8.4767:K 9.0465:H 9.6395:K 10.186:K 10.7558:K 11.3488:K 11.9419:S 12.4651:K 13.0349:K 13.6046:O 14.1744:K 14.7442:K 15.3488:H 15.8837:O 16.4535:K 17.0232:K 17.593:K 18.1628:K 18.7791:S 19.3605:H 19.8721:K 20.4419:K 21.1163:K 21.5814:K 22.1512:K 22.7907:H 23.2907:K 23.8605:K 24.4302:K 25:O 25.5698:K 26.1395:O 26.8023:K 27.3721:H 27.4302:H 27.6628:O 27.8488:K 28.5233:S 28.9884:K 29.3721:S 29.5581:O 29.907:H 30.2326:S 30.4767:H 30.8023:H 31.093:H 31.3837:S 31.3837:K 31.6628:H 31.9535:S 32.2326:H 32.5233:H 32.814:K 32.814:S 33.093:H 33.2093:K 33.3605:H 33.6628:S 33.9535:H 34.2326:H 34.5233:H 34.814:H 35.1047:S 35.1395:K 35.3837:S 35.6628:K 35.9535:H 36.0116:O 36.2442:S 36.4884:H 36.7674:H 36.8953:K 37.093:S 37.3372:H 37.6744:H 37.9651:H 38.2442:K 38.5349:S 38.5814:K 38.814:S 39.0581:H 39.3837:K 39.3837:H 39.686:S 39.7209:K 40.2326:H 40.3837:O 40.5349:S 40.7791:H 40.9535:O 41.1047:K 41.1047:S 41.3837:S 41.6279:H 41.9767:S 41.9767:K 42.2442:S 42.2442:H 42.5465:S 42.8256:H 43.1163:S 43.1512:K 43.3488:H 43.6512:H 43.8023:K 43.9651:S 44.2093:H 44.3721:K 44.5349:H 44.8256:H 45.1163:S 45.3953:H 45.686:S 45.686:H 45.9651:H 46.2558:H 46.5465:S 46.814:H 47.1047:H 47.407:S 47.6395:H 47.7907:K 47.9767:H 48.2674:H 48.5116:H 48.8372:S 49.1163:S 49.1628:H 49.3953:H 49.407:K 49.6977:H 49.7558:O 49.9767:S 50.2209:H 50.5:H 50.8256:H 51.0698:H 51.407:H 51.686:H 51.9767:K 52.2674:S 52.5581:S 52.593:H 52.7907:H 53.1279:H 53.1628:K 53.4186:S 53.6512:H 53.9767:H 54.2674:S 54.5116:H 54.8488:S 55.1163:K 55.1163:S 55.3605:H 55.7093:S 55.7093:K 55.9767:S 56.2791:S 56.2791:K 56.5581:H 56.5581:K 56.9069:O 57.4767:K 57.7093:S 58:H 58.2791:H 58.5698:H 58.8488:S 59.1395:H 59.4186:K 59.4651:H 59.7209:K 60:H 60.2791:S 60.5698:H 60.8488:H 61.1395:S 61.1744:K 61.4302:H 61.7093:H 62:H 62.2907:H 62.5698:S 62.8605:S 62.8954:H 63.1512:S 63.4302:H 63.4302:K 63.7209:S 63.907:O 64.0116:H 64.2907:H 64.5698:S 64.8605:H 65.1512:H 65.4302:H 65.7209:H 66.0116:S 66.2907:S 66.2907:H 66.5814:K 66.8605:H 66.907:S 67.1512:S 67.4419:H 67.7209:H 68.0116:S 68.0465:K 68.2907:H 68.5814:S 68.8488:S 69.1628:S 69.4419:S 69.7209:S 69.7674:H 70.0116:S 70.3023:H 70.5814:S 70.9767:K 71.1744:K 71.4302:S 71.4302:H 71.7326:H 72.0116:H 72.3023:H 72.593:S 72.8721:H 73.1512:S 73.4419:K 73.7326:H 74.0233:S 74.3023:K 74.4419:S 74.593:K 74.8721:S 74.907:H 75.1628:H 75.4419:H 75.7326:H 76.0233:H 76.314:S 76.5814:S 76.5814:K 76.8605:H 77.1628:S 77.4535:S 77.7442:H 78.0233:H 78.3023:S 78.3488:H 78.593:H 78.8837:H 79.1628:H 79.4535:H 79.7442:S 80.0233:S 80.314:K 80.593:H 80.8954:S 81.1744:H 81.4535:H 81.7442:K 82.0349:K 82.314:H 82.3721:S 82.6046:K 83.1164:O 83.4419:S 83.6861:K 84.3256:S 84.5581:H 84.8488:H 85.1744:S 85.4651:H 85.7442:H 86.0349:H 86.3256:S 86.593:H 86.8954:S 87.1744:H 87.4651:H 87.7558:S 88.0233:H 88.2791:H 88.6046:S 88.8488:H 89.186:H 89.4651:H 90.0465:S 90.3256:S 90.6163:H 90.6163:K 90.8954:H 91.186:S 91.7093:H 92.0349:S 92.0349:H 92.2907:H 92.6163:H 92.907:H 93.186:K 93.4767:K 93.4767:S 93.7558:S 94:H 94.3256:H 94.3256:K 94.6163:S 94.6628:K 94.8954:H 95.186:H 95.4767:S 95.7209:H 96.0581:S 96.093:K 96.3256:S 96.3256:K 96.907:S 97.186:S 97.4884:S 97.7442:H 98.0581:S 98.0581:K 98.5698:H 98.6046:K 98.907:S 99.1512:H 99.4651:H 99.7674:H 100.0581:K 100.0581:S 100.3488:H 100.6279:S 100.6744:K 100.907:H 101.1977:K 101.1977:H 101.4884:S 101.7326:H 102.0465:H 102.3488:S 102.3488:H 102.6279:H 102.9186:H 103.1977:H 103.4884:H 103.7791:S 104.0581:S 104.3488:K 104.6395:H 104.6977:O 104.9302:S 105.1977:H 105.4419:H 105.7791:S 106.0581:H 106.3488:H 106.6395:H 106.9186:K 107.2093:S 107.5:S 107.7326:H 108.0698:H 108.0698:K 108.3605:S 108.593:H 108.756:O 108.9302:H 109.2093:S 109.2558:H 109.4535:H 109.7907:S 109.7907:K 110.0581:S 110.0581:K 110.314:H 110.4654:K 110.6512:S 110.6512:K 110.9302:S 111.2209:S 111.5:H 111.7791:S 112.1747:K 112.6395:S 113.1744:H 113.5:H 113.7907:S 114.0814:H 114.3605:S 114.6163:H 114.6395:S 114.8605:S 114.9419:H 115.2209:S 115.4768:H 115.7558:H 116.0814:S 116.0814:H 116.314:H 116.6512:H 116.9419:H 117.1977:H 117.5116:S 117.7907:S 118.0698:H 118.0698:K 118.3488:H 118.4302:O 118.6628:S 118.8837:H 119.0698:O 119.186:H 119.5116:S 119.7791:H 120.0349:H 120.3721:H 120.6628:K 120.9535:S 121.2326:S 121.2326:H 121.3488:K 121.7907:H 122.093:S 122.093:K 122.3256:H 122.6512:H 122.9419:S 123.186:H 123.5232:S 123.7907:S 124.0581:H 124.3837:S 124.6628:S 124.9535:S 125.2326:H 125.5232:S 125.5232:K 125.8492:K 126.0581:H 126.2326:S 126.3837:S 126.6279:H 126.9419:H 127.2442:H 127.5349:S 127.7791:H 128.1046:S 128.1395:H 128.3721:H 128.6744:H 128.9651:K 128.9651:S 129.2442:H 129.4884:H 129.814:K 129.814:S 130.0814:H 130.3954:H 130.6744:H 130.9186:H 131.2442:S 131.5232:S 131.8256:H 132.1046:H 132.1628:O 132.3954:S 132.5465:O 132.6279:H 132.8721:O 133.2442:S 133.2442:K 133.5116:H 133.814:H 134.1046:H 134.3954:K 134.686:S 134.686:K 134.9651:S 135.2093:H 135.5349:H 135.8256:K 135.8256:S 135.9651:K 136.3837:H 136.686:S 136.686:H 137.2558:S 137.5232:S 137.5232:K 137.7209:O 137.7674:H 138.1163:K 138.1163:S 138.3954:S 138.686:S 138.9651:H 139.2093:H 139.5235:K 139.814:H 140.1163:H 140.663:K 140.9768:H 141.2328:K 141.5581:H 141.8488:H 142.3954:S 142.6977:K 142.9421:K 143.2558:H 143.5581:H 144.1395:H 144.4186:H 144.6514:O 144.9884:K 145.2674:H 145.5698:H 145.7909:K 145.9419:K 146.3607:K 146.6628:H 146.9768:H 147.5002:K 147.8605:H 148.07:K 148.4186:H 148.7093:H 149.2907:H 149.7792:K 150.349:K 150.9188:O 151.4885:O 152.0583:K 152.628:O 153.1978:O 153.7676:K 154.3373:K 154.9071:K 155.4769:O
+
+pattern intro_click
+  start:
+  shot(boss, 0, form=ring, count=140, speed=2.107, sprite=wave, color=#f18585, motion=motion(speed(0.05, 0.1), move(0.35), speed(0.4, 0.3), speed(0.9, 0.3), speed(2.5, 0.3), move()))
+end
+
+pattern tone_change_ring
+  start:
+  shot(boss, 0, form=ring, count=100, speed=rand(1.5,2.3), sprite=plainball, color=#f18585)
+end
+
+pattern tone_change_ring_weak
+  start:
+  shot(boss, 0, form=ring, count=65, speed=rand(1.5,2.5), sprite=plainball, color=#f18585)
+end
+
+pattern tone_change_ring_vweak
+  start:
+  shot(boss, 0, form=ring, count=25, speed=rand(1.5,2.5), sprite=plainball, color=#f18585)
+end
+
+pattern tone_change_ring_woum
+  start:
+  shot(boss, 0, form=ring, count=60, speed=rand(1.9,3.5), sprite=plainball, color=#370677)
+end
+
+pattern verse_click
+  start:
+  shot(boss, 0, form=ring, count=90, speed=2.07, sprite=wave, color=#f18585, motion=motion(speed(0.05, 0.1), move(0.05), speed(0.4, 0.3), speed(0.9, 0.3), speed(1.5, 0.3), move()))
+end
+
+pattern verse_click_2
+  start:
+  shot(boss, 0, form=ring, count=110, speed=2.107, sprite=wave, color=#f18585, motion=motion(speed(0.85, 0.2), speed(0.35, 0.25), speed(1.65, 0.2), speed(2.65, 0.15), speed(0.1, 1.2), speed(1.0, 0.6), move()))
+end
+
+pattern verse_change_ring
+  start:
+  shot(boss, 0, form=ring, count=100, speed=rand(1.5,2.3), sprite=plainball, color=#f18585)
+end
+
+pattern auto_s0_intro
+  // Variation of library pattern 'full_width_slow_rain' for section 0 (intro)
+  // measured: energy=0.09, brightness=0.54, density=0.3/s, onsets K/S/H/M=0.61/0.11/0.20/0.09, bpm=105.3
+  // variation: cadence x1.067, speed x0.942
+  default:
+  shot(boss, rand(-2, -15), x=rand(-0.005,1.005), y=-0.03, cull_margin=200, speed=rand(1.1,2.2), sprite=plainball, color=#2eb9e4)
+  sleep (0.05)
+  default2:
+  shot(boss, rand(-2, -10), x=rand(-0.3,1.1), y=-0.04, cull_margin=200, speed=rand(1.1,2.2), sprite=plainball, color=#22cdf8)
+  shot(boss, rand(-2, -14), x=rand(-0.25,1.005), y=-0.03, cull_margin=200, speed=rand(1.1,2.2), sprite=plainball, color=#1caff3)
+  shot(boss, rand(-2, -11), x=rand(-0.15,0.995), y=-0.04, cull_margin=200, speed=rand(1.1,2.2), sprite=plainball, color=#1cd4f5)
+  shot(boss, rand(-2, -12), x=rand(-0.1,0.995), y=-0.06, cull_margin=200, speed=rand(0.9,1.9), sprite=plainball, color=#1bf1f8)
+  sleep (0.3)
+end
+
+pattern auto_s1_weave
+  // Variation of library pattern 'meiling_rainbow_wind' for section 1 (weave)
+  // measured: energy=0.56, brightness=0.60, density=0.7/s, onsets K/S/H/M=0.20/0.29/0.46/0.05, bpm=105.3
+  // variation: cadence x0.99, speed x1
+  start:
+  a = 0
+  b = 0
+  default:
+  shot(boss, a, speed=2, sprite=plainball, color=#f2e363, motion=motion(move(0.2), curve(55, 1.3, 0.9), move()))
+  shot(boss, a + 60, speed=2, sprite=plainball, color=#93f279, motion=motion(move(0.2), curve(55, 1.3, 0.9), move()))
+  shot(boss, a + 120, speed=2, sprite=plainball, color=#63f28f, motion=motion(move(0.2), curve(55, 1.3, 0.9), move()))
+  shot(boss, a + 180, speed=2, sprite=plainball, color=#79dbf2, motion=motion(move(0.2), curve(55, 1.3, 0.9), move()))
+  shot(boss, a + 240, speed=2, sprite=plainball, color=#638df2, motion=motion(move(0.2), curve(55, 1.3, 0.9), move()))
+  shot(boss, a + 300, speed=2, sprite=plainball, color=#c079f2, motion=motion(move(0.2), curve(55, 1.3, 0.9), move()))
+  a += 11
+  sleep ((0.5) * 0.99)
+  default2:
+  shot(boss, -a * 0.7 + 60, speed=2, sprite=rice, color=#f263e2, motion=motion(move(0.2), curve(-80, 1.2, 0.9), move()))
+  shot(boss, -a * 0.7 + 180, speed=2, sprite=rice, color=#79dbf2, motion=motion(move(0.2), curve(-80, 1.2, 0.9), move()))
+  shot(boss, -a * 0.7 + 300, speed=2, sprite=rice, color=#f2e363, motion=motion(move(0.2), curve(-80, 1.2, 0.9), move()))
+  sleep ((0.95))
+  default3:
+  for (k = 0; k < 6; k++) {
+  //shot(boss, b + k * 60, form=splitter, scale=2.5, split_scale=1, count=8, speed=1.5, sprite=diamond, color=#63f28f, life=120+rand(0, 50))
+  }
+  b += 17
+  snare:
+  for (k = 0; k < 18; k++) {
+  shot(boss, b + k * 20, form=splitter, scale=2.5, split_scale=1, count=8, speed=1.5, sprite=diamond, color=#63f28f, life=120+rand(0, 50))
+  }
+  b += 17
+end
+
+pattern auto_s1_weave_weak
+  start:
+  a = 0
+  b = 0
+  default:
+  shot(boss, a, speed=2, sprite=plainball, color=#f2e363, motion=motion(move(0.2), curve(55, 1.3, 0.9), move()))
+  shot(boss, a + 60, speed=2, sprite=plainball, color=#93f279, motion=motion(move(0.2), curve(55, 1.3, 0.9), move()))
+  shot(boss, a + 120, speed=2, sprite=plainball, color=#63f28f, motion=motion(move(0.2), curve(55, 1.3, 0.9), move()))
+  shot(boss, a + 180, speed=2, sprite=plainball, color=#79dbf2, motion=motion(move(0.2), curve(55, 1.3, 0.9), move()))
+  shot(boss, a + 240, speed=2, sprite=plainball, color=#638df2, motion=motion(move(0.2), curve(55, 1.3, 0.9), move()))
+  shot(boss, a + 300, speed=2, sprite=plainball, color=#c079f2, motion=motion(move(0.2), curve(55, 1.3, 0.9), move()))
+  a += 11
+  sleep ((0.5) * 0.99)
+  default2:
+  shot(boss, -a * 0.7 + 60, speed=2, sprite=rice, color=#f263e2, motion=motion(move(0.2), curve(-80, 1.2, 0.9), move()))
+  shot(boss, -a * 0.7 + 180, speed=2, sprite=rice, color=#79dbf2, motion=motion(move(0.2), curve(-80, 1.2, 0.9), move()))
+  shot(boss, -a * 0.7 + 300, speed=2, sprite=rice, color=#f2e363, motion=motion(move(0.2), curve(-80, 1.2, 0.9), move()))
+  sleep ((0.95))
+end
+
+pattern auto_s2_needle
+  // Variation of library pattern 'meiling_rainbow_wind' for section 2 (needle)
+  // measured: energy=0.46, brightness=0.45, density=0.7/s, onsets K/S/H/M=0.15/0.35/0.48/0.02, bpm=105.3
+  // variation: cadence x1.005, speed x0.982
+  start:
+  a = 0
+  b = 0
+  default:
+  shot(boss, a, speed=1.964, sprite=plainball, color=#c9ef69, motion=motion(move(0.2), curve(55, 1.3, 0.9), move()))
+  shot(boss, a + 60, speed=1.964, sprite=plainball, color=#7def90, motion=motion(move(0.2), curve(55, 1.3, 0.9), move()))
+  shot(boss, a + 120, speed=1.964, sprite=plainball, color=#69efc5, motion=motion(move(0.2), curve(55, 1.3, 0.9), move()))
+  shot(boss, a + 180, speed=1.964, sprite=plainball, color=#7daeef, motion=motion(move(0.2), curve(55, 1.3, 0.9), move()))
+  shot(boss, a + 240, speed=1.964, sprite=plainball, color=#7669ef, motion=motion(move(0.2), curve(55, 1.3, 0.9), move()))
+  shot(boss, a + 300, speed=1.964, sprite=plainball, color=#ec7def, motion=motion(move(0.2), curve(55, 1.3, 0.9), move()))
+  a += 11
+  sleep ((0.7) * 1.005)
+  default2:
+  shot(boss, -a * 0.7 + 60, speed=1.964, sprite=rice, color=#ef69ac, motion=motion(move(0.2), curve(-80, 1.2, 0.9), move()))
+  shot(boss, -a * 0.7 + 180, speed=1.964, sprite=rice, color=#7daeef, motion=motion(move(0.2), curve(-80, 1.2, 0.9), move()))
+  shot(boss, -a * 0.7 + 300, speed=1.964, sprite=rice, color=#c9ef69, motion=motion(move(0.2), curve(-80, 1.2, 0.9), move()))
+  sleep ((0.45) * 1.005)
+  snare:
+  for (k = 0; k < 18; k++) {
+  shot(boss, b + k * 20, form=fan, scale=1.0, split_scale=1, count=4, spread=10, speed=1.5, sprite=diamond, color=#63f28f, life=120+rand(0, 50))
+  }
+  b += 7.1717
+end
+
+pattern auto_s3_needle
+  // Variation of library pattern 'meiling_rainbow_wind' for section 3 (needle)
+  // measured: energy=0.59, brightness=0.60, density=0.7/s, onsets K/S/H/M=0.16/0.34/0.47/0.03, bpm=105.3
+  // variation: cadence x0.989, speed x1.003
+  start:
+  a = 0
+  b = 0
+  c = 0
+  default:
+  shot(boss, a, speed=2.006, sprite=plainball, color=#91f262, motion=motion(move(0.2), curve(55, 1.3, 0.9), move()))
+  shot(boss, a + 60, speed=2.006, sprite=plainball, color=#77f2bb, motion=motion(move(0.2), curve(55, 1.3, 0.9), move()))
+  shot(boss, a + 120, speed=2.006, sprite=plainball, color=#62e7f2, motion=motion(move(0.2), curve(55, 1.3, 0.9), move()))
+  shot(boss, a + 180, speed=2.006, sprite=plainball, color=#777df2, motion=motion(move(0.2), curve(55, 1.3, 0.9), move()))
+  shot(boss, a + 240, speed=2.006, sprite=plainball, color=#a662f2, motion=motion(move(0.2), curve(55, 1.3, 0.9), move()))
+  shot(boss, a + 300, speed=2.006, sprite=plainball, color=#f277c6, motion=motion(move(0.2), curve(55, 1.3, 0.9), move()))
+  a += 11
+  sleep ((0.7) * 0.989)
+  default2:
+  shot(boss, -a * 0.7 + 60, speed=2.006, sprite=rice, color=#f26273, motion=motion(move(0.2), curve(-80, 1.2, 0.9), move()))
+  shot(boss, -a * 0.7 + 180, speed=2.006, sprite=rice, color=#777df2, motion=motion(move(0.2), curve(-80, 1.2, 0.9), move()))
+  shot(boss, -a * 0.7 + 300, speed=2.006, sprite=rice, color=#91f262, motion=motion(move(0.2), curve(-80, 1.2, 0.9), move()))
+  sleep ((0.95) * 0.989)
+  default3:
+  for (k = 0; k < 6; k++) {
+  shot(boss, b + k * 60, form=splitter, scale=2.5, split_scale=1, count=8, speed=1.505, sprite=diamond, color=#62e7f2, life=120+rand(0, 50))
+  }
+  b += 17
+  sleep ((0.55) * 0.989)
+  snare:
+  for (k = 0; k < 4; k++) {
+  shot(boss, c + k * 90, form=splitter, scale=2.5, split_scale=1, count=8, speed=1.5, sprite=diamond, color=#63f28f, life=120+rand(0, 50))
+  }
+  c += 37
+end
+
+pattern auto_s3_guitar
+  // Variation of library pattern 'meiling_rainbow_wind' for section 3 (needle)
+  // measured: energy=0.59, brightness=0.60, density=0.7/s, onsets K/S/H/M=0.16/0.34/0.47/0.03, bpm=105.3
+  // variation: cadence x0.989, speed x1.003
+  start:
+  a = 0
+  b = 0
+  default:
+  shot(boss, a, speed=2.006, sprite=flea, color=#91f262, motion=motion(move(0.2), curve(55, 1.3, 0.9), move()))
+  shot(boss, a + 60, speed=2.006, sprite=flea, color=#77f2bb, motion=motion(move(0.2), curve(55, 1.3, 0.9), move()))
+  shot(boss, a + 120, speed=2.006, sprite=flea, color=#62e7f2, motion=motion(move(0.2), curve(55, 1.3, 0.9), move()))
+  shot(boss, a + 180, speed=2.006, sprite=flea, color=#777df2, motion=motion(move(0.2), curve(55, 1.3, 0.9), move()))
+  shot(boss, a + 240, speed=2.006, sprite=flea, color=#a662f2, motion=motion(move(0.2), curve(55, 1.3, 0.9), move()))
+  shot(boss, a + 300, speed=2.006, sprite=flea, color=#f277c6, motion=motion(move(0.2), curve(55, 1.3, 0.9), move()))
+  a += 11
+  sleep ((0.04) * 0.989)
+  default2:
+  shot(boss, -a * 0.7 + 60, speed=2.006, sprite=rice, color=#f26273, motion=motion(move(0.2), curve(-80, 1.2, 0.9), move()))
+  shot(boss, -a * 0.7 + 180, speed=2.006, sprite=rice, color=#777df2, motion=motion(move(0.2), curve(-80, 1.2, 0.9), move()))
+  shot(boss, -a * 0.7 + 300, speed=2.006, sprite=rice, color=#91f262, motion=motion(move(0.2), curve(-80, 1.2, 0.9), move()))
+  sleep ((0.95) * 0.989)
+end
+
+pattern auto_s4_outro
+  // Variation of library pattern 'full_width_slow_rain_curtain' for section 4 (outro)
+  // measured: energy=0.15, brightness=0.59, density=0.5/s, onsets K/S/H/M=0.39/0.04/0.54/0.04, bpm=105.3
+  // variation: cadence x1.052, speed x0.95
+  start:
+  a=99
+  default:
+  shot(boss, 0, form=ring, count=10, speed=1.425, sprite=wave, color=#82f2c9)
+  shot(boss, 0, form=fan, count=5, spread=140, speed=1.14, sprite=crystal, color=#92c0f2)
+  sleep ((1.0) * 1.052)
+  default2:
+  shot(boss, 0, x=rand(0.0, 1.0), y=0.01, speed=rand(1.4, 2.2), sprite=crystal, color=#92c0f2)
+  sleep ((0.06) * 1.052)
+  default2:
+  shot(boss, 0, x=rand(0.0, 1.0), y=0.01, speed=rand(1.0, 1.8), scale=1.5, sprite=wave, color=#82f2c9)
+  sleep ((0.11) * 1.052)
+  kick:
+  shot(boss, a, form=ring, count=4, speed=1.235, sprite=bigball, color=#82f2c9)
+  a+=13.1
+  snare:
+  shot(boss, a, x=rand(0.15, 0.85), y=0.02, form=fan, count=3, spread=40, speed=1.9, sprite=droplet, color=#92c0f2)
+  a+=7.3
+  hat:
+  shot(boss, a, x=rand(0.0, 1.0), y=0.01, speed=rand(1.2, 2.0), sprite=droplet, color=#8682f2)
+  a+=23.1
+end
+
+pattern auto_s4_outro_2
+  // Variation of library pattern 'full_width_slow_rain_curtain' for section 4 (outro)
+  // measured: energy=0.15, brightness=0.59, density=0.5/s, onsets K/S/H/M=0.39/0.04/0.54/0.04, bpm=105.3
+  // variation: cadence x1.052, speed x0.95
+  start:
+  a=99
+  default:
+  shot(boss, a, form=ring, count=10, speed=2.025, sprite=wave, color=#f5e7e7)
+  a+=81
+  sleep ((0.04) * 1.052)
+end
+
+pattern auto_s4_outro_3
+  // Variation of library pattern 'full_width_slow_rain_curtain' for section 4 (outro)
+  // measured: energy=0.15, brightness=0.59, density=0.5/s, onsets K/S/H/M=0.39/0.04/0.54/0.04, bpm=105.3
+  // variation: cadence x1.052, speed x0.95
+  start:
+  a=99
+  default:
+  shot(boss, a, form=ring, count=10, speed=1.825, sprite=wave, color=#ffffff)
+  a+=81
+  sleep ((0.04) * 1.052)
+end
+
+pattern auto_flourish_1
+  // Section-change flourish.
+  start:
+  shot(boss, time * 28, form=ring, count=13, speed=1.754, sprite=crystal, color=#f5e65d)
+  shot(boss, time * 18 + 110, form=ring, count=5, speed=1.148, sprite=crystal, color=#52ff59, motion=motion(move(0.25), curve(55, 1.2, 0.85), move()))
+end
+
+pattern auto_flourish_2
+  // Section-change flourish.
+  start:
+  shot(boss, time * 33, form=ring, count=13, speed=1.708, sprite=crystal, color=#c9f55d)
+  shot(boss, time * 21 + 110, form=ring, count=5, speed=1.112, sprite=crystal, color=#52ff5d, motion=motion(move(0.25), curve(55, 1.2, 0.85), move()))
+end
+
+pattern auto_flourish_3
+  // Section-change flourish.
+  start:
+  shot(boss, time * 38, form=ring, count=14, speed=1.765, sprite=crystal, color=#8ff55d)
+  shot(boss, time * 24 + 110, form=ring, count=5, speed=1.156, sprite=crystal, color=#52ffde, motion=motion(move(0.25), curve(55, 1.2, 0.85), move()))
+end
+
+pattern auto_accent_0
+  // instrument entrance in band 4
+  start:
+  shot(boss, time * 33, form=ring, count=8, speed=1.9, sprite=diamond, color=#fc6bff)
+end
+
+pattern auto_accent_1
+  // layer change in band 0
+  start:
+  shot(boss, time * 17, form=ring, count=8, speed=1.9, sprite=ball, color=#ff866b)
+end
+
+pattern auto_accent_2
+  // layer change in band 0
+  start:
+  shot(boss, time * 17, form=ring, count=12, speed=2.1, sprite=ball, color=#ff866b)
+  shot(boss, time * 0.7 + 45, form=ring, count=5, speed=1.3, sprite=crystal, color=#ff866b, motion=motion(move(0.2), curve(75, 1.0, 0.8), move()))
+end
+
+pattern auto_accent_3
+  // layer change in band 1
+  start:
+  shot(boss, time * 21, form=ring, count=8, speed=1.9, sprite=ball, color=#c7ff6b)
+end
+
+pattern auto_accent_4
+  // layer change in band 3
+  start:
+  shot(boss, time * 29, form=ring, count=8, speed=1.9, sprite=diamond, color=#6b8cff)
+end
+
+pattern auto_accent_5
+  // instrument entrance in band 1
+  start:
+  shot(boss, time * 21, form=ring, count=8, speed=1.9, sprite=ball, color=#c7ff6b)
+end
+
+pattern auto_lyric_warm_strong
+  // Lyric accent layer (warm, strong)
+  start:
+  shot(boss, time * 46, form=ring, count=7, speed=1.45, sprite=crystal, color=#ffb347, motion=motion(move(0.25), curve(60, 1.15, 0.85), move()))
+  shot(boss, time * 30 + 90, form=ring, count=8, speed=1.5, sprite=ball, color=#ffb347)
+end
+
+pattern auto_lyric_warm_soft
+  // Lyric accent layer (warm, soft)
+  start:
+  shot(boss, time * 46, form=ring, count=4, speed=1.1, sprite=crystal, color=#ffcb66, motion=motion(move(0.25), curve(55, 1.2, 0.85), move()))
+end
+
+pattern auto_lyric_cold_strong
+  // Lyric accent layer (cold, strong)
+  start:
+  shot(boss, time * 46, form=ring, count=7, speed=1.45, sprite=crystal, color=#8f8cff, motion=motion(move(0.25), curve(60, 1.15, 0.85), move()))
+  shot(boss, time * 30 + 90, form=ring, count=8, speed=1.5, sprite=ball, color=#8f8cff)
+end
+
+block 0.2214 4.7795 intro_click lane=1
+block 2.1449 3.3698 tone_change_ring lane=2
+block 2.1482 25.3166 auto_s0_intro lane=0
+block 5.4541 6.0241 tone_change_ring lane=2
+block 8.7914 9.3614 tone_change_ring lane=2
+block 12.3461 13.0352 tone_change_ring lane=2
+block 15.6669 16.2369 tone_change_ring lane=2
+block 19.1209 19.6613 tone_change_ring lane=2
+block 22.5785 23.1486 tone_change_ring lane=2
+block 26.0205 26.5906 tone_change_ring lane=2
+block 26.5771 28.7841 verse_click_2 lane=3
+block 28.2436 29.1261 verse_click lane=1
+block 29.0739 54.1198 auto_s1_weave lane=0
+block 31.75 32.15 auto_lyric_warm_strong lane=3
+block 35.01 35.41 auto_lyric_warm_soft lane=3
+block 38.67 39.07 auto_lyric_warm_strong lane=3
+block 41.81 42.21 auto_lyric_warm_soft lane=3
+block 45.57 45.97 auto_lyric_warm_strong lane=3
+block 48.83 49.23 auto_lyric_warm_soft lane=3
+block 52.38 52.78 auto_lyric_warm_soft lane=3
+block 54.1054 56.8481 auto_s1_weave_weak lane=0
+block 54.12 54.52 auto_lyric_warm_strong lane=3
+block 57.6787 57.9214 tone_change_ring_vweak lane=1
+block 57.6977 58.1977 auto_flourish_2 lane=2
+block 57.6977 80.85 auto_s2_needle lane=0
+block 58.53 58.93 auto_lyric_warm_soft lane=3
+block 58.8488 59.3488 auto_accent_1 lane=2
+block 60.11 60.51 auto_lyric_warm_soft lane=3
+block 60.3477 60.7987 tone_change_ring_vweak lane=1
+block 63.2442 63.7442 auto_accent_2 lane=2
+block 63.9462 64.3972 tone_change_ring_vweak lane=1
+block 64.27 64.67 auto_lyric_warm_soft lane=3
+block 67.3565 67.8075 tone_change_ring_vweak lane=1
+block 67.56 67.96 auto_lyric_warm_soft lane=3
+block 70.35 70.75 auto_lyric_warm_soft lane=3
+block 70.6079 71.5338 tone_change_ring_weak lane=1
+block 72.01 72.41 auto_lyric_warm_soft lane=3
+block 73.97 74.37 auto_lyric_warm_soft lane=3
+block 74.072 74.9979 tone_change_ring_weak lane=1
+block 75.42 75.82 auto_lyric_warm_soft lane=3
+block 77.4186 77.8696 tone_change_ring_vweak lane=1
+block 78.29 78.69 auto_lyric_warm_soft lane=3
+block 80.13 80.53 auto_lyric_warm_soft lane=3
+block 80.8372 81.2882 tone_change_ring_vweak lane=1
+block 81.4903 86.0484 verse_click_2 lane=1
+block 83.4651 83.9651 auto_flourish_3 lane=2
+block 83.4651 107.6786 auto_s3_needle lane=0
+block 83.7558 84.2558 auto_accent_3 lane=2
+block 84.3983 85.6083 tone_change_ring lane=2
+block 84.4164 85.3423 tone_change_ring_weak lane=3
+block 87.6762 88.8862 tone_change_ring lane=2
+block 87.9755 88.9015 tone_change_ring_weak lane=3
+block 91.2228 92.3769 tone_change_ring lane=2
+block 94.939 95.39 tone_change_ring_vweak lane=1
+block 98.2873 99.6542 tone_change_ring lane=2
+block 101.4913 102.6454 tone_change_ring lane=2
+block 104.9099 106.064 tone_change_ring lane=2
+block 107.6569 109.7894 auto_s1_weave_weak lane=0
+block 108.3285 109.4826 tone_change_ring lane=2
+block 110.6604 113.8129 auto_s3_guitar lane=0
+block 112.5134 113.4257 tone_change_ring_woum lane=1
+block 114.4535 116.769 auto_s3_guitar lane=0
+block 117.9437 120.0762 auto_s3_guitar lane=0
+block 119.4599 120.6456 tone_change_ring_woum lane=1
+block 121.2907 126.3133 auto_s3_guitar lane=0
+block 126.2762 127.1885 tone_change_ring_woum lane=1
+block 128.1279 131.1112 auto_s3_guitar lane=0
+block 131.292 134.1538 auto_s3_guitar lane=0
+block 133.2558 134.1682 tone_change_ring_woum lane=1
+block 135.3925 138.7452 auto_s3_guitar lane=0
+block 139.2719 149.0754 auto_s4_outro lane=0
+block 149.5118 150.1203 auto_s4_outro_2 lane=0
+block 151.1522 151.8214 auto_s4_outro_3 lane=0
+

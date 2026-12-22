@@ -1,6 +1,7 @@
 using System;
 using Godot;
 using SoundOfBullets.Audio;
+using SoundOfBullets.Charts;
 using SoundOfBullets.Core;
 
 namespace SoundOfBullets.Menu;
@@ -29,7 +30,7 @@ public partial class ResultScreen : Control
     private Label _continueValue = null!;
     private Label _perfectionValue = null!;
     private Label _totalValue = null!;
-    private Label _statBreaks = null!;
+    private Label _statHits = null!;
     private Label _statDps = null!;
     private Label _statBombs = null!;
     private Label _statGraze = null!;
@@ -54,7 +55,7 @@ public partial class ResultScreen : Control
         _continueValue = GetNode<Label>("Card/ContinueValue");
         _perfectionValue = GetNode<Label>("Card/PerfectionValue");
         _totalValue = GetNode<Label>("Card/TotalValue");
-        _statBreaks = GetNode<Label>("Card/TileBreaks/Value");
+        _statHits = GetNode<Label>("Card/TileHits/Value");
         _statDps = GetNode<Label>("Card/TileDps/Value");
         _statBombs = GetNode<Label>("Card/TileBombs/Value");
         _statGraze = GetNode<Label>("Card/TileGraze/Value");
@@ -82,7 +83,7 @@ public partial class ResultScreen : Control
             _continueValue.Text = "0";
             _perfectionValue.Text = "0";
             _totalValue.Text = "0";
-            _statBreaks.Text = "0";
+            _statHits.Text = "0";
             _statDps.Text = "0";
             _statBombs.Text = "0";
             _statGraze.Text = "0";
@@ -144,17 +145,56 @@ public partial class ResultScreen : Control
 
         _totalValue.Text = result.Score.ToString("N0", n);
 
-        _statBreaks.Text = result.Breaks.ToString(n);
+        _statHits.Text = result.Hits.ToString("N0", n);
         _statDps.Text = result.DamagePerSecond.ToString("N0", n);
         _statBombs.Text = result.BombsUsed.ToString(n);
         _statGraze.Text = result.GrazeCount.ToString("N0", n);
 
-        _library = new SongLibrary();
-        _next.Disabled = _library.Count < 2;
+        if (result.IsValidation)
+        {
+            _badgeText.Text = "VALIDATION";
+            _badgeText.AddThemeColorOverride("font_color", Accent);
+            string candidate = $"AUTHOR SCORE {result.AuthorScoreCandidate.ToString("N0", n)}";
 
-        _hint.Text = "ENTER  select     ESC  menu";
+            if (result.AuthorScore > 0)
+            {
+                _perfection.Text = $"{candidate}  -  PREVIOUS {result.AuthorScore.ToString("N0", n)}";
+            }
+            else
+            {
+                _perfection.Text = candidate + "  (hits removed)";
+            }
+
+            _perfection.AddThemeColorOverride("font_color", Gold);
+            _replay.Text = "Accept score";
+            _next.Text = "Back to editor";
+            _next.Disabled = false;
+            _hint.Text = "ENTER  accept author score     ESC  back to editor";
+        }
+        else
+        {
+            _library = new SongLibrary();
+            _next.Disabled = _library.Count < 2;
+            _hint.Text = "ENTER  select     ESC  menu";
+
+            if (result.AuthorScore > 0)
+            {
+                string grade = result.Grade;
+                _badgeText.Text = $"GRADE {grade} - {result.AuthorPercent}%";
+                _badgeText.AddThemeColorOverride("font_color", GradeColor(grade));
+            }
+        }
+
         _replay.GrabFocus();
     }
+
+    private static Color GradeColor(string grade) => grade switch
+    {
+        "S+" or "S" => Gold,
+        "A" or "B" => Accent,
+        "C" or "D" => new Color(0.72f, 0.78f, 0.9f, 1f),
+        _ => Coral,
+    };
 
     public override void _ExitTree()
     {
@@ -172,13 +212,29 @@ public partial class ResultScreen : Control
     {
         if (@event is InputEventKey key && key.Pressed && !key.Echo && key.Keycode == Key.Escape)
         {
-            OnMenu();
+            RunResult? result = Session.LastResult;
+
+            if (result != null && result.IsValidation)
+            {
+                ReturnToEditor(result);
+            }
+            else
+            {
+                OnMenu();
+            }
         }
     }
 
     private void OnReplay()
     {
         RunResult? result = Session.LastResult;
+
+        if (result != null && result.IsValidation)
+        {
+            AcceptAuthorScore(result);
+            return;
+        }
+
         Session.Clear();
 
         if (result != null)
@@ -189,9 +245,46 @@ public partial class ResultScreen : Control
         GetTree().ChangeSceneToFile("res://Scenes/Main.tscn");
     }
 
+    private void AcceptAuthorScore(RunResult result)
+    {
+        string path = !string.IsNullOrEmpty(result.ChartPath)
+            ? result.ChartPath
+            : ChartStore.FindChartFile(result.Song) ?? string.Empty;
+
+        if (!ChartStore.SetAuthorScore(path, result.AuthorScoreCandidate))
+        {
+            _perfection.Text = "COULD NOT SAVE AUTHOR SCORE";
+            _perfection.AddThemeColorOverride("font_color", Coral);
+            return;
+        }
+
+        Session.Clear();
+        Session.SongPath = result.SongPath;
+        Session.StartInEditor = true;
+        Session.ChartPath = path;
+        Session.EditorNotice = "author score saved: " +
+            result.AuthorScoreCandidate.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+        GetTree().ChangeSceneToFile("res://Scenes/Main.tscn");
+    }
+
+    private void ReturnToEditor(RunResult result)
+    {
+        Session.Clear();
+        Session.SongPath = result.SongPath;
+        Session.StartInEditor = true;
+        Session.ChartPath = string.IsNullOrEmpty(result.ChartPath) ? null : result.ChartPath;
+        GetTree().ChangeSceneToFile("res://Scenes/Main.tscn");
+    }
+
     private void OnNext()
     {
         RunResult? result = Session.LastResult;
+
+        if (result != null && result.IsValidation)
+        {
+            ReturnToEditor(result);
+            return;
+        }
 
         if (result == null || _library == null || _library.Count == 0)
         {

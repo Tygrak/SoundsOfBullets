@@ -993,7 +993,7 @@ offset_bottom = 209.0
 mouse_filter = 0
 theme_override_font_sizes/font_size = 11
 min_value = 1.0
-max_value = 96.0
+max_value = 20000.0
 step = 1.0
 value = 1.0
 allow_greater = false
@@ -1222,13 +1222,13 @@ offset_bottom = 416.0
 theme_override_font_sizes/font_size = 10
 text = "Delete"
 
-[node name="SettleButton" type="Button" parent="Editor"]
+[node name="ValidateButton" type="Button" parent="Editor"]
 offset_left = 530.0
 offset_top = 420.0
 offset_right = 614.0
 offset_bottom = 446.0
 theme_override_font_sizes/font_size = 10
-text = "To playhead"
+text = "Validate"
 
 [node name="SaveButton" type="Button" parent="Editor"]
 offset_left = 618.0
@@ -1840,7 +1840,7 @@ theme_override_constants/separation = 14
 custom_minimum_size = Vector2(216, 40)
 layout_mode = 2
 theme_override_font_sizes/font_size = 15
-text = "Resume"
+text = "Resume (ESC)"
 
 [node name="Restart" type="Button" parent="PauseMenu/Root/Buttons"]
 custom_minimum_size = Vector2(216, 40)
@@ -1859,17 +1859,6 @@ custom_minimum_size = Vector2(216, 40)
 layout_mode = 2
 theme_override_font_sizes/font_size = 15
 text = "Back to menu"
-
-[node name="Hint" type="Label" parent="PauseMenu/Root"]
-offset_left = 520.0
-offset_top = 520.0
-offset_right = 736.0
-offset_bottom = 560.0
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.52, 0.6, 0.74, 1)
-theme_override_font_sizes/font_size = 11
-autowrap_mode = 2
-text = "ESC  resume        R (hold)  restart"
 
 [node name="Playfield" type="Control" parent="."]
 offset_left = 40.0

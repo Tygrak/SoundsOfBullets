@@ -40,6 +40,7 @@ public static class ChartGenerator
         public float SnareMix = 0.25f;
         public float HatMix = 0.25f;
         public float MelodicMix = 0.25f;
+        public float BaseHue;
         public Color Main;
         public Color Accent;
     }
@@ -70,6 +71,12 @@ public static class ChartGenerator
         public string Key = string.Empty;
         public readonly List<PatternLibraryEntry> Entries = new();
         public PatternProfile Profile = new();
+    }
+
+    private sealed class FamilyRotation
+    {
+        public int Index;
+        public float UsedSeconds;
     }
 
     private static readonly Dictionary<string, PatternProfile> Profiles = new(StringComparer.OrdinalIgnoreCase)
@@ -156,8 +163,8 @@ public static class ChartGenerator
     // this further (busy sections run a little faster, quiet ones slower).
     private static readonly Dictionary<string, float> BaseCadence = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["full_width_slow_rain"] = 1.05f,
-        ["calm_double_ring_rain"] = 1.05f,
+        ["full_width_slow_rain"] = 1.0f,
+        ["calm_double_ring_rain"] = 1.0f,
         ["crystal_lace_counter_spiral"] = 3.6f,
         ["rising_spiral"] = 2.4f,
         ["spiraling_time_rays"] = 5.0f,
@@ -244,11 +251,6 @@ public static class ChartGenerator
                         $"{(lyrics != null ? $", {lyrics.Count} lyric lines" : string.Empty)})",
         };
 
-        foreach (SongSection section in song.Sections)
-        {
-            chart.Sections.Add((RoundTime(section.Start), section.Mood));
-        }
-
         foreach (MusicEvent drum in song.Events)
         {
             chart.Drums.Add((RoundTime(drum.Time), drum.Kind switch
@@ -268,8 +270,33 @@ public static class ChartGenerator
             profiles.Add(BuildProfile(song, sections[i], i, sections.Count));
         }
 
-        string? previousFamilyKey = null;
-        var familyUseCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        // Color drift is tied to measured change: sections that sound very similar
+        // keep nearly the same palette, while a real musical change can shift the
+        // hue by a couple of semitones.
+        int keyPitch = song.DominantPitchClass();
+        float paletteHue = (keyPitch % 12) / 12f;
+
+        for (int i = 0; i < profiles.Count; i++)
+        {
+            if (i > 0)
+            {
+                SectionProfile previous = profiles[i - 1];
+                SectionProfile current = profiles[i];
+                float change = Math.Clamp(
+                    1.2f * MathF.Abs(current.Energy - previous.Energy)
+                    + 1.0f * MathF.Abs(current.Bright - previous.Bright)
+                    + 1.0f * MathF.Abs(current.Density - previous.Density),
+                    0f, 1f);
+                float stepSemitones = 0.3f + 1.5f * change;
+                paletteHue = (paletteHue + stepSemitones / 12f) % 1f;
+            }
+
+            profiles[i].BaseHue = paletteHue;
+            profiles[i].Main = Color.FromHsv(paletteHue, 0.62f, 0.96f);
+            profiles[i].Accent = Color.FromHsv((paletteHue + 0.13f + (i % 2) * 0.06f) % 1f, 0.68f, 1f);
+        }
+
+        var familyRotations = new Dictionary<string, FamilyRotation>(StringComparer.OrdinalIgnoreCase);
         PatternLibraryEntry? forcedEntry = null;
         string forced = OS.GetEnvironment("SOB_GENFORCE");
 
@@ -278,29 +305,53 @@ public static class ChartGenerator
             forcedEntry = forcedMatch;
         }
 
+        // Pick families for every section up front so each block can see whether the
+        // next main block belongs to the same family (and skip the lead-out gap when
+        // one variation is flowing straight into another).
+        var sectionFamilies = new PatternFamily?[sections.Count];
+        var sectionBest = new float[sections.Count];
+        var sectionPrevious = new float[sections.Count];
+        var sectionKept = new bool[sections.Count];
+        string? familyCursor = null;
+
+        for (int i = 0; i < sections.Count; i++)
+        {
+            if (forcedEntry != null)
+            {
+                familiesByKey.TryGetValue(forcedEntry.FamilyKey, out PatternFamily? forcedFamily);
+                sectionFamilies[i] = forcedFamily;
+                sectionBest[i] = 0f;
+                sectionPrevious[i] = 0f;
+                sectionKept[i] = familyCursor != null
+                    && string.Equals(familyCursor, forcedEntry.FamilyKey, StringComparison.OrdinalIgnoreCase);
+            }
+            else
+            {
+                sectionFamilies[i] = PickLibraryFamily(profiles[i], families, familiesByKey, familyCursor,
+                    out sectionBest[i], out sectionPrevious[i], out sectionKept[i]);
+            }
+
+            if (sectionFamilies[i] != null)
+            {
+                familyCursor = sectionFamilies[i]!.Key;
+            }
+        }
+
+        // Name each chart section after the library pattern family it uses.
+        for (int i = 0; i < sections.Count; i++)
+        {
+            string sectionName = sectionFamilies[i]?.Key ?? forcedEntry?.Name ?? "fallback";
+            chart.Sections.Add((RoundTime(sections[i].Start), sectionName));
+        }
+
         for (int i = 0; i < sections.Count; i++)
         {
             SongSection section = sections[i];
             SectionProfile profile = profiles[i];
-
-            PatternFamily? family;
-            float bestScore;
-            float previousScore;
-            bool keptPrevious;
-
-            if (forcedEntry != null)
-            {
-                familiesByKey.TryGetValue(forcedEntry.FamilyKey, out family);
-                bestScore = 0f;
-                previousScore = 0f;
-                keptPrevious = previousFamilyKey != null
-                    && string.Equals(previousFamilyKey, forcedEntry.FamilyKey, StringComparison.OrdinalIgnoreCase);
-            }
-            else
-            {
-                family = PickLibraryFamily(profile, families, familiesByKey, previousFamilyKey,
-                    out bestScore, out previousScore, out keptPrevious);
-            }
+            PatternFamily? family = sectionFamilies[i];
+            float bestScore = sectionBest[i];
+            float previousScore = sectionPrevious[i];
+            bool keptPrevious = sectionKept[i];
 
             string sourceName = forcedEntry?.Name ?? family?.Key ?? "fallback";
             List<(float Start, float End)> chunks = family != null && forcedEntry == null
@@ -318,16 +369,11 @@ public static class ChartGenerator
                     previousScore >= float.MaxValue * 0.5f
                         ? $" best={bestScore:0.00}"
                         : $" best={bestScore:0.00} prev={previousScore:0.00}";
-                GD.Print($"CHART section {i} {profile.Kind} {profile.Start:0.0}-{profile.End:0.0}s " +
+                GD.Print($"CHART section {i} '{sourceName}' {profile.Kind} {profile.Start:0.0}-{profile.End:0.0}s " +
                          $"energy={profile.Energy:0.00} bright={profile.Bright:0.00} " +
                          $"dens={profile.Density:0.00} mix K/S/H/M=" +
                          $"{profile.KickMix:0.00}/{profile.SnareMix:0.00}/{profile.HatMix:0.00}/{profile.MelodicMix:0.00}" +
                          $" -> {sourceName}{mode}{scores} chunks={chunks.Count}");
-            }
-
-            if (family != null)
-            {
-                previousFamilyKey = family.Key;
             }
 
             for (int c = 0; c < chunks.Count; c++)
@@ -342,7 +388,7 @@ public static class ChartGenerator
                 }
                 else if (family != null)
                 {
-                    entry = NextVariant(family, familyUseCounts, out variantIndex);
+                    entry = NextVariant(family, familyRotations, chunkEnd - chunkStart, out variantIndex);
                 }
                 else
                 {
@@ -353,14 +399,31 @@ public static class ChartGenerator
                     ? $"auto_s{i}_{profile.Kind}"
                     : $"auto_s{i}_{profile.Kind}_{c + 1}";
 
+                float blockEnd = chunkEnd;
+                bool hasNextMain = c + 1 < chunks.Count || i + 1 < sections.Count;
+                string? nextFamilyKey = c + 1 < chunks.Count
+                    ? family?.Key
+                    : i + 1 < sections.Count ? sectionFamilies[i + 1]?.Key : null;
+                bool nextIsSameFamily = family != null && nextFamilyKey != null
+                    && string.Equals(family.Key, nextFamilyKey, StringComparison.OrdinalIgnoreCase);
+                float cadence = 1f;
+                float speedScale = 1f;
+
                 if (entry != null)
                 {
-                    float cadence = CadenceFor(entry, profile, song.Bpm);
+                    cadence = CadenceFor(entry, profile, song.Bpm);
                     float tempo = Mathf.Clamp((song.Bpm - 70f) / 130f, 0f, 1f);
-                    float speedScale = Mathf.Lerp(0.90f, 1.10f, profile.Energy)
-                                       * (0.96f + 0.08f * profile.Bright)
-                                       * Mathf.Lerp(0.92f, 1.08f, tempo);
-                    Color[] palette = SectionPalette(song, profile, variantIndex);
+                    speedScale = Math.Clamp(
+                        Mathf.Lerp(0.94f, 1.06f, profile.Energy)
+                        * (0.98f + 0.04f * profile.Bright)
+                        * Mathf.Lerp(0.975f, 1.025f, tempo),
+                        0.92f, 1.08f);
+                    Color[] palette = SectionPalette(profile, variantIndex);
+
+                    // Cap the slowdown from the library cadence class: at most 2x when
+                    // bullets also travel faster, otherwise at most 1.5x.
+                    float cadenceCap = speedScale > 1.0f ? 2.0f : 1.5f;
+                    cadence = Math.Min(cadence, cadenceCap);
                     var pattern = new ChartScript.Pattern { Name = mainName };
 
                     foreach ((string key, string value) in entry.Defaults)
@@ -368,8 +431,23 @@ public static class ChartGenerator
                         pattern.Fields[key] = value;
                     }
 
-                    pattern.Lines.AddRange(AdaptLibraryLines(entry, palette, profile, cadence, speedScale, song.Bpm));
+                    List<string> adaptedLines = AdaptLibraryLines(entry, palette, profile, cadence,
+                        speedScale, song.Bpm);
+                    pattern.Lines.AddRange(adaptedLines);
                     chart.Patterns.Add(pattern);
+
+                    // Slow-bullet patterns need a lead-out before a different family
+                    // takes over. Within the same family the next variation flows
+                    // straight on, so the block runs to its full end.
+                    if (hasNextMain && !nextIsSameFamily)
+                    {
+                        float lead = LeadOutSeconds(adaptedLines, chunkEnd - chunkStart);
+
+                        if (lead > 0f)
+                        {
+                            blockEnd = Math.Max(chunkStart + 0.05f, RoundTime(chunkEnd - lead));
+                        }
+                    }
                 }
                 else
                 {
@@ -379,14 +457,18 @@ public static class ChartGenerator
                 chart.Blocks.Add(new ChartBlock
                 {
                     Start = chunkStart,
-                    End = chunkEnd,
+                    End = blockEnd,
                     Pattern = mainName,
                     Lane = 0,
                 });
 
                 if (OS.GetEnvironment("SOB_SCRIPTDEBUG") == "1" && entry != null)
                 {
-                    GD.Print($"CHART variation s{i}c{c} {chunkStart:0.0}-{chunkEnd:0.0}s -> {entry.Name}");
+                    string gap = blockEnd < chunkEnd
+                        ? $" (stops {chunkEnd - blockEnd:0.00}s early, before {chunkEnd:0.0}s)"
+                        : string.Empty;
+                    GD.Print($"CHART variation s{i}c{c} {chunkStart:0.0}-{blockEnd:0.0}s{gap} -> " +
+                             $"{entry.Name} cadence x{cadence:0.00} speed x{speedScale:0.00}");
                 }
             }
         }
@@ -618,17 +700,43 @@ public static class ChartGenerator
         return scored[0].Family;
     }
 
+    // How long one variation stays active before the family advances to the next
+    // variant. Short sections keep developing the same variation; a long chunk or a
+    // return to the family after enough use rotates to the next one.
+    private const float MinVariationSeconds = 20f;
+
     /// <summary>
-    /// Advances the variation cursor for a family. Every use of a family (a new
-    /// section, or another chunk of a long section) takes the next variant so a
-    /// long or repeated pattern evolves instead of replaying identically.
+    /// Advances the variation cursor for a family once the current variation has been
+    /// used for at least <see cref="MinVariationSeconds"/> seconds. Short sections
+    /// reuse the current variation, and long/repeated families only step through their
+    /// variants after they have had time to establish themselves.
     /// </summary>
     private static PatternLibraryEntry NextVariant(PatternFamily family,
-        Dictionary<string, int> useCounts, out int variantIndex)
+        Dictionary<string, FamilyRotation> rotations, float chunkSeconds, out int variantIndex)
     {
-        useCounts.TryGetValue(family.Key, out int used);
-        variantIndex = family.Entries.Count > 1 ? used % family.Entries.Count : 0;
-        useCounts[family.Key] = used + 1;
+        if (!rotations.TryGetValue(family.Key, out FamilyRotation? state))
+        {
+            state = new FamilyRotation();
+            rotations[family.Key] = state;
+        }
+
+        if (family.Entries.Count > 1 && state.UsedSeconds >= MinVariationSeconds)
+        {
+            state.Index = (state.Index + 1) % family.Entries.Count;
+            state.UsedSeconds = 0f;
+        }
+
+        if (family.Entries.Count <= 1)
+        {
+            state.Index = 0;
+        }
+        else
+        {
+            state.Index %= family.Entries.Count;
+        }
+
+        variantIndex = state.Index;
+        state.UsedSeconds += Math.Max(0f, chunkSeconds);
         return family.Entries[variantIndex];
     }
 
@@ -694,17 +802,19 @@ public static class ChartGenerator
             baseScale = 1.25f;
         }
 
-        float energyScale = Mathf.Lerp(1.18f, 0.82f, profile.Energy);
-        float densityScale = Mathf.Lerp(1.10f, 0.92f, Math.Clamp(profile.Density, 0f, 1f));
+        // Keep song-driven energy/density/tempo adjustments within ±8% of the library
+        // pattern's cadence so it keeps its authored pace.
+        float energyScale = Mathf.Lerp(1.06f, 0.94f, profile.Energy);
+        float densityScale = Mathf.Lerp(1.025f, 0.975f, Math.Clamp(profile.Density, 0f, 1f));
         float tempo = Mathf.Clamp((bpm - 70f) / 130f, 0f, 1f);
-        float tempoScale = Mathf.Lerp(1.06f, 0.94f, tempo);
-        return baseScale * energyScale * densityScale * tempoScale;
+        float tempoScale = Mathf.Lerp(1.02f, 0.98f, tempo);
+        float variation = Math.Clamp(energyScale * densityScale * tempoScale, 0.92f, 1.08f);
+        return baseScale * variation;
     }
 
-    private static Color[] SectionPalette(SongAnalysis song, SectionProfile profile, int variantIndex)
+    private static Color[] SectionPalette(SectionProfile profile, int variantIndex)
     {
-        int pitch = song.DominantPitchClass();
-        float baseHue = (((pitch + profile.Index * 4) % 12) / 12f + variantIndex * 0.045f) % 1f;
+        float baseHue = (profile.BaseHue + variantIndex * 0.045f) % 1f;
         var colors = new Color[PatternLibraryEntry.MaxColors];
         float value = 0.90f + 0.08f * profile.Bright;
 
@@ -817,6 +927,89 @@ public static class ChartGenerator
     // Accent, flourish and lyric blocks
     // ---------------------------------------------------------------------
 
+    private static readonly Regex BulletSpeedPattern = new(
+        @"\bspeed\s*=\s*(?:(?:rand|random)\s*\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)|(-?\d+(?:\.\d+)?))",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    /// <summary>
+    /// How long before the next main pattern the current pattern should stop
+    /// spawning because it contains slow bullets. Uses the slowest literal/random
+    /// <c>speed=</c> in the adapted script and scales with how long such a bullet
+    /// needs to cross the playfield; patterns without slow bullets get no lead-out.
+    /// </summary>
+    private static float LeadOutSeconds(List<string> lines, float blockSeconds)
+    {
+        if (blockSeconds <= 0.05f)
+        {
+            return 0f;
+        }
+
+        float slowest = float.MaxValue;
+
+        foreach (string raw in lines)
+        {
+            string line = raw;
+            int comment = line.IndexOf("//", StringComparison.Ordinal);
+
+            if (comment >= 0)
+            {
+                line = line[..comment];
+            }
+
+            if (line.TrimStart().StartsWith('#'))
+            {
+                continue;
+            }
+
+            foreach (Match match in BulletSpeedPattern.Matches(line))
+            {
+                float speed;
+
+                if (match.Groups[1].Success && match.Groups[2].Success)
+                {
+                    if (!float.TryParse(match.Groups[1].Value, NumberStyles.Float,
+                            CultureInfo.InvariantCulture, out float a)
+                        || !float.TryParse(match.Groups[2].Value, NumberStyles.Float,
+                            CultureInfo.InvariantCulture, out float b))
+                    {
+                        continue;
+                    }
+
+                    speed = Math.Min(a, b);
+                }
+                else if (match.Groups[3].Success)
+                {
+                    if (!float.TryParse(match.Groups[3].Value, NumberStyles.Float,
+                            CultureInfo.InvariantCulture, out speed))
+                    {
+                        continue;
+                    }
+                }
+                else
+                {
+                    continue;
+                }
+
+                if (speed > 0.05f)
+                {
+                    slowest = Math.Min(slowest, speed);
+                }
+            }
+        }
+
+        // Fast shots clear the field quickly anyway; only slow patterns need the
+        // lead-out gap.
+        if (slowest >= 2.4f || slowest == float.MaxValue)
+        {
+            return 0f;
+        }
+
+        const float travelDistance = 620f;
+        float travelSeconds = travelDistance / (slowest * 60f);
+        float lead = Math.Clamp(travelSeconds * 0.30f, 0.25f, 2.75f);
+        return Math.Min(lead, blockSeconds * 0.30f);
+    }
+
     private static float BlockEnd(SongSection section, int index, int count)
     {
         float end = index + 1 < count ? section.End - 0.001f : section.End;
@@ -824,9 +1017,10 @@ public static class ChartGenerator
     }
 
     /// <summary>
-    /// Splits a long section into shorter main-pattern blocks (about six bars each)
-    /// so variations of the same family can take over during a long groove instead
-    /// of replaying one pattern unchanged for the whole section.
+    /// Splits a very long section into shorter main-pattern blocks (about sixteen bars
+    /// each; sections up to ~twenty bars stay whole) so variations of the same family
+    /// can take over during a long groove instead of replaying one pattern unchanged
+    /// for the whole section.
     /// </summary>
     private static List<(float Start, float End)> SectionChunks(SongSection section, int index,
         int count, SongAnalysis song)
@@ -835,7 +1029,7 @@ public static class ChartGenerator
         float start = section.Start;
         float span = Math.Max(0.05f, end - start);
         float barSeconds = Math.Max(0.25f, song.BeatsPerBar * 60f / Math.Max(1f, song.Bpm));
-        float maxChunk = 6f * barSeconds;
+        float maxChunk = 16f * barSeconds;
         int chunks = span > maxChunk * 1.25f ? (int)Math.Ceiling(span / maxChunk) : 1;
         var list = new List<(float Start, float End)>();
 

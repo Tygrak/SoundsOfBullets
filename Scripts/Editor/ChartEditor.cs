@@ -150,7 +150,7 @@ public partial class ChartEditor : CanvasLayer
     private Button _add = null!;
     private Button _copy = null!;
     private Button _delete = null!;
-    private Button _snapStart = null!;
+    private Button _validate = null!;
     private Button _save = null!;
     private Button _regen = null!;
     private Button _close = null!;
@@ -467,7 +467,7 @@ public partial class ChartEditor : CanvasLayer
         _add = GetNode<Button>("AddButton");
         _copy = GetNode<Button>("CopyButton");
         _delete = GetNode<Button>("DeleteButton");
-        _snapStart = GetNode<Button>("SettleButton");
+        _validate = GetNode<Button>("ValidateButton");
         _save = GetNode<Button>("SaveButton");
         _regen = GetNode<Button>("RegenButton");
         _close = GetNode<Button>("CloseButton");
@@ -535,7 +535,7 @@ public partial class ChartEditor : CanvasLayer
         _add.Pressed += AddNote;
         _copy.Pressed += DuplicateNote;
         _delete.Pressed += DeleteNote;
-        _snapStart.Pressed += SnapToStart;
+        _validate.Pressed += ValidateChart;
         _save.Pressed += SaveChartNow;
         _regen.Pressed += () =>
         {
@@ -1435,20 +1435,24 @@ public partial class ChartEditor : CanvasLayer
         SetStatus("note deleted");
     }
 
-    private void SnapToStart()
+    private void ValidateChart()
     {
-        Chart? chart = _music.Chart;
-
-        if (chart == null || SelectedNote(chart) is not { } note)
+        if (_music.Chart == null)
         {
+            SetStatus("no chart to validate");
             return;
         }
 
-        PushUndo();
-        note.Time = Math.Max(0f, chart.Quantise(Playhead, 0.25f));
-        Edited();
-        SetStatus("moved to the play head");
+        // Validate the chart as edited: write it first so accepting the resulting
+        // author score modifies the same file that was played.
+        _music.SaveChart();
+        SyncChartWatch();
+        Close();
+        _game.StartValidationRun();
     }
+
+    /// <summary>Shows a one-shot status message (used when returning from validation).</summary>
+    public void ShowNotice(string text) => SetStatus(text);
 
     // ---------------------------------------------------------------------
     // Clipboard (Ctrl+C / Ctrl+X / Ctrl+V)
@@ -2140,7 +2144,7 @@ public partial class ChartEditor : CanvasLayer
     {
         "ring", "fan", "stream", "homing", "spiral", "laser", "sweep", "curve",
         "splitter", "waver", "bouncer", "grower", "boss", "player", "fixed",
-        "all", "sides", "no_bottom",
+        "all", "sides", "left", "right", "no_bottom",
         "apple", "arrow", "ball", "bigball", "bullet", "butterfly", "card", "crystal",
         "diamond", "droplet", "flea", "fire", "heart", "knife", "kunai", "pill",
         "plainball", "pointer", "rice", "scale", "soul", "star", "star_small",

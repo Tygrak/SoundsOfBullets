@@ -47,14 +47,15 @@ default:
   shot_aimed(boss, player, offset=-16, speed=2.4, sprite=droplet, color={color2})
   sleep 2.186
 default2:
+  shot(boss, rand(-3, 3), x=rand(-0.1,1.1), y=0.01, speed=rand(1.1,2.2), sprite=droplet, color={color1})
   shot(boss, 0, x=rand(-0.005,1.005), y=0.01, speed=rand(1.1,2.2), sprite=droplet, color={color1})
   shot(boss, 0, x=rand(0.005,0.995), y=0.01, speed=rand(1.1,2.2), sprite=droplet, color={color1})
   shot(boss, 0, x=rand(0.005,0.995), y=0.00, speed=rand(0.9,1.9), sprite=droplet, color={color1})
-  sleep 0.11
+  sleep 0.105
 end
 
 pattern rising_spiral
-colors:#9ad7ff,#ffb86c,#ff7fd2,#d45087
+colors:#9ad7ff,#ffb86c,#ff7fd2,#d45087,#abd4f0,#d1b290
 tags:common,spiral
 start:
   a = -90
@@ -71,8 +72,10 @@ default2:
   shot(boss, b+180, speed=3.8, sprite=plainball, color={color2})
   shot(boss, b+90, speed=3.8, sprite=plainball, color={color3})
   shot(boss, b+270, speed=3.8, sprite=plainball, color={color4})
+  shot(boss, b+45, speed=3.8, sprite=plainball, color={color5})
+  shot(boss, b+225, speed=3.8, sprite=plainball, color={color6})
   b -= 8.16
-  sleep 0.08
+  sleep 0.06
 end
 
 pattern spiraling_time_rays

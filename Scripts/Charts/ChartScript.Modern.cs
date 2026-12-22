@@ -1559,6 +1559,7 @@ public static partial class ChartScript
             var positional = new List<MValue>();
             var named = new Dictionary<string, MValue>(StringComparer.OrdinalIgnoreCase);
             MExpr? motionExpr = null;
+            MExpr? speedExpr = null;
 
             foreach (MExpr arg in call.Positional)
             {
@@ -1575,10 +1576,17 @@ public static partial class ChartScript
                     continue;
                 }
 
+                if (argName.Equals("speed", StringComparison.OrdinalIgnoreCase) && ContainsRandom(value))
+                {
+                    // Random speed is evaluated once per bullet on multi-bullet shots.
+                    speedExpr = value;
+                    continue;
+                }
+
                 named[argName] = EvalModern(value, ctx);
             }
 
-            FireShot(ctx, name == "shot_aimed", positional, named, motionExpr);
+            FireShot(ctx, name == "shot_aimed", positional, named, motionExpr, speedExpr);
             return MValue.Of(0.0);
         }
 
@@ -1798,8 +1806,55 @@ public static partial class ChartScript
         };
     }
 
+    private static bool ContainsRandom(MExpr? expr)
+    {
+        switch (expr)
+        {
+            case MCall call:
+                string name = call.Name.ToLowerInvariant();
+
+                if (name is "rand" or "random" or "random_x" or "random_y")
+                {
+                    return true;
+                }
+
+                foreach (MExpr arg in call.Positional)
+                {
+                    if (ContainsRandom(arg))
+                    {
+                        return true;
+                    }
+                }
+
+                foreach ((string _, MExpr arg) in call.Named)
+                {
+                    if (ContainsRandom(arg))
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+
+            case MUnary unary:
+                return ContainsRandom(unary.Operand);
+
+            case MBinary binary:
+                return ContainsRandom(binary.Left) || ContainsRandom(binary.Right);
+
+            case MVector vector:
+                return ContainsRandom(vector.X) || ContainsRandom(vector.Y);
+
+            case MPixelVector pixel:
+                return ContainsRandom(pixel.X) || ContainsRandom(pixel.Y);
+
+            default:
+                return false;
+        }
+    }
+
     private static void FireShot(ModernContext ctx, bool aimed, List<MValue> positional,
-        Dictionary<string, MValue> named, MExpr? motionExpr = null)
+        Dictionary<string, MValue> named, MExpr? motionExpr = null, MExpr? speedExpr = null)
     {
         if (ctx.Chart.Notes.Count > 80000)
         {
@@ -1838,7 +1893,7 @@ public static partial class ChartScript
 
         double speed = Pick("speed", MValue.Of(2.0)).AsNumber;
         int count = (int)Math.Round(Pick("count", MValue.Of(1.0)).AsNumber);
-        count = Math.Clamp(count, 1, 128);
+        count = Math.Max(1, count);
 
         double gap = Pick("gap", MValue.Of(0.0)).AsNumber;
 
@@ -1851,6 +1906,45 @@ public static partial class ChartScript
         if (form.Length == 0)
         {
             form = gap > 0.0001 ? "stream" : (count > 1 ? "fan" : "stream");
+        }
+
+        List<float>? speedVariants = null;
+
+        if (speedExpr != null)
+        {
+            int bulletCount;
+
+            if (gap > 0.0001 || motionExpr != null)
+            {
+                bulletCount = count;
+            }
+            else
+            {
+                bulletCount = form switch
+                {
+                    "splitter" or "laser" or "sweep" or "curve" => 1,
+                    "grower" => Math.Max(1, count / 4),
+                    _ => count,
+                };
+            }
+
+            if (bulletCount > 1)
+            {
+                speedVariants = new List<float>(bulletCount);
+
+                for (int i = 0; i < bulletCount; i++)
+                {
+                    speedVariants.Add((float)EvalModern(speedExpr, ctx).AsNumber);
+                }
+
+                speed = speedVariants[0];
+            }
+            else
+            {
+                speed = EvalModern(speedExpr, ctx).AsNumber;
+            }
+
+            named["speed"] = MValue.Of(speed);
         }
 
         double spreadDeg = Pick("spread", MValue.Of(-1.0)).AsNumber;
@@ -1916,7 +2010,7 @@ public static partial class ChartScript
             fields["angle"] = Fmt(radians);
         }
 
-        foreach (string numeric in new[] { "curve", "turn", "life", "width", "warn", "cull_margin", "growth", "max_scale", "scale", "split_scale" })
+        foreach (string numeric in new[] { "curve", "turn", "life", "width", "warn", "cull_margin", "growth", "max_scale", "scale", "split_scale", "bounces", "bounce_count" })
         {
             if (named.TryGetValue(numeric, out MValue value))
             {
@@ -2017,6 +2111,12 @@ public static partial class ChartScript
         note.Time = (float)ctx.Now;
         note.Block = ctx.Block.Id;
 
+        if (speedVariants != null)
+        {
+            note.Speed = speedVariants[0];
+            note.SpeedVariants = speedVariants;
+        }
+
         if (named.TryGetValue("group", out MValue groupValue))
         {
             string group = groupValue.AsText.Trim();
@@ -2029,7 +2129,7 @@ public static partial class ChartScript
 
         if (motionExpr != null)
         {
-            int bulletCount = Math.Clamp(streamCount, 1, 128);
+            int bulletCount = Math.Max(1, streamCount);
             var variants = new List<BulletMotion>(bulletCount);
 
             for (int i = 0; i < bulletCount; i++)

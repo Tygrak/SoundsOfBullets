@@ -609,7 +609,7 @@ public static class ChartText
 
         if (fields.TryGetValue("count", out string? count))
         {
-            note.Count = Math.Clamp((int)ParseFloat(count, note.Count), 1, 128);
+            note.Count = Math.Max(1, (int)Math.Round(ParseFloat(count, note.Count)));
             streamCount = note.Count;
         }
 
@@ -681,14 +681,26 @@ public static class ChartText
             note.Life = 45f;
         }
 
-        if (fields.TryGetValue("bounce", out string? bounce))
+        if (fields.TryGetValue("bounce", out string? bounceText))
         {
-            note.Bounce = bounce.Trim().ToLowerInvariant() switch
+            note.Bounce = bounceText.Trim().ToLowerInvariant() switch
             {
-                "sides" or "side" or "horizontal" => "sides",
+                "left" or "left_only" or "left_wall" or "left_only_wall" or "l" => "left",
+                "right" or "right_only" or "right_wall" or "right_only_wall" or "r" => "right",
+                "sides" or "side" or "horizontal" or "left_right" or "left-right" or "left/right" or "lr" => "sides",
                 "no_bottom" or "nobottom" => "no_bottom",
                 _ => "all",
             };
+        }
+
+        string? bounceLimitText = fields.TryGetValue("bounces", out string? bouncesField)
+            ? bouncesField
+            : fields.TryGetValue("bounce_count", out string? bounceCountField) ? bounceCountField : null;
+
+        if (bounceLimitText != null)
+        {
+            float parsed = ParseFloat(bounceLimitText, -1f);
+            note.Bounces = parsed < 0f ? -1 : (int)Math.Round(parsed);
         }
 
         if (fields.TryGetValue("growth", out string? growth))
@@ -781,6 +793,20 @@ public static class ChartText
             case "beats": chart.BeatsPerBar = (int)ParseFloat(value, chart.BeatsPerBar); break;
             case "generator": chart.Generator = value; break;
             case "volume": chart.Volume = Math.Clamp(ParseFloat(value, chart.Volume), 0f, 4f); break;
+            case "boss_hp":
+                if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture,
+                        out double bossHp))
+                {
+                    chart.BossHp = Math.Max(1.0, bossHp);
+                }
+                break;
+            case "author_score":
+                if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture,
+                        out int authorScore))
+                {
+                    chart.AuthorScore = Math.Max(0, authorScore);
+                }
+                break;
         }
     }
 
@@ -898,6 +924,79 @@ public static class ChartText
     // Writing
     // ---------------------------------------------------------------------
 
+    /// <summary>
+    /// Returns a chart's raw text with its <c>author_score</c> header set, preserving
+    /// all other text and formatting (used when accepting a validation score).
+    /// </summary>
+    public static string SetAuthorScore(string text, int score)
+    {
+        string newline = text.Contains("\r\n") ? "\r\n" : "\n";
+        string[] rawLines = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+        var lines = new List<string>();
+        string value = "author_score " + Math.Max(0, score).ToString(CultureInfo.InvariantCulture);
+        bool written = false;
+        int lastHeader = -1;
+
+        foreach (string raw in rawLines)
+        {
+            string trimmed = raw.Trim();
+            string key = HeaderKey(trimmed);
+
+            if (key == "author_score")
+            {
+                if (!written)
+                {
+                    lines.Add(value);
+                    written = true;
+                }
+
+                continue;
+            }
+
+            lines.Add(raw);
+
+            if (key is "title" or "name" or "chart" or "song" or "bpm" or "offset"
+                or "beats" or "generator" or "volume" or "boss_hp")
+            {
+                lastHeader = lines.Count - 1;
+            }
+        }
+
+        if (!written)
+        {
+            lines.Insert(lastHeader + 1, value);
+        }
+
+        return string.Join(newline, lines);
+    }
+
+    private static string HeaderKey(string trimmed)
+    {
+        if (trimmed.Length == 0 || trimmed[0] == '#' || trimmed.Contains('|'))
+        {
+            return string.Empty;
+        }
+
+        int space = trimmed.IndexOf(' ');
+        int eq = trimmed.IndexOf('=');
+        int end;
+
+        if (space < 0)
+        {
+            end = eq;
+        }
+        else if (eq < 0)
+        {
+            end = space;
+        }
+        else
+        {
+            end = Math.Min(space, eq);
+        }
+
+        return end > 0 ? trimmed[..end].Trim().ToLowerInvariant() : string.Empty;
+    }
+
     public static string Write(Chart chart)
     {
         var sb = new StringBuilder(chart.Notes.Count * 110 + 512);
@@ -910,6 +1009,8 @@ public static class ChartText
         sb.Append("#            group <time> ... end          |  repeat <n> every <s> [start <t>] ... end\n");
         sb.Append("#            pattern <name> ... end        |  section <time> <name> | lyric <time> <text>\n");
         sb.Append("#            volume <linear gain>          (1 = unchanged; adjust track loudness)\n");
+        sb.Append("#            boss_hp <health>               (boss health bar, default 1000000)\n");
+        sb.Append("#            author_score <score>           (validation score with hit penalties removed)\n");
         sb.Append("# Fields:    form=ring|fan|stream|homing|spiral|waver|bouncer|grower\n");
         sb.Append("#            from=x,y  aim=player  count=N  speed=px  angle=deg  spread=deg\n");
         sb.Append("#            gap=seconds  sprite=name  color=#rrggbb  curve=  turn=  life=\n");
@@ -920,6 +1021,13 @@ public static class ChartText
         sb.Append("offset ").Append(F(chart.Offset)).Append('\n');
         sb.Append("beats ").Append(chart.BeatsPerBar.ToString(CultureInfo.InvariantCulture)).Append('\n');
         sb.Append("volume ").Append(F(chart.Volume)).Append('\n');
+        sb.Append("boss_hp ").Append(chart.BossHp.ToString("0.###", CultureInfo.InvariantCulture)).Append('\n');
+
+        if (chart.AuthorScore > 0)
+        {
+            sb.Append("author_score ").Append(chart.AuthorScore.ToString(CultureInfo.InvariantCulture)).Append('\n');
+        }
+
         sb.Append("generator ").Append(chart.Generator).Append('\n');
 
         foreach ((float time, string mood) in chart.Sections)
@@ -1122,6 +1230,11 @@ public static class ChartText
             if (note.Kind == NoteKind.Bouncer && note.Bounce != "all")
             {
                 sb.Append(" bounce=").Append(note.Bounce);
+            }
+
+            if (note.Kind == NoteKind.Bouncer && note.Bounces >= 0)
+            {
+                sb.Append(" bounces=").Append(note.Bounces.ToString(CultureInfo.InvariantCulture));
             }
 
             if (note.Kind == NoteKind.Grower && note.Growth >= 0f)

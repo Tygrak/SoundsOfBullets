@@ -33,7 +33,10 @@ Enter starts the built-in generated stage instead.
 
 When a track finishes the game does **not** loop or jump to the next song: it
 shows a results screen (`Scenes/Result.tscn`) with the score breakdown, damage,
-graze and boss breaks, plus Replay / Next track / Menu.
+graze and boss breaks, plus Replay / Next track / Menu. Charts with a validated
+author score show a letter grade with the score percentage on the results screen;
+the best score for each song is saved separately in `user://highscores.cfg` and
+shown in the main menu's track details.
 
 | Key | Action |
 | --- | --- |
@@ -390,22 +393,39 @@ Within the selected family, patterns evolve instead of replaying identically:
 - patterns can declare `family:<base-name>`; patterns sharing a family are
   variations of the same idea (the base pattern itself counts as the family's
   first member);
-- every use of a family - another section or another chunk of a long section -
-  advances to the next variation, cycling through the whole family;
-- sections longer than about six bars are split into ~6-bar lane-0 chunks so a
-  long groove (like a 48-second inferno section) changes variation while staying
-  in the same musical family;
+- a family changes variation only after its current variant has been active for
+  about 20 seconds; short sections keep developing the same variation, so
+  variants stay long and do not cycle back repeatedly within a song;
+- sections longer than about 20 bars are split into ~16-bar lane-0 chunks
+  (a 48-second inferno section becomes two ~24-second chunks) so a long groove
+  still evolves while staying in the same musical family;
 - variation order is deterministic: the base pattern first, then variants
-  alphabetically.
+  alphabetically;
+- slow-bullet patterns get a lead-out only when the next main block is a
+  **different** family: the generator inspects the pattern's slowest `speed=`
+  (including `rand(...)` minimums) and stops spawning it early (up to ~2.75 s,
+  capped at 30% of the block), leaving a short gap before the new family begins.
+  When the next block is another variation of the same family, the block runs to
+  its full end so variations flow straight into each other. Bullets already in
+  flight keep flying naturally; nothing is cleared or faded;
+- the final sleep-cadence multiplier is capped at **2x** when bullets also move
+  faster, and at **1.5x** when bullets move slower or stay the same;
+- `chart.Sections` are named after the library pattern family each section uses
+  (for example `full_width_slow_rain` or `rising_spiral`) instead of the old
+  mood label.
 
 The chosen library pattern is copied as a section variation (`auto_sN_<mood>`)
 with comments listing its source pattern and the measured section features:
 
 - `{color1}` ... `{color8}` are rendered with a palette derived from the song's
   key and the section's energy/brightness;
-- `sleep` cadences are scaled by the source pattern's density class, section
-  energy, onset density and song BPM;
-- literal `speed=` values are adjusted by energy, brightness and BPM;
+- `sleep` cadences keep the source pattern's library cadence class and are only
+  nudged by up to ±8% from section energy, onset density and song BPM;
+- literal `speed=` values are nudged by up to ±8% from energy, brightness and
+  BPM;
+- the palette drifts with measured section change (a tiny shift between sonically
+  similar sections, up to ~1.8 semitones on a real change) plus a subtle
+  per-variation hue shift;
 - a section-change flourish, entrance/layer-change accent blocks and lyric
   curved-ring/ring blocks are added as short pattern blocks.
 
@@ -434,8 +454,9 @@ dips.
 
 The conductor is the boss of a music run. It is drawn with one of Taisei's boss
 characters — cirno, hina, kurumi or scuttle, chosen from a hash of the track name
-so songs look different. Its health bar is sized from the chart (`2500 + 25` per
-note), shooting it is the main score source, and emptying the bar pays a 50,000
+so songs look different. Its health bar is fixed at `boss_hp` from the chart
+header (`1000000` by default; it does not scale with song length or note count).
+Shooting it is the main score source, and emptying the bar pays a 50,000
 bonus and refills it instead of ending the song. A thin bar underneath shows how
 far into the track you are.
 
@@ -516,8 +537,10 @@ end
 Commands: `pattern <name> … end`, `at <time> <pattern|form> [fields]`,
 `note`/`bullet [at=<time>] [fields]`, `group <time> … end`,
 `repeat <n> every <s> [start <t>] … end`, `section <time> <name>`,
-`lyric <time> <text>`, `boss <time> patrol|stay|move <x>,<y> [speed=px]`,
-plus the `title`/`bpm`/`offset`/`beats`/`song`/`generator` header.
+`lyric <time> <text>`, `boss <time> patrol|stay|move <x>,<y> [speed=px]`, and the
+`title`/`bpm`/`offset`/`beats`/`song`/`generator`/`volume`/`boss_hp`/`author_score`
+headers. `author_score <n>` stores the chart's validated author score (written by
+the editor's Validate flow).
 
 Fields: `form` (`ring`, `fan`, `stream`, `homing`, `spiral`, `waver`,
 `bouncer`, `grower`, `splitter`), `from=x,y` (normalised to 480x560), `aim=player`,
@@ -604,8 +627,10 @@ end
   `max_scale=` (grower maximum size multiplier; default 2.6),
   `scale=` (general sprite/collision scale multiplier; default 1),
   `split_scale=`/`split_sprite=`/`split_color=` (splitter piece size/sprite/colour; piece scale defaults to the splitter's `scale=`, other pieces default to the splitter's own),
-  `bounce=` (bouncers: `all` default, `sides` for left/right walls only, or
-  `no_bottom`).
+  `bounce=` (bouncers: `all` default, `sides`/`left_right`/`horizontal`/`lr`
+  for both side walls, `left` for left wall only, `right` for right wall only,
+  or `no_bottom`), `bounces=` (bouncers: maximum wall
+  reflections; omitted/`-1` = unlimited, `0` = straight).
 - **Defaults**: omitting `color=`/`size=`/`sprite=`/`speed=` uses the current
   variable of that name; assign it (`color = teal`) or set it on the pattern
   header (`pattern calm color=#9fd0ff`).
@@ -620,7 +645,13 @@ end
   `<240, 0>` top-centre); or a preset (`top`, `left`, `right`, `bottom`, `center`).
   `shot({random_x(0, 100), 0}, 0)` shoots from a random x along the top edge.
   `random_x(a,b)` / `random_y(a,b)` give random percentages; `random(a,b)` gives a
-  flat random number (all deterministic per block). `x=`/`y=` named arguments stay
+  flat random number (all deterministic per block). Outside `motion(...)`,
+  `rand(...)`/`random(...)` is evaluated once per expression run, except that a
+  multi-bullet shot's `speed=` expression is evaluated once per bullet. So
+  `shot(..., form=ring, count=160, speed=rand(1.5, 2.3))` gives **each bullet its
+  own random speed**, and `count=` has no upper cap (the runtime bullet limit is
+  `SOB_MAXBULLETS`, default 20000). `rand(...)` inside `motion(...)` is likewise
+  evaluated once per bullet. `x=`/`y=` named arguments stay
   normalised 0–1. Notes from `boss + <dx, dy>` are stored as `from=boss` plus
   `boss_offset=dx,dy` in the chart format, and the offset is applied to the live
   boss position at spawn time. Likewise `player + <dx, dy>` (or
@@ -772,7 +803,14 @@ Open it from the **pause menu** (`Edit chart`). Everything is mouse driven:
   panel showing the new block and a status line. The copy is completely independent
   of the library and can be edited in `Patterns` or resized/moved like any other
   block.
-* Buttons: `Add note`, `Duplicate`, `Delete`, `To playhead`, `Save`, `Regenerate`,
+* **Validate** (`Validate` button): saves the current chart, then starts a real
+  full run from the start of the song with normal scoring and hits. When the song
+  ends, the result screen shows the candidate author score: your final score with
+  all hit penalties added back (continue fees are still kept). `Accept score`
+  writes `author_score <n>` into the chart file and returns to the editor; `Back to
+  editor` (or Esc) discards the candidate. You can validate again later to replace
+  the saved author score.
+* Buttons: `Add note`, `Duplicate`, `Delete`, `Validate`, `Save`, `Regenerate`,
   `Add block`, `Patterns`, `Boss`, `Library`, `Back to game`. Space toggles playback,
   Esc leaves.
 
@@ -804,14 +842,20 @@ chart. A single script file without a `pattern` header still loads, using its
 filename as the pattern name.
 
 `Patterns/common_variations.sob` adds three variations each of the common
-`full_width_slow_rain` and `rising_spiral` families, all with kick/snare/hat
-triggered accents:
+`full_width_slow_rain`, `rising_spiral` and `scarlet_shoot` families plus two
+variations of `cirno_icicle_curtain`, all with kick/snare/hat triggered accents:
 
 - `full_width_slow_rain_curtain`, `full_width_slow_rain_lantern`,
   `full_width_slow_rain_petals`
 - `rising_spiral_ring` (rotating rings from the boss),
   `rising_spiral_top_rings` (rings from random positions across the top of the
   screen), `rising_spiral_lattice` (alternating curved arms and big orbs)
+- `cirno_icicle_curtain_hail` (heavier crystal hail with weaving bouncer
+  diamonds), `cirno_icicle_curtain_mirror` (curved icicle sheets with mirrored
+  bouncers)
+- `scarlet_shoot_embers` (twin heavy orbs + ember rings),
+  `scarlet_shoot_halo` (pulsing rings + aimed fire fans),
+  `scarlet_shoot_comet` (curved fire comets + rotating rings)
 
 `{color1}` … `{color8}` are replaced with the chosen colour slots
 when previewing or adding to a chart (unused slots keep the pattern's `colors:`
@@ -905,7 +949,7 @@ Exotic projectiles are chart kinds too, implemented as per-bullet behaviour rule
 | --- | --- |
 | `splitter` | spawns one parent that bursts into `count` pieces after `life` frames (default 45), with the piece ring rotated to the parent's heading; pieces use `split_sprite=`, `split_color=` and `split_scale=` (absolute scale multiplier; defaults to the parent's `scale=`) |
 | `waver` | snakes sideways while travelling |
-| `bouncer` | reflects off the playfield walls; `bounce=sides` only reflects left/right (bullets exit through top/bottom), `bounce=no_bottom` skips the bottom edge |
+| `bouncer` | reflects off the playfield walls; `bounce=sides` (or `left_right`/`horizontal`/`lr`) reflects both side walls, `bounce=left` left wall only, `bounce=right` right wall only, `bounce=no_bottom` skips the bottom edge, and `bounces=N` limits the number of reflections (default unlimited, `0` = no bounce) |
 | `grower` | grows while it flies (a bigger hitbox over time); `growth=` sets scale gained per second (default 0.72), `max_scale=` sets the maximum size multiplier (default 2.6×), while `curve=` is the legacy per-frame rate (`curve × 30` per frame) |
 
 The generator sprinkles the bullet variants into the families that suit them —
@@ -996,8 +1040,14 @@ final = score + perfect bonus (100,000 when 0 bombs used and 0 hits taken)
   no screen clear and no sound.
 
 The results screen shows a card with the score breakdown: damage dealt, graze,
-kills/breaks, hit penalties, continue fees, the perfection bonus and the total
-score, plus run stat tiles for breaks, damage/sec, bombs used and graze count. The
+breaks, hit penalties, continue fees, the perfection bonus and the total
+score, plus run stat tiles for hits taken, damage/sec, bombs used and graze count.
+If the chart has an `author_score`, the badge shows a grade and the score
+percentage (`GRADE A - 87%`) based on how close the run got to it: **S+** above
+the author score, **S** within 2%, **A** down to 90%, **B** 80%, **C** 70%,
+**D** 60%, **E** 50%, and **F** below 50%. The best score per song is saved in
+`user://highscores.cfg` (not in the chart) and shown in the main menu alongside
+its grade and percentage. The
 HUD during play shows total score, `DMG` (damage points), graze, lives and bombs.
 
 ## Options

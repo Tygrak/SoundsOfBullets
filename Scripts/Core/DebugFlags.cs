@@ -70,6 +70,9 @@ public static class DebugFlags
     public static readonly bool Mute = OS.GetEnvironment("SOB_SOUND") != "1"
         && (OS.GetEnvironment("SOB_MUTE") == "1" || AnyTestFlagSet());
 
+    /// <summary>True when any automated-test environment flag is set.</summary>
+    public static bool Automated => AnyTestFlagSet();
+
     private static bool AnyTestFlagSet()
     {
         foreach (string flag in TestFlags)

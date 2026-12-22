@@ -1,51 +1,52 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://1wgo8evf72fc"]
 
-[ext_resource type="Script" path="res://Scripts/UI/OptionsPanel.cs" id="1_opts"]
+[ext_resource type="Script" uid="uid://dfeouq61g0575" path="res://Scripts/UI/OptionsPanel.cs" id="1_opts"]
 
-[node name="Options" type="Control"]
+[node name="Options" type="Control" unique_id=1400103518]
+layout_mode = 3
 anchors_preset = 0
 offset_right = 430.0
 offset_bottom = 520.0
 mouse_filter = 2
 script = ExtResource("1_opts")
 
-[node name="Title" type="Label" parent="."]
+[node name="Title" type="Label" parent="." unique_id=673100526]
+layout_mode = 0
 offset_left = 6.0
-offset_top = 0.0
 offset_right = 306.0
 offset_bottom = 26.0
-mouse_filter = 2
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 17
 text = "OPTIONS"
 
-[node name="VolCaption" type="Label" parent="."]
+[node name="VolCaption" type="Label" parent="." unique_id=90192258]
+layout_mode = 0
 offset_left = 6.0
 offset_top = 34.0
 offset_right = 206.0
 offset_bottom = 50.0
-mouse_filter = 2
 theme_override_colors/font_color = Color(0.55, 0.62, 0.75, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 10
 text = "VOLUME"
 
-[node name="MasterLabel" type="Label" parent="."]
+[node name="MasterLabel" type="Label" parent="." unique_id=1715120077]
+layout_mode = 0
 offset_left = 6.0
 offset_top = 56.0
 offset_right = 116.0
 offset_bottom = 76.0
-mouse_filter = 2
 theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 11
 text = "Master"
 
-[node name="MasterSlider" type="HSlider" parent="."]
+[node name="MasterSlider" type="HSlider" parent="." unique_id=987812404]
+layout_mode = 0
 offset_left = 120.0
 offset_top = 54.0
 offset_right = 310.0
@@ -55,31 +56,32 @@ step = 0.01
 value = 0.85
 scrollable = false
 
-[node name="MasterValue" type="Label" parent="."]
+[node name="MasterValue" type="Label" parent="." unique_id=1594810122]
+layout_mode = 0
 offset_left = 320.0
 offset_top = 56.0
 offset_right = 390.0
 offset_bottom = 76.0
-mouse_filter = 2
 theme_override_colors/font_color = Color(0.7, 0.9, 0.95, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 11
 text = "85%"
 
-[node name="MusicLabel" type="Label" parent="."]
+[node name="MusicLabel" type="Label" parent="." unique_id=497201473]
+layout_mode = 0
 offset_left = 6.0
 offset_top = 82.0
 offset_right = 116.0
 offset_bottom = 102.0
-mouse_filter = 2
 theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 11
 text = "Music"
 
-[node name="MusicSlider" type="HSlider" parent="."]
+[node name="MusicSlider" type="HSlider" parent="." unique_id=549288498]
+layout_mode = 0
 offset_left = 120.0
 offset_top = 80.0
 offset_right = 310.0
@@ -89,31 +91,32 @@ step = 0.01
 value = 0.85
 scrollable = false
 
-[node name="MusicValue" type="Label" parent="."]
+[node name="MusicValue" type="Label" parent="." unique_id=797495790]
+layout_mode = 0
 offset_left = 320.0
 offset_top = 82.0
 offset_right = 390.0
 offset_bottom = 102.0
-mouse_filter = 2
 theme_override_colors/font_color = Color(0.7, 0.9, 0.95, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 11
 text = "85%"
 
-[node name="SfxLabel" type="Label" parent="."]
+[node name="SfxLabel" type="Label" parent="." unique_id=1058905582]
+layout_mode = 0
 offset_left = 6.0
 offset_top = 108.0
 offset_right = 116.0
 offset_bottom = 128.0
-mouse_filter = 2
 theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 11
 text = "Effects"
 
-[node name="SfxSlider" type="HSlider" parent="."]
+[node name="SfxSlider" type="HSlider" parent="." unique_id=1098619283]
+layout_mode = 0
 offset_left = 120.0
 offset_top = 106.0
 offset_right = 310.0
@@ -123,50 +126,50 @@ step = 0.01
 value = 0.9
 scrollable = false
 
-[node name="SfxValue" type="Label" parent="."]
+[node name="SfxValue" type="Label" parent="." unique_id=693658194]
+layout_mode = 0
 offset_left = 320.0
 offset_top = 108.0
 offset_right = 390.0
 offset_bottom = 128.0
-mouse_filter = 2
 theme_override_colors/font_color = Color(0.7, 0.9, 0.95, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 11
 text = "90%"
 
-[node name="ControlsCaption" type="Label" parent="."]
+[node name="ControlsCaption" type="Label" parent="." unique_id=559103370]
+layout_mode = 0
 offset_left = 6.0
 offset_top = 140.0
 offset_right = 306.0
 offset_bottom = 156.0
-mouse_filter = 2
 theme_override_colors/font_color = Color(0.55, 0.62, 0.75, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 10
 text = "CONTROLS"
 
-[node name="Keys" type="Control" parent="."]
-offset_left = 0.0
+[node name="Keys" type="Control" parent="." unique_id=1566128659]
+anchors_preset = 0
 offset_top = 160.0
 offset_right = 430.0
 offset_bottom = 490.0
 mouse_filter = 2
 
-[node name="lbl_move_left" type="Label" parent="Keys"]
+[node name="lbl_move_left" type="Label" parent="Keys" unique_id=1548565032]
+layout_mode = 0
 offset_left = 16.0
-offset_top = 0.0
 offset_right = 236.0
 offset_bottom = 20.0
-mouse_filter = 2
 theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 11
 text = "Move left"
 
-[node name="move_left" type="Button" parent="Keys"]
+[node name="move_left" type="Button" parent="Keys" unique_id=1165272473]
+layout_mode = 0
 offset_left = 244.0
 offset_top = -2.0
 offset_right = 404.0
@@ -175,19 +178,20 @@ focus_mode = 0
 theme_override_font_sizes/font_size = 11
 text = "-"
 
-[node name="lbl_move_right" type="Label" parent="Keys"]
+[node name="lbl_move_right" type="Label" parent="Keys" unique_id=97782067]
+layout_mode = 0
 offset_left = 16.0
 offset_top = 23.0
 offset_right = 236.0
 offset_bottom = 43.0
-mouse_filter = 2
 theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 11
 text = "Move right"
 
-[node name="move_right" type="Button" parent="Keys"]
+[node name="move_right" type="Button" parent="Keys" unique_id=814240467]
+layout_mode = 0
 offset_left = 244.0
 offset_top = 21.0
 offset_right = 404.0
@@ -196,19 +200,20 @@ focus_mode = 0
 theme_override_font_sizes/font_size = 11
 text = "-"
 
-[node name="lbl_move_up" type="Label" parent="Keys"]
+[node name="lbl_move_up" type="Label" parent="Keys" unique_id=1147885164]
+layout_mode = 0
 offset_left = 16.0
 offset_top = 46.0
 offset_right = 236.0
 offset_bottom = 66.0
-mouse_filter = 2
 theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 11
 text = "Move up"
 
-[node name="move_up" type="Button" parent="Keys"]
+[node name="move_up" type="Button" parent="Keys" unique_id=1442460665]
+layout_mode = 0
 offset_left = 244.0
 offset_top = 44.0
 offset_right = 404.0
@@ -217,19 +222,20 @@ focus_mode = 0
 theme_override_font_sizes/font_size = 11
 text = "-"
 
-[node name="lbl_move_down" type="Label" parent="Keys"]
+[node name="lbl_move_down" type="Label" parent="Keys" unique_id=1489501425]
+layout_mode = 0
 offset_left = 16.0
 offset_top = 69.0
 offset_right = 236.0
 offset_bottom = 89.0
-mouse_filter = 2
 theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 11
 text = "Move down"
 
-[node name="move_down" type="Button" parent="Keys"]
+[node name="move_down" type="Button" parent="Keys" unique_id=171792700]
+layout_mode = 0
 offset_left = 244.0
 offset_top = 67.0
 offset_right = 404.0
@@ -238,19 +244,20 @@ focus_mode = 0
 theme_override_font_sizes/font_size = 11
 text = "-"
 
-[node name="lbl_focus" type="Label" parent="Keys"]
+[node name="lbl_focus" type="Label" parent="Keys" unique_id=753380019]
+layout_mode = 0
 offset_left = 16.0
 offset_top = 92.0
 offset_right = 236.0
 offset_bottom = 112.0
-mouse_filter = 2
 theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 11
 text = "Focus"
 
-[node name="focus" type="Button" parent="Keys"]
+[node name="focus" type="Button" parent="Keys" unique_id=1293047138]
+layout_mode = 0
 offset_left = 244.0
 offset_top = 90.0
 offset_right = 404.0
@@ -259,19 +266,20 @@ focus_mode = 0
 theme_override_font_sizes/font_size = 11
 text = "-"
 
-[node name="lbl_shoot" type="Label" parent="Keys"]
+[node name="lbl_shoot" type="Label" parent="Keys" unique_id=563733235]
+layout_mode = 0
 offset_left = 16.0
 offset_top = 115.0
 offset_right = 236.0
 offset_bottom = 135.0
-mouse_filter = 2
 theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 11
 text = "Shoot"
 
-[node name="shoot" type="Button" parent="Keys"]
+[node name="shoot" type="Button" parent="Keys" unique_id=2101198628]
+layout_mode = 0
 offset_left = 244.0
 offset_top = 113.0
 offset_right = 404.0
@@ -280,19 +288,20 @@ focus_mode = 0
 theme_override_font_sizes/font_size = 11
 text = "-"
 
-[node name="lbl_bomb" type="Label" parent="Keys"]
+[node name="lbl_bomb" type="Label" parent="Keys" unique_id=16456277]
+layout_mode = 0
 offset_left = 16.0
 offset_top = 138.0
 offset_right = 236.0
 offset_bottom = 158.0
-mouse_filter = 2
 theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 11
 text = "Bomb"
 
-[node name="bomb" type="Button" parent="Keys"]
+[node name="bomb" type="Button" parent="Keys" unique_id=1031028232]
+layout_mode = 0
 offset_left = 244.0
 offset_top = 136.0
 offset_right = 404.0
@@ -301,19 +310,20 @@ focus_mode = 0
 theme_override_font_sizes/font_size = 11
 text = "-"
 
-[node name="lbl_pause" type="Label" parent="Keys"]
+[node name="lbl_pause" type="Label" parent="Keys" unique_id=818071155]
+layout_mode = 0
 offset_left = 16.0
 offset_top = 161.0
 offset_right = 236.0
 offset_bottom = 181.0
-mouse_filter = 2
 theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 11
 text = "Pause"
 
-[node name="pause" type="Button" parent="Keys"]
+[node name="pause" type="Button" parent="Keys" unique_id=696943238]
+layout_mode = 0
 offset_left = 244.0
 offset_top = 159.0
 offset_right = 404.0
@@ -322,19 +332,20 @@ focus_mode = 0
 theme_override_font_sizes/font_size = 11
 text = "-"
 
-[node name="lbl_restart" type="Label" parent="Keys"]
+[node name="lbl_restart" type="Label" parent="Keys" unique_id=1674603446]
+layout_mode = 0
 offset_left = 16.0
 offset_top = 184.0
 offset_right = 236.0
 offset_bottom = 204.0
-mouse_filter = 2
 theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 11
 text = "Restart"
 
-[node name="restart" type="Button" parent="Keys"]
+[node name="restart" type="Button" parent="Keys" unique_id=1047715073]
+layout_mode = 0
 offset_left = 244.0
 offset_top = 182.0
 offset_right = 404.0
@@ -343,19 +354,20 @@ focus_mode = 0
 theme_override_font_sizes/font_size = 11
 text = "-"
 
-[node name="lbl_menu" type="Label" parent="Keys"]
+[node name="lbl_menu" type="Label" parent="Keys" unique_id=1346228560]
+layout_mode = 0
 offset_left = 16.0
 offset_top = 207.0
 offset_right = 236.0
 offset_bottom = 227.0
-mouse_filter = 2
 theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 11
 text = "Back to menu"
 
-[node name="menu" type="Button" parent="Keys"]
+[node name="menu" type="Button" parent="Keys" unique_id=938368899]
+layout_mode = 0
 offset_left = 244.0
 offset_top = 205.0
 offset_right = 404.0
@@ -363,15 +375,3 @@ offset_bottom = 225.0
 focus_mode = 0
 theme_override_font_sizes/font_size = 11
 text = "-"
-
-[node name="Hint" type="Label" parent="."]
-offset_left = 6.0
-offset_top = 494.0
-offset_right = 426.0
-offset_bottom = 512.0
-mouse_filter = 2
-theme_override_colors/font_color = Color(0.6, 0.68, 0.8, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
-theme_override_constants/outline_size = 3
-theme_override_font_sizes/font_size = 10
-text = "click a key, then press the new one (ESC cancels)"

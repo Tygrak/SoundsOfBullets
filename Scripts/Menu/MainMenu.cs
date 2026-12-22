@@ -27,7 +27,7 @@ public partial class MainMenu : Control
 
 	private SongLibrary _library = null!;
 	private readonly List<string> _songs = new();
-	private readonly Dictionary<string, (long Stamp, int Notes)> _chartNoteCache = new(StringComparer.OrdinalIgnoreCase);
+	private readonly Dictionary<string, (long Stamp, int Notes, int AuthorScore)> _chartInfoCache = new(StringComparer.OrdinalIgnoreCase);
 
 	private int _selected;
 	private float _statusAge = 99f;
@@ -185,17 +185,47 @@ public partial class MainMenu : Control
 			userSong ? "from: user data folder" : "from: project TestData",
 		};
 
+		int authorScore = 0;
+
 		if (chartFile != null)
 		{
-			int? noteCount = ChartNoteCount(chartFile);
-			detail.Add(noteCount.HasValue
-				? $"chart: {noteCount.Value.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} notes"
-				: "chart: saved");
+			(int Notes, int AuthorScore)? info = ChartInfo(chartFile);
+
+			if (info.HasValue)
+			{
+				authorScore = info.Value.AuthorScore;
+				detail.Add($"chart: {info.Value.Notes.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} notes");
+			}
+			else
+			{
+				detail.Add("chart: saved");
+			}
+
 			detail.Add("  " + System.IO.Path.GetFileName(chartFile));
 		}
 		else
 		{
 			detail.Add("chart: generated on load");
+		}
+
+		int best = HighScores.GetBest(songName);
+
+		detail.Add(string.Empty);
+
+		if (best > 0)
+		{
+			detail.Add($"high score: {best.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)}");
+
+			if (authorScore > 0)
+			{
+				string grade = RunResult.GradeForScore(best, authorScore);
+				int percent = RunResult.PercentOfAuthor(best, authorScore);
+				detail.Add($"grade: {grade} - {percent}%");
+			}
+		}
+		else
+		{
+			detail.Add("high score: -");
 		}
 
 		detail.Add(string.Empty);
@@ -207,7 +237,7 @@ public partial class MainMenu : Control
 		_detail.Text = string.Join("\n", detail);
 	}
 
-	private int? ChartNoteCount(string path)
+	private (int Notes, int AuthorScore)? ChartInfo(string path)
 	{
 		try
 		{
@@ -220,9 +250,10 @@ public partial class MainMenu : Control
 
 			long stamp = info.LastWriteTimeUtc.Ticks;
 
-			if (_chartNoteCache.TryGetValue(path, out (long Stamp, int Notes) cached) && cached.Stamp == stamp)
+			if (_chartInfoCache.TryGetValue(path, out (long Stamp, int Notes, int AuthorScore) cached)
+				&& cached.Stamp == stamp)
 			{
-				return cached.Notes;
+				return (cached.Notes, cached.AuthorScore);
 			}
 
 			Chart? chart = ChartStore.TryLoad(path);
@@ -232,8 +263,8 @@ public partial class MainMenu : Control
 				return null;
 			}
 
-			_chartNoteCache[path] = (stamp, chart.Notes.Count);
-			return chart.Notes.Count;
+			_chartInfoCache[path] = (stamp, chart.Notes.Count, chart.AuthorScore);
+			return (chart.Notes.Count, chart.AuthorScore);
 		}
 		catch (Exception)
 		{

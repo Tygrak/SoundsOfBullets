@@ -15,6 +15,15 @@ public static class Session
     /// <summary>Open the chart editor as soon as the chart is ready.</summary>
     public static bool StartInEditor { get; set; }
 
+    /// <summary>
+    /// Specific chart file to load instead of the song's default chart (used when
+    /// returning to the editor after validating a saved version).
+    /// </summary>
+    public static string? ChartPath { get; set; }
+
+    /// <summary>One-shot status message shown when the editor opens.</summary>
+    public static string? EditorNotice { get; set; }
+
     /// <summary>Open the pattern test room instead of a normal music run.</summary>
     public static bool PatternRoom { get; set; }
 
@@ -28,6 +37,8 @@ public static class Session
     {
         SongPath = null;
         StartInEditor = false;
+        ChartPath = null;
+        EditorNotice = null;
         PatternRoom = false;
     }
 }

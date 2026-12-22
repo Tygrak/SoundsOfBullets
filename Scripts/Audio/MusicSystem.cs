@@ -101,6 +101,23 @@ public sealed class MusicSystem
     private string? _chartPath;
     private bool _chartDirty;
 
+    /// <summary>
+    /// Optional explicit chart file to load instead of the song's default chart
+    /// (set when returning to the editor after validating a saved chart version).
+    /// </summary>
+    public string? RequestedChartPath { get; set; }
+
+    private string? PreferredChartFile(string songName) =>
+        !string.IsNullOrEmpty(RequestedChartPath) && File.Exists(RequestedChartPath)
+            ? RequestedChartPath
+            : ChartStore.FindChartFile(songName);
+
+    private Chart? LoadPreferredChart(string songName)
+    {
+        string? path = PreferredChartFile(songName);
+        return path != null ? ChartStore.TryLoad(path) : null;
+    }
+
     public ChartPlayer Player => _chartPlayer;
 
     /// <summary>True when a chart is loaded, so notes can be edited.</summary>
@@ -135,6 +152,9 @@ public sealed class MusicSystem
     }
 
     public string SongName => _decoded?.Name ?? (CurrentPath != null ? System.IO.Path.GetFileNameWithoutExtension(CurrentPath) : "no track");
+
+    /// <summary>Full length of the current track in seconds; 0 when unknown.</summary>
+    public float TrackDuration => _decoded?.Duration ?? _analysis?.Duration ?? 0f;
 
     public string? CurrentPath { get; private set; }
 
@@ -663,7 +683,7 @@ public sealed class MusicSystem
 
         // A hand-authored or previously generated chart already describes the song:
         // skip the whole FFT analysis and play straight from the chart.
-        Chart? saved = ChartStore.LoadForSong(_decoded.Name);
+        Chart? saved = LoadPreferredChart(_decoded.Name);
 
         if (saved != null && OS.GetEnvironment("SOB_ANALYZE") != "1")
         {
@@ -752,7 +772,7 @@ public sealed class MusicSystem
     {
         _chart = chart;
         ApplyChartVolume(chart);
-        _chartPath = ChartStore.FindChartFile(chart.Name);
+        _chartPath = PreferredChartFile(chart.Name);
         _analysis = ChartOnlyAnalysis(chart);
         Lyrics = LyricsLibrary.TryLoad(CurrentPath ?? string.Empty, _decoded!.Duration);
 
@@ -1001,12 +1021,12 @@ public sealed class MusicSystem
             return;
         }
 
-        Chart? loaded = ChartStore.LoadForSong(_analysis.SongName);
+        Chart? loaded = LoadPreferredChart(_analysis.SongName);
 
         if (loaded != null)
         {
             _chart = loaded;
-            _chartPath = ChartStore.FindChartFile(_analysis.SongName);
+            _chartPath = PreferredChartFile(_analysis.SongName);
             _chart.SongPath = CurrentPath ?? _chart.SongPath;
             GD.Print($"MusicSystem: using saved chart ({loaded.Notes.Count} notes)");
             return;
@@ -1215,7 +1235,7 @@ public sealed class MusicSystem
     /// <summary>Re-reads the chart file for this track, discarding edits.</summary>
     public bool ReloadChart()
     {
-        Chart? loaded = ChartStore.LoadForSong(SongName);
+        Chart? loaded = LoadPreferredChart(SongName);
 
         if (loaded == null)
         {
@@ -1223,7 +1243,7 @@ public sealed class MusicSystem
         }
 
         _chart = loaded;
-        _chartPath = ChartStore.FindChartFile(SongName);
+        _chartPath = PreferredChartFile(SongName);
         ApplyChartVolume(_chart);
         _chartPlayer.Load(_chart, EditorClock ?? 0f);
         return true;

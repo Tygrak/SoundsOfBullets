@@ -191,6 +191,8 @@ public partial class GameRoot : Node2D
     public int RestartCount { get; private set; }
 
     private bool _resultShown;
+    private bool _validationRun;
+    private string? _startupEditorNotice;
     private bool _lyricTestDone;
     private bool _restartTestDone;
     private bool _holdTestDone;
@@ -274,7 +276,12 @@ public partial class GameRoot : Node2D
         // or the pattern test room.
         bool startInPatternRoom = Session.PatternRoom
                                   || OS.GetEnvironment("SOB_PATTERNROOM").Length > 0;
-        Music = new MusicSystem(this, _musicPlayer, Session.SongPath, loadTrack: !startInPatternRoom);
+        string? requestedChartPath = Session.ChartPath;
+        _startupEditorNotice = Session.EditorNotice;
+        Music = new MusicSystem(this, _musicPlayer, Session.SongPath, loadTrack: !startInPatternRoom)
+        {
+            RequestedChartPath = requestedChartPath,
+        };
         Music.Player.Lasers = Lasers;
 
         bool startInEditor = Session.StartInEditor;
@@ -706,11 +713,10 @@ public partial class GameRoot : Node2D
 
         if (_conductor == null || !_conductor.Alive)
         {
-            // The conductor is the boss: it can be shot for score, and its bar is
-            // sized from the chart so a full track is a full fight. Emptying it
-            // refills the bar and pays a bonus instead of ending the song.
-            int notes = activeChart?.Notes.Count ?? 300;
-            double hp = 2500 + 25.0 * notes;
+            // The conductor is the boss: it can be shot for score, and its bar uses
+            // the chart's fixed boss_hp (1,000,000 by default, not scaled by length).
+            // Emptying it refills the bar and pays a bonus instead of ending the song.
+            double hp = activeChart?.BossHp ?? Chart.DefaultBossHp;
 
             _conductor = Enemies.Spawn(
                 ConductorPos,
@@ -750,10 +756,30 @@ public partial class GameRoot : Node2D
         Music?.Shutdown();
     }
 
+    /// <summary>Starts a real playthrough from the top to validate the current chart.</summary>
+    public void StartValidationRun()
+    {
+        if (!Music.HasChart)
+        {
+            return;
+        }
+
+        if (Editor.Active)
+        {
+            Editor.Close();
+        }
+
+        Restart(validation: true);
+        Hud.ShowBanner("VALIDATION RUN", Palette.Teal);
+    }
+
     /// <summary>Hands the run's numbers to the results screen and switches to it.</summary>
     private void ShowResults()
     {
         _resultShown = true;
+
+        int perfectionBonus = BombsUsed == 0 && HitsTaken == 0 ? PerfectionBonusPoints : 0;
+        int authorCandidate = Math.Max(0, EarnedPoints - ContinuePenaltyTotal) + perfectionBonus;
 
         Session.LastResult = new RunResult
         {
@@ -767,15 +793,24 @@ public partial class GameRoot : Node2D
             Hits = HitsTaken,
             HitPenalty = HitPenaltyTotal,
             Breaks = _breaks,
-            Duration = (float)Music.Player.Clock,
+            Duration = Music.TrackDuration > 0.5f ? Music.TrackDuration : (float)Music.Player.Clock,
             Continues = ContinueCount,
             ContinuePenalty = ContinuePenaltyTotal,
             BombsUsed = BombsUsed,
-            PerfectionBonus = BombsUsed == 0 && HitsTaken == 0 ? PerfectionBonusPoints : 0,
+            PerfectionBonus = perfectionBonus,
+            AuthorScore = Music.Chart?.AuthorScore ?? 0,
+            AuthorScoreCandidate = authorCandidate,
+            IsValidation = _validationRun,
+            ChartPath = Music.ChartPath ?? string.Empty,
         };
 
         // The no-bomb / no-hit bonus is awarded on the results screen at the end.
         Session.LastResult.Score += Session.LastResult.PerfectionBonus;
+
+        if (!_validationRun && !DebugFlags.Automated)
+        {
+            HighScores.Record(Music.SongName, Session.LastResult.Score);
+        }
 
         Fx.Clear();
         Bullets.ClearAll();
@@ -810,6 +845,12 @@ public partial class GameRoot : Node2D
             Editor.Open();
             Player.Frozen = true;
             Player.Visible = false;
+
+            if (!string.IsNullOrEmpty(_startupEditorNotice))
+            {
+                Editor.ShowNotice(_startupEditorNotice);
+                _startupEditorNotice = null;
+            }
 
             if (OS.GetEnvironment("SOB_EDITORPATTERN") == "1")
             {
@@ -886,14 +927,6 @@ public partial class GameRoot : Node2D
         Editor.PressForTest("DeleteButton");
         await Frames(3);
 
-        // Move the probe to the play head, then save.
-        Editor.SelectForTest(Editor.SelectedIndex);
-        Editor.PressForTest("SettleButton");
-        await Frames(3);
-
-        bool moved = Math.Abs(chart.Notes[Editor.SelectedIndex].Time - Music.Player.Clock) < 1.5f ||
-                     Math.Abs(chart.Notes[Editor.SelectedIndex].Time - ProbeTime(timeBefore)) > 0.001f;
-
         Editor.PressForTest("SaveButton");
         await Frames(4);
 
@@ -932,7 +965,7 @@ public partial class GameRoot : Node2D
                     && Math.Abs(Music.Chart!.Notes[1].Speed - 4.2f) < 0.01f;
 
         GD.Print($"EDITTEST notes {before}->{chart.Notes.Count} copy={afterCopy} " +
-                 $"moved={moved} dirty={Music.ChartDirty} selected={Editor.SelectedIndex}/{chart.Notes.Count} " +
+                 $"dirty={Music.ChartDirty} selected={Editor.SelectedIndex}/{chart.Notes.Count} " +
                  $"blockAdded={addedBlock} blockNotes={blockNotes} " +
                  $"blocksNow={chart.Blocks.Count}/{blocksBefore} " +
                  $"multi={multi} undo={undo} redo={redo}");
@@ -955,8 +988,6 @@ public partial class GameRoot : Node2D
 
         GD.Print("EDITTEST done");
     }
-
-    private static float ProbeTime(float value) => value;
 
     /// <summary>
     /// Scripted transport check (<c>SOB_SEEKTEST=1</c>): scrubs, resumes, and proves
@@ -2397,6 +2428,28 @@ public partial class GameRoot : Node2D
                         && n5.Exists(n => MathF.Abs(n.X - 0.5f) < 0.001f && MathF.Abs(n.Y - 0.25f) < 0.001f
                                           && MathF.Abs(MathF.Cos(n.Angle) + 1f) < 0.001f);
 
+        // Random `speed=` on a multi-bullet shot is rolled per bullet, and bullet
+        // counts are no longer capped at 96/128 during compilation or playback.
+        var perBullet = new ChartScript.Pattern { Name = "per_bullet_speed" };
+        perBullet.Lines.AddRange(new[]
+        {
+            "start:",
+            "  shot(boss, 0, form=ring, count=160, speed=rand(1.5, 2.3), sprite=plainball, color=#f18585)",
+        });
+        chart.Patterns.Add(perBullet);
+        var bPerBullet = new ChartBlock { Start = 10f, End = 11f, Pattern = "per_bullet_speed", Id = "bPerBullet" };
+        chart.Blocks.Add(bPerBullet);
+        ChartScript.CompileBlock(chart, bPerBullet);
+        List<ChartNote> nPerBullet = chart.Notes.FindAll(n => n.Block == "bPerBullet");
+        ChartNote? ringNote = nPerBullet.Count == 1 ? nPerBullet[0] : null;
+        bool perBulletSpeedOk = ringNote != null
+                                 && ringNote.Count == 160
+                                 && ringNote.SpeedVariants != null
+                                 && ringNote.SpeedVariants.Count == 160
+                                 && ringNote.SpeedVariants.TrueForAll(s => s >= 1.5f && s <= 2.3f)
+                                 && ringNote.SpeedVariants.Exists(s => MathF.Abs(s - ringNote.SpeedVariants[0]) > 0.001f)
+                                 && ringNote.Speed == ringNote.SpeedVariants[0];
+
         // Pixel offsets from the boss: boss + <5, -3>, vector variables and absolute
         // pixel vectors (<x, y> from the top-left of the 480x560 playfield).
         var offsets = new ChartScript.Pattern { Name = "offsets" };
@@ -2769,6 +2822,62 @@ public partial class GameRoot : Node2D
                                   && !patternDump.Contains("pattern spec\n\n")
                                   && !patternDump.Contains("pattern flow\n\n");
 
+        // Author score header round-trips and edits in place; grades follow the
+        // closeness thresholds (S+ above author, S within 2%, A down to 90%).
+        var authorChart = new Chart { Name = "author_test", AuthorScore = 1234567 };
+        string authorText = authorChart.Serialise();
+        Chart authorParsed = Chart.Parse(authorText, "author_test");
+        string authorUpdated = ChartText.SetAuthorScore(
+            "title author_test\nbpm 120\n\npattern p\nend\n", 2222333);
+        Chart authorUpdatedParsed = Chart.Parse(authorUpdated, "author_test");
+        Chart authorAgain = Chart.Parse(ChartText.SetAuthorScore(authorText, 7654321), "author_test");
+        bool authorHeaderOk = authorText.Contains("author_score 1234567")
+                              && authorParsed.AuthorScore == 1234567
+                              && authorUpdated.Contains("author_score 2222333")
+                              && authorUpdatedParsed.AuthorScore == 2222333
+                              && authorAgain.AuthorScore == 7654321;
+        bool gradesOk = RunResult.GradeForScore(1001, 1000) == "S+"
+                        && RunResult.GradeForScore(1000, 1000) == "S"
+                        && RunResult.GradeForScore(980, 1000) == "S"
+                        && RunResult.GradeForScore(979, 1000) == "A"
+                        && RunResult.GradeForScore(900, 1000) == "A"
+                        && RunResult.GradeForScore(899, 1000) == "B"
+                        && RunResult.GradeForScore(800, 1000) == "B"
+                        && RunResult.GradeForScore(700, 1000) == "C"
+                        && RunResult.GradeForScore(600, 1000) == "D"
+                        && RunResult.GradeForScore(500, 1000) == "E"
+                        && RunResult.GradeForScore(499, 1000) == "F"
+                        && RunResult.GradeForScore(100, 0) == string.Empty
+                        && RunResult.PercentOfAuthor(850, 1000) == 85
+                        && RunResult.PercentOfAuthor(100, 0) == 0;
+
+        // High scores persist separately from charts: keep the best score per song.
+        string previousScorePath = HighScores.StoragePath;
+        const string testScorePath = "user://highscores_test.cfg";
+        string testScoreFile = ProjectSettings.GlobalizePath(testScorePath);
+
+        if (System.IO.File.Exists(testScoreFile))
+        {
+            System.IO.File.Delete(testScoreFile);
+        }
+
+        HighScores.StoragePath = testScorePath;
+        HighScores.Reload();
+        bool scoreRecorded = HighScores.Record("song_a", 1200)
+                             && !HighScores.Record("song_a", 900)
+                             && HighScores.Record("song_a", 1500);
+        HighScores.Reload();
+        bool highScoresOk = scoreRecorded && HighScores.GetBest("song_a") == 1500
+                            && HighScores.GetBest("song_missing") == 0;
+
+        if (System.IO.File.Exists(testScoreFile))
+        {
+            System.IO.File.Delete(testScoreFile);
+        }
+
+        HighScores.StoragePath = previousScorePath;
+        HighScores.Reload();
+
         // Saving orders blocks and hand-placed notes by start time in the text file.
         var orderChart = new Chart { Name = "order_test" };
         orderChart.Blocks.Add(new ChartBlock { Start = 5f, End = 6f, Pattern = "x", Id = "b0" });
@@ -2818,9 +2927,11 @@ public partial class GameRoot : Node2D
                  $"flow={controlFlow} (notes={n2.Count} start={startNotes.Count} loop={loopNotes.Count}) " +
                  $"implicit={implicitOk} ({n3.Count}) inherited={inheritedOk} ({n4.Count}) " +
                  $"vector={vectorOk} (notes={n5.Count} x={minX:0.00}-{maxX:0.00} speed={minSpeed:0.00}-{maxSpeed:0.00}) " +
+                 $"perBulletSpeed={perBulletSpeedOk} (count={ringNote?.Count} variants={ringNote?.SpeedVariants?.Count}) " +
                  $"offsets={offsetsOk} (notes={n6.Count} roundtrip={offsetRoundTrip}) time={timeOk} " +
                  $"subframe={subframeOk} twoTick={twoTickOk} hz={Engine.PhysicsTicksPerSecond} motion={motionOk} loopScope={loopScopeOk} " +
                  $"noBlank={noBlankAfterHeader} ordered={orderOk} " +
+                 $"authorHeader={authorHeaderOk} grades={gradesOk} highScores={highScoresOk} " +
                  $"blocks=[{string.Join(",", blockStarts)}] notes=[{string.Join(",", noteStarts)}] " +
                  $"boss={bossOk} bossSerialise={bossSerialise}");
         GD.Print("PATTERNTEST done");
@@ -3758,8 +3869,13 @@ public partial class GameRoot : Node2D
     /// <summary>Restarts the run (also used by the pause menu).</summary>
     public void RestartRun() => Restart();
 
-    private void Restart()
+    private void Restart(bool? validation = null)
     {
+        if (validation.HasValue)
+        {
+            _validationRun = validation.Value;
+        }
+
         RestartCount++;
         _restartHold = 0;
         _restartLocked = Input.IsActionPressed("restart");

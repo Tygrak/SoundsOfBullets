@@ -645,8 +645,8 @@ public partial class BulletField : Node2D
         else
         {
             // Render fade uses the legacy 60 Hz frame age, so the same bullet fades over
-        // the same real duration at either tick rate.
-        float fade = Math.Clamp(t / (float)Constants.SpawnFadeFrames, 0.0f, 1.0f);
+            // the same real duration at either tick rate.
+            float fade = Math.Clamp(t / (float)Constants.SpawnFadeFrames, 0.0f, 1.0f);
             buf[o + 11] = fade * baseAlpha;
 
             if (fade >= 1f)

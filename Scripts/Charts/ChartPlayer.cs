@@ -121,8 +121,9 @@ public sealed class ChartPlayer
             // How far into this 60 Hz frame the note actually came due. Spawning at
             // the exact fractional age keeps short-sleep patterns smooth instead of
             // alternating 1- and 2-frame emission gaps.
-            double ageFrames = Math.Clamp((due - _chart.Notes[_cursor].Time) * 60.0, 0.0, 8.0);
-            Spawn(_chart.Notes[_cursor], playerPos, ageFrames);
+            ChartNote note = _chart.Notes[_cursor];
+            double ageFrames = Math.Clamp((due - note.Time) * 60.0, 0.0, 8.0);
+            Spawn(note, playerPos, ageFrames);
             _cursor++;
             FiredNotes++;
         }
@@ -189,6 +190,14 @@ public sealed class ChartPlayer
         bullet.Move.AttractionPoint = Cx.Zero;
     }
 
+    private static void ApplyCullMargin(Bullet? bullet, float cullMargin)
+    {
+        if (bullet != null && cullMargin > 0f)
+        {
+            bullet.CullMargin = Math.Max(bullet.CullMargin, cullMargin);
+        }
+    }
+
     private static string ReleaseKey(string block, string group) => block + "\u0001" + group;
 
     private bool IsGroupReleasedAfter(string groupKey, double holdStartClock)
@@ -206,10 +215,17 @@ public sealed class ChartPlayer
         return releaseTime >= holdStartClock - 0.0005 && releaseTime <= _clockNow + 0.0005;
     }
 
+    private static double SpeedAt(ChartNote note, int index)
+    {
+        return note.SpeedVariants != null && index >= 0 && index < note.SpeedVariants.Count
+            ? note.SpeedVariants[index]
+            : note.Speed;
+    }
+
     private void SpawnControlled(ChartNote note, Cx origin, BulletProto proto, Cx playerPos, double ageFrames)
     {
         BulletMotion motion = note.Motion!;
-        int count = Math.Clamp(note.Count, 1, 96);
+        int count = Math.Max(1, note.Count);
         var directions = new List<double>(count);
 
         switch (note.Kind)
@@ -312,10 +328,11 @@ public sealed class ChartPlayer
         for (int bulletIndex = 0; bulletIndex < directions.Count; bulletIndex++)
         {
             double direction = directions[bulletIndex];
+            double speed = SpeedAt(note, bulletIndex);
             BulletMotion bulletMotion = note.MotionVariants != null && bulletIndex < note.MotionVariants.Count
                 ? note.MotionVariants[bulletIndex]
                 : motion;
-            Bullet? bullet = _field.Spawn(proto, origin, MoveParams.Linear(Cx.FromPolar(note.Speed, direction)),
+            Bullet? bullet = _field.Spawn(proto, origin, MoveParams.Linear(Cx.FromPolar(speed, direction)),
                 note.ColorValue, flags: flags, scale: note.Scale);
 
             if (bullet == null)
@@ -323,10 +340,7 @@ public sealed class ChartPlayer
                 continue;
             }
 
-            if (note.CullMargin > 0f)
-            {
-                bullet.CullMargin = Math.Max(bullet.CullMargin, note.CullMargin);
-            }
+            ApplyCullMargin(bullet, note.CullMargin);
 
             BulletField.AdjustSpawnTime(bullet, ageFrames);
             // A motion script can turn the bullet; its heading is no longer fixed.
@@ -336,7 +350,7 @@ public sealed class ChartPlayer
             {
                 Program = bulletMotion,
                 Direction = direction,
-                BaseSpeed = note.Speed,
+                BaseSpeed = speed,
                 SpeedFactor = 1.0,
                 GroupKey = groupKey,
             };
@@ -369,14 +383,15 @@ public sealed class ChartPlayer
             return;
         }
 
-        int count = Math.Clamp(note.Count, 1, 96);
+        int count = Math.Max(1, note.Count);
 
         switch (note.Kind)
         {
             case NoteKind.Ring:
             {
                 Patterns.Ring(_field, origin, count, note.Speed, note.ColorValue, note.Angle, proto, boost: 1.8,
-                    scale: note.Scale, cullMargin: note.CullMargin, spawnAgeFrames: ageFrames);
+                    scale: note.Scale, cullMargin: note.CullMargin, spawnAgeFrames: ageFrames,
+                    speeds: note.SpeedVariants);
                 break;
             }
 
@@ -392,7 +407,8 @@ public sealed class ChartPlayer
                 }
 
                 Patterns.Fan(_field, origin, aim, count, note.Spread, note.Speed, note.ColorValue, proto, boost: 1.6,
-                    scale: note.Scale, cullMargin: note.CullMargin, spawnAgeFrames: ageFrames);
+                    scale: note.Scale, cullMargin: note.CullMargin, spawnAgeFrames: ageFrames,
+                    speeds: note.SpeedVariants);
                 break;
             }
 
@@ -412,26 +428,22 @@ public sealed class ChartPlayer
                 // Lifetime is based on how long it takes to cross the playfield at
                 // this speed: a fixed 240 frames cut slow streams (like calm rain at
                 // 0.9 px/frame) off in mid-air before they reach the bottom.
-                double travelFrames = Math.Ceiling(720.0 / Math.Max(0.2, note.Speed)) + 30.0;
-                int streamTimeout = (int)Math.Clamp(travelFrames, 150.0, 3200.0);
-
                 for (int i = 0; i < count; i++)
                 {
+                    double speed = SpeedAt(note, i);
+                    double travelFrames = Math.Ceiling(720.0 / Math.Max(0.2, speed)) + 30.0;
+                    int streamTimeout = (int)Math.Clamp(travelFrames, 150.0, 3200.0);
                     double angle = baseAngle + _rng.RandfRange(-note.Spread * 0.5f, note.Spread * 0.5f);
                     Bullet? bullet = _field.Spawn(
                         proto,
                         origin,
-                        MoveParams.Linear(Cx.FromPolar(note.Speed, angle)),
+                        MoveParams.Linear(Cx.FromPolar(speed, angle)),
                         note.ColorValue,
                         flags: BulletFlags.NoGraze,
                         timeout: streamTimeout,
                         scale: note.Scale);
 
-                    if (bullet != null && note.CullMargin > 0f)
-                    {
-                        bullet.CullMargin = Math.Max(bullet.CullMargin, note.CullMargin);
-                    }
-
+                    ApplyCullMargin(bullet, note.CullMargin);
                     BulletField.AdjustSpawnTime(bullet, ageFrames);
                 }
 
@@ -445,6 +457,7 @@ public sealed class ChartPlayer
 
                 for (int i = 0; i < count; i++)
                 {
+                    double speed = SpeedAt(note, i);
                     double t = count == 1 ? 0.5 : i / (double)(count - 1);
                     double angle = (aim - origin).Arg + note.AimOffset
                                    - note.Spread * 0.5 + note.Spread * t;
@@ -453,14 +466,15 @@ public sealed class ChartPlayer
                         _field,
                         proto,
                         origin,
-                        MoveParams.Linear(Cx.FromPolar(note.Speed, angle)),
+                        MoveParams.Linear(Cx.FromPolar(speed, angle)),
                         acquire,
-                        speed: note.Speed,
+                        speed: speed,
                         turnRate: note.Turn,
                         homingFrames: (int)note.Life,
                         color: note.ColorValue,
                         scale: note.Scale,
                         timeout: (int)(note.Life * 2.5f));
+                    ApplyCullMargin(steered, note.CullMargin);
                     BulletField.AdjustSpawnTime(steered, ageFrames);
                 }
 
@@ -475,10 +489,11 @@ public sealed class ChartPlayer
                     Bullet? bullet = _field.Spawn(
                         proto,
                         origin,
-                        MoveParams.Linear(Cx.FromPolar(note.Speed, angle)),
+                        MoveParams.Linear(Cx.FromPolar(SpeedAt(note, i), angle)),
                         note.ColorValue,
                         flags: BulletFlags.NoGraze,
                         scale: note.Scale);
+                    ApplyCullMargin(bullet, note.CullMargin);
                     BulletField.AdjustSpawnTime(bullet, ageFrames);
                 }
 
@@ -496,7 +511,7 @@ public sealed class ChartPlayer
             case NoteKind.Splitter:
             {
                 // Each bullet bursts into a small ring after `life` frames (default 45).
-                int pieces = Math.Clamp(note.Count, 2, 16);
+                int pieces = Math.Max(2, note.Count);
                 int burstFrames = (int)Math.Clamp(note.Life > 0f ? note.Life : 45f, 6f, 600f);
                 int pieceTimeout = (int)Math.Clamp(
                     Math.Ceiling(720.0 / Math.Max(0.2, note.Speed * 0.8)) + 30.0, 150.0, 1600.0);
@@ -520,6 +535,7 @@ public sealed class ChartPlayer
                         continue;
                     }
 
+                    ApplyCullMargin(bullet, note.CullMargin);
                     BulletField.AdjustSpawnTime(bullet, ageFrames);
 
                     bullet.Rule = (b, t) =>
@@ -538,11 +554,12 @@ public sealed class ChartPlayer
                         for (int k = 0; k < pieces; k++)
                         {
                             double a = baseAngle + Math.Tau * k / pieces;
-                            _field.Spawn(pieceProto, b.Pos,
+                            Bullet? piece = _field.Spawn(pieceProto, b.Pos,
                                 MoveParams.Linear(Cx.FromPolar(note.Speed * 0.8, a)),
                                 pieceColor,
                                 timeout: pieceTimeout,
                                 scale: pieceScale);
+                            ApplyCullMargin(piece, note.CullMargin);
                         }
                     };
 
@@ -558,7 +575,7 @@ public sealed class ChartPlayer
                 {
                     double spread = count == 1 ? 0 : note.Spread * (i / (double)(count - 1) - 0.5);
                     double angle = note.Angle + spread;
-                    Cx forward = Cx.FromPolar(note.Speed, angle);
+                    Cx forward = Cx.FromPolar(SpeedAt(note, i), angle);
                     Cx sideways = forward * Cx.Imaginary;
 
                     Bullet? bullet = _field.Spawn(proto, origin, MoveParams.Linear(forward), note.ColorValue,
@@ -570,6 +587,7 @@ public sealed class ChartPlayer
                     }
 
                     BulletField.AdjustSpawnTime(bullet, ageFrames);
+                    ApplyCullMargin(bullet, note.CullMargin);
 
                     double phase = _rng.Randf() * Math.Tau;
                     double wobble = 0.55 + note.Curve * 40.0;
@@ -591,7 +609,7 @@ public sealed class ChartPlayer
                 {
                     double spread = count == 1 ? 0 : note.Spread * (i / (double)(count - 1) - 0.5);
                     double angle = note.Angle + spread;
-                    Cx velocity = Cx.FromPolar(note.Speed, angle);
+                    Cx velocity = Cx.FromPolar(SpeedAt(note, i), angle);
 
                     Bullet? bullet = _field.Spawn(proto, origin, MoveParams.Linear(velocity), note.ColorValue,
                         flags: BulletFlags.NoGraze, scale: note.Scale);
@@ -602,38 +620,73 @@ public sealed class ChartPlayer
                     }
 
                     BulletField.AdjustSpawnTime(bullet, ageFrames);
+                    ApplyCullMargin(bullet, note.CullMargin);
 
                     // Reflect off the playfield walls; Taisei has no bouncing bullet,
                     // so this is original, but it is worth having for variety.
-                    // bounce=sides only reflects left/right walls (bullets leave
-                    // through top/bottom); bounce=no_bottom also reflects the top.
-                    bool bounceVertical = !string.Equals(note.Bounce, "sides", StringComparison.OrdinalIgnoreCase);
-                    bool bounceBottom = !string.Equals(note.Bounce, "no_bottom", StringComparison.OrdinalIgnoreCase)
-                                        && bounceVertical;
+                    // sides = left+right only; left/right = just that single wall;
+                    // no_bottom also reflects the top but never the bottom.
+                    string bounceMode = note.Bounce.ToLowerInvariant();
+                    bool bounceLeft = bounceMode is "all" or "sides" or "left" or "no_bottom";
+                    bool bounceRight = bounceMode is "all" or "sides" or "right" or "no_bottom";
+                    bool bounceTop = bounceMode is "all" or "no_bottom";
+                    bool bounceBottom = bounceMode == "all";
+                    int bouncesLeft = note.Bounces;
                     // Bounces change the velocity direction, so the sprite angle must follow it.
                     bullet.StaticAngle = false;
 
                     bullet.Rule = (b2, _) =>
                     {
+                        if (bouncesLeft == 0)
+                        {
+                            return;
+                        }
+
                         Cx v = b2.Move.Velocity;
                         double margin = b2.CullMargin;
+                        bool changed = false;
 
-                        if (b2.Pos.X < margin && v.X < 0 || b2.Pos.X > Constants.ViewportW - margin && v.X > 0)
+                        if ((bounceLeft && b2.Pos.X < margin && v.X < 0)
+                            || (bounceRight && b2.Pos.X > Constants.ViewportW - margin && v.X > 0))
                         {
                             v = new Cx(-v.X, v.Y);
+                            changed = true;
+
+                            if (bouncesLeft > 0)
+                            {
+                                bouncesLeft--;
+                            }
                         }
 
-                        if (bounceVertical && b2.Pos.Y < margin && v.Y < 0)
+                        if (bouncesLeft != 0)
                         {
-                            v = new Cx(v.X, -v.Y);
+                            if (bounceTop && b2.Pos.Y < margin && v.Y < 0)
+                            {
+                                v = new Cx(v.X, -v.Y);
+                                changed = true;
+
+                                if (bouncesLeft > 0)
+                                {
+                                    bouncesLeft--;
+                                }
+                            }
+
+                            if (bouncesLeft != 0 && bounceBottom && b2.Pos.Y > Constants.ViewportH - margin && v.Y > 0)
+                            {
+                                v = new Cx(v.X, -v.Y);
+                                changed = true;
+
+                                if (bouncesLeft > 0)
+                                {
+                                    bouncesLeft--;
+                                }
+                            }
                         }
 
-                        if (bounceBottom && b2.Pos.Y > Constants.ViewportH - margin && v.Y > 0)
+                        if (changed)
                         {
-                            v = new Cx(v.X, -v.Y);
+                            b2.Move.Velocity = v;
                         }
-
-                        b2.Move.Velocity = v;
                     };
 
                     bullet.Timeout = note.Life > 0 ? note.Life : 300;
@@ -648,7 +701,7 @@ public sealed class ChartPlayer
                 {
                     double angle = note.Angle + _rng.RandfRange(-note.Spread * 0.5f, note.Spread * 0.5f);
                     Bullet? bullet = _field.Spawn(proto, origin,
-                        MoveParams.Linear(Cx.FromPolar(note.Speed, angle)), note.ColorValue, scale: note.Scale);
+                        MoveParams.Linear(Cx.FromPolar(SpeedAt(note, i), angle)), note.ColorValue, scale: note.Scale);
 
                     if (bullet == null)
                     {
@@ -656,6 +709,7 @@ public sealed class ChartPlayer
                     }
 
                     BulletField.AdjustSpawnTime(bullet, ageFrames);
+                    ApplyCullMargin(bullet, note.CullMargin);
 
                     // growth= is scale gained per second (converted to legacy 60 Hz
                     // frames here). Without growth=, keep the historical default or

@@ -303,7 +303,13 @@ public static partial class ChartScript
                     bullet.Motion = note.MotionVariants[i];
                 }
 
+                if (note.SpeedVariants != null && i < note.SpeedVariants.Count)
+                {
+                    bullet.Speed = note.SpeedVariants[i];
+                }
+
                 bullet.MotionVariants = null;
+                bullet.SpeedVariants = null;
                 chart.Notes.Add(bullet);
             }
 

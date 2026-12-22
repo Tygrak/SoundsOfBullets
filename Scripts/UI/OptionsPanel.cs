@@ -21,7 +21,7 @@ public partial class OptionsPanel : Control
     private Label _masterValue = null!;
     private Label _musicValue = null!;
     private Label _sfxValue = null!;
-    private Label _hint = null!;
+    private Label? _hint;
 
     private readonly Dictionary<string, Button> _bindButtons = new(StringComparer.OrdinalIgnoreCase);
 
@@ -38,7 +38,7 @@ public partial class OptionsPanel : Control
         _masterValue = GetNode<Label>("MasterValue");
         _musicValue = GetNode<Label>("MusicValue");
         _sfxValue = GetNode<Label>("SfxValue");
-        _hint = GetNode<Label>("Hint");
+        _hint = GetNodeOrNull<Label>("Hint");
 
         foreach ((string action, _) in GameSettings.Bindings)
         {
@@ -89,14 +89,23 @@ public partial class OptionsPanel : Control
     private void BeginCapture(string action)
     {
         _awaiting = action;
-        _hint.Text = "press a key for " + ActionName(action) + "   (ESC cancels)";
+
+        if (_hint != null)
+        {
+            _hint.Text = "press a key for " + ActionName(action) + "   (ESC cancels)";
+        }
+
         Refresh();
     }
 
     private void EndCapture(bool applied)
     {
         _awaiting = null;
-        _hint.Text = applied ? "binding saved" : "binding cancelled";
+
+        if (_hint != null)
+        {
+            _hint.Text = applied ? "binding saved" : "binding cancelled";
+        }
     }
 
     public override void _Input(InputEvent @event)

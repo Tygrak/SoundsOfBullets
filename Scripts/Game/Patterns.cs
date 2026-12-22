@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 using SoundOfBullets.Core;
 
@@ -20,14 +21,15 @@ public static class Patterns
 {
     public static void Ring(BulletField field, Cx pos, int count, double speed, Color color,
         double phase = 0.0, BulletProto? proto = null, double boost = 2.0, double scale = 1.0,
-        double cullMargin = 0.0, double spawnAgeFrames = 1.0)
+        double cullMargin = 0.0, double spawnAgeFrames = 1.0, IReadOnlyList<float>? speeds = null)
     {
         proto ??= BulletProto.Ball;
 
         for (int i = 0; i < count; i++)
         {
+            double shotSpeed = speeds != null && i < speeds.Count ? speeds[i] : speed;
             double angle = phase + Math.Tau * i / count;
-            Bullet? bullet = field.Spawn(proto, pos, MoveParams.AsymptoticSimple(Cx.FromPolar(speed, angle), boost),
+            Bullet? bullet = field.Spawn(proto, pos, MoveParams.AsymptoticSimple(Cx.FromPolar(shotSpeed, angle), boost),
                 color, scale: scale);
 
             if (bullet != null && cullMargin > 0)
@@ -44,16 +46,17 @@ public static class Patterns
 
     public static void Fan(BulletField field, Cx pos, Cx target, int count, double spread, double speed,
         Color color, BulletProto? proto = null, double boost = 2.0, double scale = 1.0,
-        double cullMargin = 0.0, double spawnAgeFrames = 1.0)
+        double cullMargin = 0.0, double spawnAgeFrames = 1.0, IReadOnlyList<float>? speeds = null)
     {
         proto ??= BulletProto.Rice;
         double baseAngle = (target - pos).Arg;
 
         for (int i = 0; i < count; i++)
         {
+            double shotSpeed = speeds != null && i < speeds.Count ? speeds[i] : speed;
             double t = count == 1 ? 0.5 : i / (double)(count - 1);
             double angle = baseAngle - spread * 0.5 + spread * t;
-            Bullet? bullet = field.Spawn(proto, pos, MoveParams.AsymptoticSimple(Cx.FromPolar(speed, angle), boost),
+            Bullet? bullet = field.Spawn(proto, pos, MoveParams.AsymptoticSimple(Cx.FromPolar(shotSpeed, angle), boost),
                 color, scale: scale);
 
             if (bullet != null && cullMargin > 0)

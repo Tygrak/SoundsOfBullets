@@ -9,10 +9,6 @@ border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.2, 0.34, 0.47, 0.85)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_tile"]
 bg_color = Color(0.075, 0.09, 0.145, 0.95)
@@ -21,10 +17,6 @@ border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.17, 0.26, 0.38, 0.8)
-corner_radius_top_left = 8
-corner_radius_top_right = 8
-corner_radius_bottom_right = 8
-corner_radius_bottom_left = 8
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_badge"]
 bg_color = Color(0.09, 0.23, 0.27, 0.9)
@@ -33,10 +25,6 @@ border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.35, 0.85, 0.8, 0.65)
-corner_radius_top_left = 13
-corner_radius_top_right = 13
-corner_radius_bottom_right = 13
-corner_radius_bottom_left = 13
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_normal"]
 bg_color = Color(0.1, 0.14, 0.22, 0.98)
@@ -45,10 +33,6 @@ border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.3, 0.46, 0.62, 0.65)
-corner_radius_top_left = 7
-corner_radius_top_right = 7
-corner_radius_bottom_right = 7
-corner_radius_bottom_left = 7
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_hover"]
 bg_color = Color(0.14, 0.24, 0.33, 1)
@@ -57,10 +41,6 @@ border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.42, 0.85, 0.85, 0.85)
-corner_radius_top_left = 7
-corner_radius_top_right = 7
-corner_radius_bottom_right = 7
-corner_radius_bottom_left = 7
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_pressed"]
 bg_color = Color(0.18, 0.34, 0.4, 1)
@@ -69,10 +49,6 @@ border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.45, 0.95, 0.9, 0.95)
-corner_radius_top_left = 7
-corner_radius_top_right = 7
-corner_radius_bottom_right = 7
-corner_radius_bottom_left = 7
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_focus"]
 bg_color = Color(0, 0, 0, 0)
@@ -81,10 +57,6 @@ border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
 border_color = Color(0.45, 0.95, 0.9, 0.9)
-corner_radius_top_left = 7
-corner_radius_top_right = 7
-corner_radius_bottom_right = 7
-corner_radius_bottom_left = 7
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_disabled"]
 bg_color = Color(0.07, 0.08, 0.12, 0.7)
@@ -93,10 +65,6 @@ border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.18, 0.22, 0.3, 0.6)
-corner_radius_top_left = 7
-corner_radius_top_right = 7
-corner_radius_bottom_right = 7
-corner_radius_bottom_left = 7
 
 [node name="Result" type="Control"]
 layout_mode = 3
@@ -289,7 +257,7 @@ offset_bottom = 280.0
 mouse_filter = 2
 theme_override_colors/font_color = Color(0.72, 0.78, 0.9, 1)
 theme_override_font_sizes/font_size = 12
-text = "Kills / breaks"
+text = "Breaks"
 
 [node name="BonusValue" type="Label" parent="Card"]
 layout_mode = 0
@@ -415,7 +383,7 @@ theme_override_colors/font_color = Color(0.55, 0.62, 0.75, 1)
 theme_override_font_sizes/font_size = 9
 text = "RUN STATS"
 
-[node name="TileBreaks" type="Panel" parent="Card"]
+[node name="TileHits" type="Panel" parent="Card"]
 layout_mode = 0
 offset_left = 396.0
 offset_top = 218.0
@@ -424,7 +392,7 @@ offset_bottom = 284.0
 mouse_filter = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_tile")
 
-[node name="Value" type="Label" parent="Card/TileBreaks"]
+[node name="Value" type="Label" parent="Card/TileHits"]
 layout_mode = 0
 offset_top = 10.0
 offset_right = 86.0
@@ -435,7 +403,7 @@ theme_override_font_sizes/font_size = 20
 text = "0"
 horizontal_alignment = 1
 
-[node name="Caption" type="Label" parent="Card/TileBreaks"]
+[node name="Caption" type="Label" parent="Card/TileHits"]
 layout_mode = 0
 offset_top = 42.0
 offset_right = 86.0
@@ -443,7 +411,7 @@ offset_bottom = 58.0
 mouse_filter = 2
 theme_override_colors/font_color = Color(0.55, 0.62, 0.75, 1)
 theme_override_font_sizes/font_size = 8
-text = "BREAKS"
+text = "HITS TAKEN"
 horizontal_alignment = 1
 
 [node name="TileDps" type="Panel" parent="Card"]

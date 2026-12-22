@@ -189,3 +189,186 @@ snare:
 hat:
   shot(boss, a + 90, speed=3.2, sprite=plainball, color={color2})
 end
+
+pattern cirno_icicle_curtain_hail
+colors:#9ad7ff,#d8f4ff,#8be9fd,#ff7fd2
+family:cirno_icicle_curtain
+tags:common,variation,motion,rain,bouncer,drums
+desc:"Icicle curtain variation: heavier crystal hail with weaving bouncer diamonds and kick/snare/hat sparkles."
+start:
+  a = 0
+  d = 0
+default:
+  for (i = 0; i < 8; i++) {
+    shot(boss, rand(5, 25), x=(0.1 + rand(0.1, 1.8)), y=0.0, speed=rand(2.2, 3.9), scale=1.3, sprite=crystal, cull_margin=800, color={color1}, motion=motion(move(rand(0.25, 0.5)), speed(0.5, 0.35), speed(1.4, 0.35), move()))
+  }
+  sleep 0.15
+default3:
+  shot(boss, 0, form=ring, count=16, speed=1.7, sprite=flea, color={color3}, motion=motion(move(0.35), speed(0.3, 0.7), speed(1.6, 0.3), move()))
+  sleep 1.9
+kick:
+  shot(boss, d, form=ring, count=5, speed=2.0, sprite=crystal, color={color1})
+  d+=17
+snare:
+  shot(boss, d, x=rand(0.15, 0.85), y=0.03, form=fan, count=4, spread=35, speed=2.4, sprite=crystal, color={color2})
+  d+=5
+hat:
+  shot(boss, d, x=rand(0.0, 1.0), y=0.01, speed=rand(2.0, 3.2), sprite=flea, color={color3})
+  d+=3
+end
+
+pattern cirno_icicle_curtain_mirror_right
+colors:#9ad7ff,#d8f4ff,#8be9fd,#ff7fd2
+family:cirno_icicle_curtain
+tags:common,variation,motion,rain,bouncer,drums
+desc:"Icicle curtain variation: sweeping curved icicle sheets from the top with mirrored bouncer diamonds and kick/snare/hat accents."
+start:
+  a = 0
+  c = 0
+  d = 0
+default2:
+  tilt = 32
+  shot(boss, 250 + tilt+rand(-10, 50), form=bouncer, count=1, speed=2.2, sprite=diamond, color={color2}, life=900, bounce=right, cull_margin=20)
+  a += 1
+  sleep 0.05
+default3:
+  shot(boss, c, form=ring, count=14, speed=1.6, sprite=wave, color={color4}, motion=motion(move(0.4), speed(0.35, 0.6), speed(1.5, 0.35), move()))
+  c+=13.7
+  sleep 0.9
+kick:
+  for (i = 0; i < 3; i++) {
+    shot(boss, 250 + tilt+rand(-10, 50), form=bouncer, count=1, speed=1.9, sprite=diamond, color={color1}, life=900, bounce=right, cull_margin=20)
+  }
+snare:
+  for (i = 0; i < 2; i++) {
+    shot(boss, 250 + tilt+rand(-10, 50), form=bouncer, count=1, speed=1.8, sprite=diamond, color={color3}, life=900, bounce=right, cull_margin=20)
+  }
+hat:
+  for (i = 0; i < 1; i++) {
+    shot(boss, 250 + tilt+rand(-10, 50), form=bouncer, count=1, speed=1.6, sprite=diamond, color={color4}, life=900, bounce=right, cull_margin=20)
+  }
+end
+
+pattern cirno_icicle_curtain_mirror_left
+colors:#9ad7ff,#d8f4ff,#8be9fd,#ff7fd2
+family:cirno_icicle_curtain
+tags:common,variation,motion,rain,bouncer,drums
+desc:"Icicle curtain variation: sweeping curved icicle sheets from the top with mirrored bouncer diamonds and kick/snare/hat accents."
+start:
+  a = 0
+  c = 0
+  d = 0
+default2:
+  tilt = 32
+  shot(boss, 40 + tilt+rand(10, -50), form=bouncer, count=1, speed=2.2, sprite=diamond, color={color2}, life=900, bounce=left, cull_margin=20)
+  a += 1
+  sleep 0.05
+default3:
+  shot(boss, c, form=ring, count=14, speed=1.6, sprite=wave, color={color4}, motion=motion(move(0.4), speed(0.35, 0.6), speed(1.5, 0.35), move()))
+  c+=13.7
+  sleep 0.9
+kick:
+  for (i = 0; i < 3; i++) {
+    shot(boss, 40 + tilt+rand(10, 30), form=bouncer, count=1, speed=1.9, sprite=diamond, color={color1}, life=900, bounce=left, cull_margin=20)
+  }
+snare:
+  for (i = 0; i < 2; i++) {
+    shot(boss, 40 + tilt+rand(10, 30), form=bouncer, count=1, speed=1.8, sprite=diamond, color={color3}, life=900, bounce=left, cull_margin=20)
+  }
+hat:
+  for (i = 0; i < 1; i++) {
+    shot(boss, 40 + tilt+rand(10, 40), form=bouncer, count=1, speed=1.6, sprite=diamond, color={color4}, life=900, bounce=left, cull_margin=20)
+  }
+end
+
+pattern scarlet_shoot_embers
+colors:#ff3c3c,#ffb86c,#ffe04a,#ff7fd2
+family:scarlet_shoot
+tags:common,variation,aimed,motion,rings,curve,drums
+desc:"Scarlet Shoot variation: twin heavy orbs chase the player while a rotating ring of curved fire embers burns outward, with kick/snare/hat accents."
+start:
+  a = 0
+  b = 0
+  c = 0
+default:
+  for (j = 0; j < 8; j++) {
+    shot(boss, b, form=ring, count=8, speed=2.0, scale=2.2, sprite=fire, color={color3}, motion=motion(move(0.25), speed(0.25, rand(0.4, 0.5)), move()))
+    b += 17
+    sleep 0.04
+  }
+  sleep 0.76
+default2:
+  shot(boss, a, form=ring, count=16, speed=2.0, scale=3.3, sprite=fire, color={color3}, motion=motion(move(0.25), speed(0.35, 0.7), speed(1.5, 0.3), move()))
+  a += 13
+  sleep 0.36
+default3:
+  for (j = 0; j < 4; j++) {
+    shot(boss, c + j * 90, speed=rand(1.3, 1.5), scale=2.5, sprite=plainball, color={color4}, motion=motion(move(0.12), speed(0.5, 0.55), speed(1.6, 0.25), move()))
+  }
+  c += 37.17
+  sleep 0.2
+end
+
+pattern scarlet_shoot_halo
+colors:#ff3c3c,#ffb86c,#ffe04a,#ff7fd2
+family:scarlet_shoot
+tags:common,variation,aimed,motion,rings,curve,drums
+desc:"Scarlet Shoot variation: pulsing crimson rings from the boss with alternating aimed fire fans and orbiting wisps, plus kick/snare/hat accents."
+start:
+  a = 0
+default:
+  for (i = 0; i < 2; i++) {
+    shot_aimed(boss, player, offset=(i - 0.5) * 22, count=2, spread=14, speed=rand(2.1,2.25), sprite=bigball, color={color1}, motion=motion(move(0.28), speed(0.5, 0.75), move()))
+    sleep 0.22
+  }
+  sleep 0.55
+default2:
+  shot(boss, a, form=ring, count=14, speed=2.1, sprite=ball, color={color2}, motion=motion(move(0.25), speed(0.35, 0.65), speed(1.5, 0.3), move()))
+  shot(boss, a + 180, form=ring, count=8, speed=1.8, sprite=rice, color={color3})
+  a += 11.25
+  sleep 0.48
+default3:
+  for (j = 0; j < 4; j++) {
+    shot(boss, a * 2 + j * 72, speed=rand(1.1, 1.4), scale=3.8, sprite=fire, color={color3}, motion=motion(move(0.12), speed(0.55, 0.5), speed(1.55, 0.25), move()))
+  }
+  sleep 0.46
+kick:
+  shot_aimed(boss, player, count=3, spread=26, speed=2.5, sprite=rice, color={color4})
+snare:
+  shot(boss, a + 90, form=ring, scale=1.8, count=4, speed=2.0, sprite=fire, color={color1})
+hat:
+  shot(boss, a + 210, form=fan, count=1, spread=8, speed=3.0, sprite=plainball, color={color2})
+end
+
+pattern scarlet_shoot_comet
+colors:#ff3c3c,#ffb86c,#ffe04a,#ff7fd2
+family:scarlet_shoot
+tags:common,variation,aimed,motion,rings,curve,drums
+desc:"Scarlet Shoot variation: sweeping pairs of curved fire comets spiral out from the boss with rotating rings and aimed heavy orbs, plus drum accents."
+start:
+  a = 0
+  b = 0
+default:
+  for (i = 0; i < 4; i++) {
+    shot_aimed(boss, player, offset=(i - 1.5) * 40, speed=rand(1.8,2.05), sprite=bigball, color={color1}, motion=motion(move(0.25), speed(0.45, 0.8), move()))
+    sleep 0.10
+  }
+  sleep 0.45
+default2:
+  shot(boss, a, speed=2.2, sprite=fire, scale=1.75, color={color2}, motion=motion(move(0.18), curve(65, 1.0, 0.85), move()))
+  shot(boss, a + 180, speed=2.2, sprite=fire, scale=1.75, color={color3}, motion=motion(move(0.18), curve(-65, 1.0, 0.85), move()))
+  shot(boss, a + 90, speed=2.2, sprite=fire, scale=1.75, color={color2}, motion=motion(move(0.18), curve(65, 1.0, 0.85), move()))
+  shot(boss, a + 270, speed=2.2, sprite=fire, scale=1.75, color={color3}, motion=motion(move(0.18), curve(-65, 1.0, 0.85), move()))
+  a += 11
+  sleep 0.08
+default3:
+  shot(boss, b, form=ring, count=12, speed=2.0, sprite=ball, color={color3}, motion=motion(move(0.25), speed(0.35, 0.7), speed(1.5, 0.3), move()))
+  b += 15+sin(time/12)*2
+  sleep 0.31
+kick:
+  shot(boss, a, form=ring, count=4, scale=1.5, speed=2.2, sprite=fire, color={color4})
+snare:
+  shot_aimed(boss, player, count=20, spread=120, speed=2.6, sprite=rice, color={color2})
+hat:
+  shot(boss, a + 60, speed=3.0, sprite=plainball, color={color3})
+end

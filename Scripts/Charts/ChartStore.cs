@@ -213,6 +213,31 @@ public static class ChartStore
         return path;
     }
 
+    /// <summary>
+    /// Updates just the <c>author_score</c> header in an existing chart file,
+    /// preserving the rest of the text. Returns false if the file is missing.
+    /// </summary>
+    public static bool SetAuthorScore(string path, int score)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(path) || !File.Exists(path))
+            {
+                return false;
+            }
+
+            string text = File.ReadAllText(path);
+            File.WriteAllText(path, ChartText.SetAuthorScore(text, score));
+            GD.Print($"ChartStore: saved author score {score} to {path}");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            GD.PrintErr($"ChartStore: cannot save author score to {path}: {ex.Message}");
+            return false;
+        }
+    }
+
     private static string Sanitise(string name)
     {
         var chars = new char[name.Length];
