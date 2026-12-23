@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using Godot;
 using SoundOfBullets.Core;
@@ -26,19 +26,66 @@ public partial class PlayerController : Node2D
     /// <summary>Set by the SOB_AUTOFIRE=1 environment variable; used for automated captures.</summary>
     private bool _autoFire;
 
-    /// <summary>Set by SOB_BOT=1: an automated dodger drives this player (test mode).</summary>
-    private readonly bool _bot = DebugFlags.BotMode;
+    /// <summary>Set by SOB_BOT=1 or the menu's dev-only Autoplay Bot: an automated dodger drives this player.</summary>
+    private bool _bot = DebugFlags.BotMode;
+    private bool _menuAutoplay;
 
-    private Cx _botStep;
-    private bool _botHasStep;
-    private Cx _botCached;
-    private int _botCooldown;
+    /// <summary>Bot modes bomb when the planner finds no safe path at all.</summary>
+    private bool _autoplayBombs = true;
+
+    private static readonly StringName FocusAction = new("focus");
+    private static readonly StringName MoveLeftAction = new("move_left");
+    private static readonly StringName MoveRightAction = new("move_right");
+    private static readonly StringName MoveUpAction = new("move_up");
+    private static readonly StringName MoveDownAction = new("move_down");
+    private static readonly StringName ShootAction = new("shoot");
+    private static readonly StringName BombAction = new("bomb");
+
+    // Bot planning works on 60 Hz legacy frames (the units bullets use) and only
+    // re-plans every few frames, holding its chosen input direction in between.
+    // That is both far cheaper than re-planning every 120 Hz physics tick and much
+    // closer to how a person holds a direction between small adjustments.
+    private const int BotDecisionLegacyFrames = 10;
+    private const int BotCasualDecisionLegacyFrames = 30;
+    private const int BotMinHoldLegacyFrames = 15;
+    private const int BotHorizonFrames = 22;
+    private const int BotSamples = 12;
+    private const double BotSafetyMargin = 8.0;
+    private const double BotClearanceCap = 90.0;
+    private const double BotComfortClearance = 24.0;
+
+    // Calm lower-middle home zone the bot drifts back to when safe. The actual
+    // movement bounds live in BotArena (inset rectangle with rounded corners).
+    private const double BotZoneMinX = 170.0;
+    private const double BotZoneMaxX = 310.0;
+    private const double BotZoneMinY = 415.0;
+    private const double BotZoneMaxY = 485.0;
+    private const double BotCornerMarginX = 96.0;
+    private const double BotCornerMarginY = 96.0;
+    private const double BotCornerPenalty = 24.0;
+    private const double BotDiag = 0.7071067811865476;
+
+    // Exactly the directions a keyboard can produce (cardinals + diagonals),
+    // then stand still, rather than arbitrary 16-way angles.
+    private static readonly Cx[] BotDirections =
+    {
+        new(-1, 0), new(1, 0), new(0, -1), new(0, 1),
+        new(-BotDiag, -BotDiag), new(BotDiag, -BotDiag),
+        new(-BotDiag, BotDiag), new(BotDiag, BotDiag),
+        Cx.Zero,
+    };
+
+    private Cx _botDir;
+    private Cx _botLastMoveDir;
+    private int _botMoveAgeTicks;
+    private int _botDecisionTimer;
+    private bool _botHasDecision;
 
     /// <summary>How much room the bot's chosen direction had, in pixels (test metric).</summary>
     public double BotBestClearance { get; private set; }
 
     /// <summary>True when no direction gave the bot a gap on the last decision.</summary>
-    public bool BotBoxed => _bot && _botHasStep && BotBestClearance < 5.0;
+    public bool BotBoxed => _bot && _botHasDecision && BotBestClearance < 5.0;
 
     public Cx Pos;
     public Cx Velocity;
@@ -89,6 +136,38 @@ public partial class PlayerController : Node2D
     /// </summary>
     public bool Frozen { get; set; }
 
+    /// <summary>
+    /// Development-only autoplay from the main menu: the dodge bot drives movement
+    /// and holds the shot button so it plays the chart on its own.
+    /// </summary>
+    public void EnableAutoplay()
+    {
+        _bot = true;
+        _autoFire = true;
+        _autoplayBombs = true;
+        _menuAutoplay = true;
+    }
+
+    /// <summary>Turns off the menu autoplay bot (e.g. before a manual validation run).</summary>
+    public void DisableMenuAutoplay()
+    {
+        if (!_menuAutoplay)
+        {
+            return;
+        }
+
+        _menuAutoplay = false;
+        _bot = DebugFlags.BotMode;
+        _autoFire = DebugFlags.AutoFire;
+        _autoplayBombs = false;
+        _botDir = Cx.Zero;
+        _botLastMoveDir = Cx.Zero;
+        _botMoveAgeTicks = 0;
+        _botDecisionTimer = 0;
+        _botHasDecision = false;
+        BotBestClearance = 999.0;
+    }
+
     public override void _Ready()
     {
         // Sprite2D below the node so the focus ring (drawn in _Draw) stays visible.
@@ -124,6 +203,13 @@ public partial class PlayerController : Node2D
         Position = Pos;
         Velocity = Cx.Zero;
         Visible = true;
+
+        _botDir = Cx.Zero;
+        _botLastMoveDir = Cx.Zero;
+        _botMoveAgeTicks = 0;
+        _botDecisionTimer = 0;
+        _botHasDecision = false;
+        BotBestClearance = 999.0;
     }
 
     /// <summary>
@@ -148,25 +234,43 @@ public partial class PlayerController : Node2D
             return;
         }
 
-        IsFocused = DebugFlags.AutoFocus || Input.IsActionPressed("focus");
-
-        double dx = 0.0;
-        double dy = 0.0;
-
-        if (Input.IsActionPressed("move_left")) dx -= 1.0;
-        if (Input.IsActionPressed("move_right")) dx += 1.0;
-        if (Input.IsActionPressed("move_up")) dy -= 1.0;
-        if (Input.IsActionPressed("move_down")) dy += 1.0;
-
-        Cx direction = new(dx, dy);
-        if (direction.Abs > 0)
-        {
-            direction /= direction.Abs;
-        }
+        Cx direction;
 
         if (_bot && Bullets != null)
         {
             direction = BotDirection();
+            // Autoplay stays in focus mode: slower, precise movement and homing shots.
+            IsFocused = true;
+
+            if (_autoplayBombs && IsVulnerable && Bombs > 0)
+            {
+                Cx arenaMin = new(BotArena.MinX, BotArena.MinY);
+                Cx arenaMax = new(BotArena.MaxX, BotArena.MaxY);
+
+                if (Bullets.BotWouldHitNextTick(Pos, direction * Constants.PlayerFocusSpeed,
+                        arenaMin, arenaMax))
+                {
+                    TryBomb();
+                }
+            }
+        }
+        else
+        {
+            IsFocused = DebugFlags.AutoFocus || Input.IsActionPressed(FocusAction);
+
+            double dx = 0.0;
+            double dy = 0.0;
+
+            if (Input.IsActionPressed(MoveLeftAction)) dx -= 1.0;
+            if (Input.IsActionPressed(MoveRightAction)) dx += 1.0;
+            if (Input.IsActionPressed(MoveUpAction)) dy -= 1.0;
+            if (Input.IsActionPressed(MoveDownAction)) dy += 1.0;
+
+            direction = new Cx(dx, dy);
+            if (direction.Abs > 0)
+            {
+                direction /= direction.Abs;
+            }
         }
 
         if (!direction.IsZero)
@@ -176,9 +280,17 @@ public partial class PlayerController : Node2D
             // fractional step (Sim.TickScale) of that frame.
             Cx delta = direction * (speed * Sim.TickScale);
 
-            Cx ofs = new(Constants.PlayerBorderDist, Constants.PlayerBorderDist);
-            Cx max = new(Constants.ViewportW - Constants.PlayerBorderDist, Constants.ViewportH - Constants.PlayerBorderDist);
-            Pos = Cx.Clamp(oldPos + delta, ofs, max);
+            if (_bot)
+            {
+                Pos = BotArena.Clamp(oldPos + delta);
+            }
+            else
+            {
+                Cx ofs = new(Constants.PlayerBorderDist, Constants.PlayerBorderDist);
+                Cx max = new(Constants.ViewportW - Constants.PlayerBorderDist,
+                    Constants.ViewportH - Constants.PlayerBorderDist);
+                Pos = Cx.Clamp(oldPos + delta, ofs, max);
+            }
         }
 
         Velocity = Pos - oldPos;
@@ -188,7 +300,7 @@ public partial class PlayerController : Node2D
         UpdateShooting();
         UpdateFocusVisuals();
 
-        if (Input.IsActionJustPressed("bomb"))
+        if (Input.IsActionJustPressed(BombAction))
         {
             TryBomb();
         }
@@ -206,65 +318,197 @@ public partial class PlayerController : Node2D
         }
     }
 
+    private static bool SameDirection(Cx a, Cx b) => a.X * b.X + a.Y * b.Y > 0.99;
+
     /// <summary>
-    /// Greedy one-step dodger used by <c>SOB_BOT=1</c>. It tries 16 directions plus
-    /// standing still, extrapolates the next half second of bullets along each, and
-    /// takes the direction with the most room. Small bonuses keep it near the lower
-    /// middle and stop it flip-flopping, so runs stay comparable.
+    /// Human-ish dodging planner used by <c>SOB_BOT=1</c> and the menu autoplay bot.
+    /// It always plays focused, plans in short chunks, can only choose keyboard
+    /// directions, accounts for bullet hitboxes and a safety margin, and enforces a
+    /// minimum hold time before switching to another movement direction: a tap or
+    /// a held direction, never a new angle every few frames.
     /// </summary>
     private Cx BotDirection()
     {
-        bool casual = DebugFlags.BotLevel >= 2;
+        _botMoveAgeTicks++;
 
-        if (casual && _botCooldown > 0)
+        if (_botDecisionTimer > 0)
         {
-            _botCooldown--;
-            return _botCached;
+            _botDecisionTimer--;
+            return _botDir;
         }
 
-        const int directions = 16;
-        int horizon = casual ? 14 : 30;
-        double speed = casual ? Constants.PlayerFocusSpeed : Constants.PlayerSpeed;
-        const double border = Constants.PlayerBorderDist;
-        var min = new Cx(border, border);
-        var max = new Cx(Constants.ViewportW - border, Constants.ViewportH - border);
+        bool casual = DebugFlags.BotLevel >= 2;
+        int decisionFrames = casual ? BotCasualDecisionLegacyFrames : BotDecisionLegacyFrames;
 
-        double bestScore = double.MinValue;
-        Cx best = Cx.Zero;
+        var min = new Cx(BotArena.MinX, BotArena.MinY);
+        var max = new Cx(BotArena.MaxX, BotArena.MaxY);
 
-        for (int i = 0; i <= directions; i++)
+        Bullets!.PrepareBotField(Pos, min, max, BotHorizonFrames, BotSamples,
+            BotSafetyMargin, Constants.PlayerFocusSpeed);
+
+        EvaluateBotPlan(min, max, Constants.PlayerFocusSpeed,
+            out _, out double chosenClearance, out Cx chosenDir);
+
+        // Hold a movement direction for a human reaction interval before switching
+        // to another movement direction. Stopping is always allowed (and safe when
+        // the planner wants to wait), but this prevents four-way twitching. While
+        // the current direction is no longer comfortable, let the planner escape
+        // immediately instead of holding on into danger.
+        bool currentMoving = _botDir.Abs2 > 1e-8;
+        bool wantsNewDirection = chosenDir.Abs2 > 1e-8
+                                 && _botHasDecision
+                                 && _botLastMoveDir.Abs2 > 1e-8
+                                 && !SameDirection(chosenDir, _botLastMoveDir);
+
+        if (wantsNewDirection
+            && chosenDir.Abs2 > 1e-8
+            && _botMoveAgeTicks < Sim.ToTicks(BotMinHoldLegacyFrames))
         {
-            Cx step = i == directions ? Cx.Zero : Cx.FromPolar(speed, Math.Tau * i / directions);
+            bool emergency = false;
+            double currentClearance = BotComfortClearance;
 
-            Cx next = Cx.Clamp(Pos + step, min, max);
-            Cx actual = next - Pos;
-            double score = Bullets!.PathClearance(Pos, actual, horizon);
-
-            // Prefer the lower middle: corners are traps in a dense chart.
-            Cx end = Cx.Clamp(Pos + actual * horizon, min, max);
-            score -= Math.Abs(end.X - Constants.ViewportW * 0.5) * 0.04;
-            score -= Math.Max(0.0, end.Y - (Constants.ViewportH - 110)) * 0.05;
-
-            // Hysteresis, measured in the same units as clearance.
-            if (_botHasStep)
+            if (currentMoving)
             {
-                score += 5.0 * (1.0 - ((step - _botStep).Abs / (Constants.PlayerSpeed + 0.001)));
+                Cx currentStep = _botDir * Constants.PlayerFocusSpeed;
+                currentClearance = Bullets.BotPathClearance(Pos, currentStep, min, max,
+                    BotClearanceCap);
+
+                // Normally hold the direction like a person would, but let it
+                // react immediately when continuing would actually collide or
+                // would run into a tight gap while a clearly safer direction
+                // exists.
+                emergency = Bullets.BotWouldHitNextTick(Pos, currentStep, min, max)
+                            || (currentClearance < 12.0
+                                && chosenClearance > currentClearance + 8.0);
+            }
+
+            if (!emergency)
+            {
+                chosenDir = currentMoving ? _botDir : Cx.Zero;
+                chosenClearance = currentClearance;
+            }
+        }
+
+        if (chosenDir.Abs2 > 1e-8)
+        {
+            if (_botLastMoveDir.Abs2 <= 1e-8 || !SameDirection(chosenDir, _botLastMoveDir))
+            {
+                _botLastMoveDir = chosenDir;
+                _botMoveAgeTicks = 0;
+            }
+        }
+
+        _botDecisionTimer = Sim.ToTicks(decisionFrames) - 1;
+        _botDir = chosenDir;
+        _botHasDecision = true;
+        BotBestClearance = Math.Max(0.0, chosenClearance + BotSafetyMargin);
+        return _botDir;
+    }
+
+    /// <summary>
+    /// Scores the keyboard-achievable directions (plus stay) for one movement mode.
+    /// Returns the highest-scoring score, raw clearance and the clamped unit direction.
+    /// </summary>
+    private void EvaluateBotPlan(Cx min, Cx max, double speed,
+        out double bestScore, out double bestClearance, out Cx bestDir)
+    {
+        bestScore = double.MinValue;
+        bestClearance = -999.0;
+        bestDir = Cx.Zero;
+
+        for (int i = 0; i < BotDirections.Length; i++)
+        {
+            Cx dir = BotDirections[i];
+            Cx step = dir * speed;
+            Cx tickEnd = BotArena.Clamp(Pos + step * BotDecisionLegacyFrames);
+
+            // Keep the original key direction: pushing diagonally into a wall
+            // still slides along the wall at the planned diagonal speed, so the
+            // prediction and the real movement stay in sync.
+            if (!dir.IsZero && (tickEnd - Pos).Abs2 < 1e-8)
+            {
+                continue;
+            }
+
+            double clearance = Bullets!.BotPathClearance(Pos, step, min, max, BotClearanceCap);
+
+            // Safety always comes first. Close to danger each extra pixel of
+            // clearance dominates home/habit preferences; a predicted hit is
+            // heavily penalised so the bot never walks into the "pretty" path.
+            // Above a comfortable gap, all safe spots score the same so the bot
+            // is content to stand still instead of chasing maximum clearance.
+            double score;
+            bool comfortable = clearance >= BotComfortClearance;
+
+            if (clearance <= 0.0)
+            {
+                // Predicted collision: always worse than any positive-clearance path,
+                // while still ranking the least-bad option if everything is boxed in.
+                score = -100000.0 + clearance * 100.0;
+            }
+            else if (!comfortable)
+            {
+                score = clearance * 4.0;
+            }
+            else
+            {
+                score = BotComfortClearance * 4.0;
+            }
+
+            // A calm lower-middle home zone: zero penalty inside it, a firmer pull
+            // back when outside, and a strong stay bonus inside it so the bot
+            // stands happily in one spot instead of jiggling around.
+            Cx end = tickEnd;
+            double targetX = Math.Clamp(end.X, BotZoneMinX, BotZoneMaxX);
+            double targetY = Math.Clamp(end.Y, BotZoneMinY, BotZoneMaxY);
+            double homePenalty = Math.Abs(end.X - targetX) * 0.16
+                                 + Math.Abs(end.Y - targetY) * 0.16;
+            bool inZone = end.X >= BotZoneMinX - 0.01 && end.X <= BotZoneMaxX + 0.01
+                          && end.Y >= BotZoneMinY - 0.01 && end.Y <= BotZoneMaxY + 0.01;
+
+            if (comfortable && dir.IsZero && inZone)
+            {
+                score += 1.5;
+            }
+
+            score -= homePenalty * (comfortable ? 1.0 : 0.1);
+
+            // Convex corner penalty: strongest right at an arena corner and fading
+            // out toward the middle of each side, so the bot prefers the open lower
+            // middle over tucked-away corners. It is switched off while safety
+            // margins are tight so it never fights a real escape.
+            if (comfortable)
+            {
+                double edgeX = Math.Min(end.X - min.X, max.X - end.X);
+                double edgeY = Math.Min(end.Y - min.Y, max.Y - end.Y);
+                double nearCornerX = Math.Clamp(1.0 - edgeX / BotCornerMarginX, 0.0, 1.0);
+                double nearCornerY = Math.Clamp(1.0 - edgeY / BotCornerMarginY, 0.0, 1.0);
+                score -= nearCornerX * nearCornerY * BotCornerPenalty;
+            }
+
+            // Commitment: people do not reverse direction every few frames.
+            if (_botHasDecision && dir.Abs2 > 1e-8 && _botDir.Abs2 > 1e-8)
+            {
+                double dot = dir.X * _botDir.X + dir.Y * _botDir.Y;
+                double weight = comfortable ? 0.2 : 0.5;
+
+                if (dot > 0.99)
+                {
+                    score += 4.0 * weight;
+                }
+                else if (dot < -0.25)
+                {
+                    score -= 2.5 * weight;
+                }
             }
 
             if (score > bestScore)
             {
                 bestScore = score;
-                best = step;
+                bestClearance = clearance;
+                bestDir = dir;
             }
         }
-
-        _botStep = best;
-        _botHasStep = true;
-        BotBestClearance = bestScore;
-        _botCached = best.Abs < 1e-9 ? Cx.Zero : best / best.Abs;
-        _botCooldown = casual ? Sim.ToTicks(5) : 0;
-
-        return _botCached;
     }
 
     private void UpdateAnimation(Cx direction)    {
@@ -298,7 +542,7 @@ public partial class PlayerController : Node2D
             _shotCooldown--;
         }
 
-        if (!(_autoFire || Input.IsActionPressed("shoot")) || Bullets == null || _shotCooldown > 0)
+        if (!(_autoFire || Input.IsActionPressed(ShootAction)) || Bullets == null || _shotCooldown > 0)
         {
             return;
         }
@@ -356,7 +600,7 @@ public partial class PlayerController : Node2D
             BulletProto.Ofuda,
             origin,
             MoveParams.Linear(Cx.FromPolar(speed, launchAngle)),
-            () => AcquireTarget?.Invoke(),
+            AcquireTarget,
             speed,
             turnRate: 0.14,
             homingFrames: 70,

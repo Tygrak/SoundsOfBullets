@@ -171,6 +171,16 @@ public partial class ResultScreen : Control
             _next.Disabled = false;
             _hint.Text = "ENTER  accept author score     ESC  back to editor";
         }
+        else if (result.IsAutoplay)
+        {
+            _library = new SongLibrary();
+            _next.Disabled = _library.Count < 2;
+            _hint.Text = "ENTER  select     ESC  menu";
+            _badgeText.Text = "AUTOPLAY";
+            _badgeText.AddThemeColorOverride("font_color", Accent);
+            _perfection.Text = "SCORE NOT SAVED";
+            _perfection.AddThemeColorOverride("font_color", Muted);
+        }
         else
         {
             _library = new SongLibrary();

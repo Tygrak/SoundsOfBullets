@@ -25,6 +25,8 @@ boss_hp 1000000
 boss_sprite res://TestData/Ignored/asya/asyaSoBanim_001.png,res://TestData/Ignored/asya/asyaSoBanim_002.png
 boss_sprite_fps 3
 boss_sprite_scale 0.5
+background 0 color=#000000 particles=on fade=0
+particles 0 style=snow count=400 speed=0.2 fade=0
 author_score 4206790
 generator automatic library patterns (105,3 BPM, F major, rock, 5 sections, 46 lyric lines)
 

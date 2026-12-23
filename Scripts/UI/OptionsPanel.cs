@@ -23,6 +23,7 @@ public partial class OptionsPanel : Control
     private Label _sfxValue = null!;
     private Label? _hint;
     private CheckButton? _bossBlob;
+    private CheckButton? _backgroundParticles;
 
     private readonly Dictionary<string, Button> _bindButtons = new(StringComparer.OrdinalIgnoreCase);
 
@@ -41,11 +42,18 @@ public partial class OptionsPanel : Control
         _sfxValue = GetNode<Label>("SfxValue");
         _hint = GetNodeOrNull<Label>("Hint");
         _bossBlob = GetNodeOrNull<CheckButton>("BossBlobToggle");
+        _backgroundParticles = GetNodeOrNull<CheckButton>("BackgroundParticlesToggle");
 
         if (_bossBlob != null)
         {
             _bossBlob.ButtonPressed = GameSettings.BossPositionBlob;
             _bossBlob.Toggled += OnBossBlobToggled;
+        }
+
+        if (_backgroundParticles != null)
+        {
+            _backgroundParticles.ButtonPressed = GameSettings.BackgroundParticles;
+            _backgroundParticles.Toggled += OnBackgroundParticlesToggled;
         }
 
         foreach ((string action, _) in GameSettings.Bindings)
@@ -99,6 +107,14 @@ public partial class OptionsPanel : Control
         if (!_connecting)
         {
             GameSettings.SetBossPositionBlob(enabled);
+        }
+    }
+
+    private void OnBackgroundParticlesToggled(bool enabled)
+    {
+        if (!_connecting)
+        {
+            GameSettings.SetBackgroundParticles(enabled);
         }
     }
 
@@ -159,6 +175,11 @@ public partial class OptionsPanel : Control
         if (_bossBlob != null)
         {
             _bossBlob.ButtonPressed = GameSettings.BossPositionBlob;
+        }
+
+        if (_backgroundParticles != null)
+        {
+            _backgroundParticles.ButtonPressed = GameSettings.BackgroundParticles;
         }
 
         _connecting = false;

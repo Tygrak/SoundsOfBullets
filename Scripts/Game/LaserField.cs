@@ -176,6 +176,7 @@ public partial class LaserField : Node2D
         bool collidePlayer = true)
     {
         _frame = frame;
+        bool hadLasers = _lasers.Count > 0;
 
         bool canHit = collidePlayer && player.IsAlive && player.IsVulnerable;
         Cx playerPos = player.Pos;
@@ -231,7 +232,10 @@ public partial class LaserField : Node2D
             }
         }
 
-        QueueRedraw();
+        if (hadLasers)
+        {
+            QueueRedraw();
+        }
     }
 
     /// <summary>Shortest distance from a point to a sampled polyline.</summary>

@@ -1,26 +1,211 @@
-[gd_scene format=3 uid="uid://1lirvggrbfpp"]
+[gd_scene format=3]
 
 [ext_resource type="Script" uid="uid://dtardg76ces0w" path="res://Scripts/Menu/MainMenu.cs" id="1_menu"]
 [ext_resource type="PackedScene" path="res://Scenes/OptionsPanel.tscn" id="2_options"]
+[ext_resource type="Script" path="res://Scripts/UI/GearIcon.cs" id="3_gear"]
+[ext_resource type="Script" path="res://Scripts/UI/MenuBackdrop.cs" id="4_backdrop"]
+[ext_resource type="Script" path="res://Scripts/UI/MenuCover.cs" id="5_cover"]
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_list"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_card"]
+bg_color = Color(0.055, 0.045, 0.105, 0.94)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.55, 0.25, 0.7, 0.65)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hero"]
+bg_color = Color(0.055, 0.045, 0.11, 0.96)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.95, 0.3, 0.6, 0.65)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_list"]
 content_margin_left = 6.0
 content_margin_top = 6.0
 content_margin_right = 6.0
 content_margin_bottom = 6.0
-bg_color = Color(0.05, 0.06, 0.1, 0.85)
+bg_color = Color(0.03, 0.025, 0.065, 0.92)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.18, 0.36, 0.48, 0.6)
+border_color = Color(0.32, 0.22, 0.52, 0.7)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_sel"]
-bg_color = Color(0.12, 0.34, 0.42, 0.9)
-border_width_left = 2
-border_color = Color(0.45, 0.95, 0.9, 0.9)
+content_margin_left = 8.0
+content_margin_top = 3.0
+content_margin_right = 8.0
+content_margin_bottom = 3.0
+bg_color = Color(0.9, 0.18, 0.47, 0.92)
+border_width_left = 3
+border_color = Color(0.35, 0.95, 0.98, 0.98)
 
-[node name="Menu" type="Control" unique_id=1591319576]
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_normal"]
+content_margin_left = 10.0
+content_margin_top = 7.0
+content_margin_right = 10.0
+content_margin_bottom = 7.0
+bg_color = Color(0.09, 0.075, 0.17, 0.95)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.45, 0.3, 0.7, 0.75)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_hover"]
+content_margin_left = 10.0
+content_margin_top = 7.0
+content_margin_right = 10.0
+content_margin_bottom = 7.0
+bg_color = Color(0.18, 0.13, 0.3, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.4, 0.95, 0.98, 0.9)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_pressed"]
+content_margin_left = 10.0
+content_margin_top = 7.0
+content_margin_right = 10.0
+content_margin_bottom = 7.0
+bg_color = Color(0.32, 0.12, 0.34, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 0.4, 0.7, 0.9)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_focus"]
+bg_color = Color(0, 0, 0, 0)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.35, 0.95, 0.98, 0.9)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_disabled"]
+content_margin_left = 10.0
+content_margin_top = 7.0
+content_margin_right = 10.0
+content_margin_bottom = 7.0
+bg_color = Color(0.06, 0.05, 0.1, 0.7)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.2, 0.16, 0.3, 0.6)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_play_normal"]
+content_margin_left = 12.0
+content_margin_top = 8.0
+content_margin_right = 12.0
+content_margin_bottom = 8.0
+bg_color = Color(0.95, 0.2, 0.5, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 0.58, 0.8, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_play_hover"]
+content_margin_left = 12.0
+content_margin_top = 8.0
+content_margin_right = 12.0
+content_margin_bottom = 8.0
+bg_color = Color(1, 0.3, 0.58, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 0.82, 0.92, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_play_pressed"]
+content_margin_left = 12.0
+content_margin_top = 8.0
+content_margin_right = 12.0
+content_margin_bottom = 8.0
+bg_color = Color(0.72, 0.12, 0.36, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 0.65, 0.82, 0.9)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_toggle_normal"]
+content_margin_left = 9.0
+content_margin_top = 3.0
+content_margin_right = 9.0
+content_margin_bottom = 3.0
+bg_color = Color(0.08, 0.065, 0.15, 0.9)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.42, 0.28, 0.62, 0.75)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_toggle_hover"]
+content_margin_left = 9.0
+content_margin_top = 3.0
+content_margin_right = 9.0
+content_margin_bottom = 3.0
+bg_color = Color(0.16, 0.13, 0.28, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.4, 0.9, 0.95, 0.85)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_toggle_pressed"]
+content_margin_left = 9.0
+content_margin_top = 3.0
+content_margin_right = 9.0
+content_margin_bottom = 3.0
+bg_color = Color(0.52, 0.12, 0.36, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 0.45, 0.72, 0.9)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_gear_normal"]
+bg_color = Color(0.09, 0.075, 0.17, 0.9)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.35, 0.9, 0.95, 0.55)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_gear_hover"]
+bg_color = Color(0.2, 0.14, 0.34, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 0.42, 0.72, 0.95)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_gear_pressed"]
+bg_color = Color(0.38, 0.12, 0.36, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(1, 0.5, 0.76, 0.95)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dark_page"]
+bg_color = Color(0.05, 0.04, 0.1, 0.98)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.95, 0.3, 0.6, 0.65)
+
+[node name="Menu" type="Control"]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -29,136 +214,333 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_menu")
 
-[node name="Background" type="ColorRect" parent="." unique_id=718250528]
+[node name="Backdrop" type="Control" parent="."]
 layout_mode = 0
 offset_right = 800.0
 offset_bottom = 600.0
 mouse_filter = 2
-color = Color(0.035, 0.04, 0.07, 1)
+script = ExtResource("4_backdrop")
 
-[node name="Title" type="Label" parent="." unique_id=980359777]
+[node name="Title" type="Label" parent="."]
 layout_mode = 0
-offset_left = 40.0
-offset_top = 42.0
-offset_right = 600.0
-offset_bottom = 90.0
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
-theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 32
-text = "SOUND OF BULLETS"
-
-[node name="Divider" type="ColorRect" parent="." unique_id=510195807]
-layout_mode = 0
-offset_left = 40.0
-offset_top = 136.0
-offset_right = 760.0
-offset_bottom = 137.0
+offset_left = 24.0
+offset_top = 14.0
+offset_right = 520.0
+offset_bottom = 50.0
 mouse_filter = 2
-color = Color(0.25, 0.45, 0.6, 0.5)
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 23
+text = "SOUND OF BULLETS"
+vertical_alignment = 1
 
-[node name="SongList" type="ItemList" parent="." unique_id=252387264]
+[node name="TopLine" type="ColorRect" parent="."]
 layout_mode = 0
-offset_left = 40.0
-offset_top = 160.0
-offset_right = 470.0
-offset_bottom = 500.0
-theme_override_colors/font_color = Color(0.82, 0.87, 0.95, 1)
+offset_top = 60.0
+offset_right = 800.0
+offset_bottom = 62.0
+mouse_filter = 2
+color = Color(1, 0.3, 0.58, 0.45)
+
+[node name="TrackCount" type="Label" parent="."]
+layout_mode = 0
+offset_left = 548.0
+offset_top = 22.0
+offset_right = 726.0
+offset_bottom = 40.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.45, 0.95, 0.98, 0.95)
+theme_override_font_sizes/font_size = 10
+text = "0 TRACKS"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="OptionsButton" type="Button" parent="."]
+custom_minimum_size = Vector2(36, 36)
+layout_mode = 0
+offset_left = 738.0
+offset_top = 14.0
+offset_right = 774.0
+offset_bottom = 50.0
+focus_mode = 0
+theme_override_styles/normal = SubResource("StyleBoxFlat_gear_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_gear_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_gear_pressed")
+theme_override_styles/focus = SubResource("StyleBoxFlat_btn_focus")
+modulate = Color(0.72, 0.96, 1, 1)
+tooltip_text = "Options"
+
+[node name="Gear" type="Control" parent="OptionsButton"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("3_gear")
+
+[node name="ListCard" type="Panel" parent="."]
+layout_mode = 0
+offset_left = 22.0
+offset_top = 74.0
+offset_right = 264.0
+offset_bottom = 524.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_card")
+
+[node name="ListCaption" type="Label" parent="ListCard"]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 10.0
+offset_right = 220.0
+offset_bottom = 26.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.45, 0.95, 0.98, 0.95)
+theme_override_font_sizes/font_size = 9
+text = "TRACK LIST"
+
+[node name="ListRule" type="ColorRect" parent="ListCard"]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 29.0
+offset_right = 228.0
+offset_bottom = 30.0
+mouse_filter = 2
+color = Color(0.4, 0.85, 0.95, 0.3)
+
+[node name="SongList" type="ItemList" parent="ListCard"]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 36.0
+offset_right = 234.0
+offset_bottom = 440.0
+theme_override_colors/font_color = Color(0.88, 0.88, 0.98, 1)
 theme_override_colors/font_selected_color = Color(1, 1, 1, 1)
-theme_override_constants/line_separation = 6
-theme_override_font_sizes/font_size = 15
+theme_override_constants/line_separation = 4
+theme_override_font_sizes/font_size = 13
 theme_override_styles/panel = SubResource("StyleBoxFlat_list")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_list")
 theme_override_styles/selected = SubResource("StyleBoxFlat_sel")
 theme_override_styles/selected_focus = SubResource("StyleBoxFlat_sel")
 
-[node name="Detail" type="Label" parent="." unique_id=377946929]
+[node name="DetailCard" type="Panel" parent="."]
 layout_mode = 0
-offset_left = 500.0
-offset_top = 168.0
-offset_right = 760.0
-offset_bottom = 500.0
-theme_override_colors/font_color = Color(0.62, 0.86, 0.96, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
-theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 13
+offset_left = 276.0
+offset_top = 74.0
+offset_right = 776.0
+offset_bottom = 524.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_hero")
+
+[node name="DetailAccent" type="ColorRect" parent="DetailCard"]
+layout_mode = 0
+offset_left = 1.0
+offset_top = 1.0
+offset_right = 499.0
+offset_bottom = 4.0
+mouse_filter = 2
+color = Color(1, 0.3, 0.58, 0.95)
+
+[node name="Cover" type="Control" parent="DetailCard"]
+layout_mode = 0
+offset_left = 18.0
+offset_top = 18.0
+offset_right = 222.0
+offset_bottom = 222.0
+mouse_filter = 2
+script = ExtResource("5_cover")
+
+[node name="DetailBody" type="VBoxContainer" parent="DetailCard"]
+layout_mode = 0
+offset_left = 236.0
+offset_top = 20.0
+offset_right = 482.0
+offset_bottom = 436.0
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="DetailEyebrow" type="Label" parent="DetailCard/DetailBody"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.42, 0.7, 0.95)
+theme_override_font_sizes/font_size = 9
+text = "NOW SELECTED"
+
+[node name="DetailTitle" type="Label" parent="DetailCard/DetailBody"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 22
+text = "Select a track"
 autowrap_mode = 2
 
-[node name="Status" type="Label" parent="." unique_id=830032270]
-layout_mode = 0
-offset_left = 436.0
-offset_top = 512.0
-offset_right = 770.0
-offset_bottom = 530.0
-theme_override_colors/font_color = Color(0.75, 0.9, 0.6, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
-theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 12
+[node name="DetailSource" type="Label" parent="DetailCard/DetailBody"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.42, 0.9, 0.95, 0.9)
+theme_override_font_sizes/font_size = 9
+text = "PROJECT LIBRARY"
 
-[node name="OptionsButton" type="Button" parent="." unique_id=650962779]
-layout_mode = 0
-offset_left = 40.0
-offset_top = 504.0
-offset_right = 200.0
-offset_bottom = 542.0
-focus_mode = 0
-theme_override_font_sizes/font_size = 14
-text = "Options"
+[node name="DetailLine" type="ColorRect" parent="DetailCard/DetailBody"]
+custom_minimum_size = Vector2(0, 1)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.65, 0.35, 0.9, 0.45)
 
-[node name="PatternRoomButton" type="Button" parent="." unique_id=650962780]
-layout_mode = 0
-offset_left = 208.0
-offset_top = 504.0
-offset_right = 428.0
-offset_bottom = 542.0
-focus_mode = 0
-theme_override_font_sizes/font_size = 14
-text = "Pattern Test Room"
+[node name="DetailMeta" type="Label" parent="DetailCard/DetailBody"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.84, 0.82, 0.96, 1)
+theme_override_constants/line_spacing = 3
+theme_override_font_sizes/font_size = 11
+text = ""
+autowrap_mode = 2
 
-[node name="Hint" type="Label" parent="." unique_id=54206040]
-layout_mode = 0
-offset_left = 42.0
-offset_top = 548.0
-offset_right = 780.0
-offset_bottom = 566.0
-theme_override_colors/font_color = Color(0.52, 0.6, 0.74, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
-theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 12
-text = "UP/DOWN  select     ENTER  play     E  edit chart     P  pattern room     ESC  quit"
-
-[node name="OptionsOverlay" type="Control" parent="." unique_id=199461525]
+[node name="AutoplayButton" type="Button" parent="DetailCard/DetailBody"]
 visible = false
-anchors_preset = 0
+custom_minimum_size = Vector2(104, 24)
+layout_mode = 2
+size_flags_horizontal = 0
+focus_mode = 0
+theme_override_colors/font_color = Color(0.82, 0.8, 0.96, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_colors/font_pressed_color = Color(1, 0.95, 1, 1)
+theme_override_font_sizes/font_size = 10
+theme_override_styles/normal = SubResource("StyleBoxFlat_toggle_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_toggle_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_toggle_pressed")
+theme_override_styles/focus = SubResource("StyleBoxFlat_btn_focus")
+toggle_mode = true
+text = "Autoplay: Off"
+tooltip_text = "Let the bot dodge and shoot this chart (development builds only)."
+
+[node name="ActionRow" type="HBoxContainer" parent="DetailCard/DetailBody"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PlayButton" type="Button" parent="DetailCard/DetailBody/ActionRow"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_colors/font_pressed_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("StyleBoxFlat_play_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_play_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_play_pressed")
+theme_override_styles/focus = SubResource("StyleBoxFlat_btn_focus")
+text = "Play"
+
+[node name="EditButton" type="Button" parent="DetailCard/DetailBody/ActionRow"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_colors/font_color = Color(0.9, 0.92, 1, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_colors/font_pressed_color = Color(1, 1, 1, 1)
+theme_override_colors/font_disabled_color = Color(0.42, 0.42, 0.55, 1)
+theme_override_font_sizes/font_size = 12
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
+theme_override_styles/focus = SubResource("StyleBoxFlat_btn_focus")
+theme_override_styles/disabled = SubResource("StyleBoxFlat_btn_disabled")
+text = "Edit Chart"
+
+[node name="PatternRoomButton" type="Button" parent="."]
+custom_minimum_size = Vector2(180, 30)
+layout_mode = 0
+offset_left = 22.0
+offset_top = 550.0
+offset_right = 202.0
+offset_bottom = 580.0
+focus_mode = 0
+theme_override_colors/font_color = Color(0.68, 0.68, 0.9, 1)
+theme_override_colors/font_hover_color = Color(0.45, 0.95, 0.98, 1)
+theme_override_colors/font_pressed_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 10
+theme_override_styles/normal = SubResource("StyleBoxFlat_toggle_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_toggle_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_toggle_pressed")
+theme_override_styles/focus = SubResource("StyleBoxFlat_btn_focus")
+text = "Pattern Test Room"
+tooltip_text = "Preview and edit pattern library entries"
+
+[node name="Status" type="Label" parent="."]
+layout_mode = 0
+offset_left = 276.0
+offset_top = 554.0
+offset_right = 640.0
+offset_bottom = 572.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.4, 0.9, 0.95, 1)
+theme_override_font_sizes/font_size = 10
+text = ""
+
+[node name="OptionsOverlay" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 
-[node name="Dim" type="ColorRect" parent="OptionsOverlay" unique_id=410606587]
+[node name="Dim" type="ColorRect" parent="OptionsOverlay"]
 layout_mode = 0
 offset_right = 800.0
 offset_bottom = 600.0
 mouse_filter = 2
-color = Color(0.01, 0.015, 0.03, 0.86)
+color = Color(0.02, 0.012, 0.045, 0.86)
 
-[node name="Page" type="ColorRect" parent="OptionsOverlay" unique_id=590135043]
+[node name="Page" type="Panel" parent="OptionsOverlay"]
 layout_mode = 0
-offset_left = 150.0
-offset_top = 30.0
-offset_right = 650.0
+offset_left = 136.0
+offset_top = 34.0
+offset_right = 664.0
 offset_bottom = 570.0
 mouse_filter = 2
-color = Color(0.05, 0.06, 0.1, 0.97)
+theme_override_styles/panel = SubResource("StyleBoxFlat_dark_page")
 
-[node name="Options" parent="OptionsOverlay" unique_id=1215168048 instance=ExtResource("2_options")]
-offset_left = 190.0
-offset_top = 46.0
-offset_right = 610.0
-offset_bottom = 566.0
-
-[node name="Back" type="Button" parent="OptionsOverlay" unique_id=801393077]
-layout_mode = 0
-offset_left = 430.0
-offset_top = 528.0
-offset_right = 610.0
+[node name="Options" parent="OptionsOverlay" instance=ExtResource("2_options")]
+offset_left = 185.0
+offset_top = 42.0
+offset_right = 615.0
 offset_bottom = 562.0
-theme_override_font_sizes/font_size = 14
+
+[node name="QuitButton" type="Button" parent="OptionsOverlay"]
+custom_minimum_size = Vector2(132, 32)
+layout_mode = 0
+offset_left = 209.0
+offset_top = 516.0
+offset_right = 341.0
+offset_bottom = 548.0
+theme_override_colors/font_color = Color(0.9, 0.92, 1, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_colors/font_pressed_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 13
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
+theme_override_styles/focus = SubResource("StyleBoxFlat_btn_focus")
+text = "Quit Game"
+tooltip_text = "Exit Sound of Bullets"
+
+[node name="Back" type="Button" parent="OptionsOverlay"]
+custom_minimum_size = Vector2(132, 32)
+layout_mode = 0
+offset_left = 459.0
+offset_top = 516.0
+offset_right = 591.0
+offset_bottom = 548.0
+theme_override_colors/font_color = Color(0.9, 0.92, 1, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_colors/font_pressed_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 13
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
+theme_override_styles/focus = SubResource("StyleBoxFlat_btn_focus")
 text = "Back"

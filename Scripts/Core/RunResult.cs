@@ -46,6 +46,9 @@ public sealed class RunResult
     /// <summary>True when this run was started from the editor's Validate button.</summary>
     public bool IsValidation;
 
+    /// <summary>True when the development autoplay bot played this run (never saved as a high score).</summary>
+    public bool IsAutoplay;
+
     /// <summary>Chart file this run belongs to, so the result screen can save its score.</summary>
     public string ChartPath = string.Empty;
 

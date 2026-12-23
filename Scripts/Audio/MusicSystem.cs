@@ -1009,10 +1009,17 @@ public sealed class MusicSystem
         // The automated dodging test runs headless, where the dummy audio device never
         // advances its playback position. Driving the chart from the frame clock makes
         // those runs deterministic and independent of the audio hardware.
-        if (DebugFlags.BotMode)
+        if (DebugFlags.BotMode || DebugFlags.BenchMode)
         {
             _songClock = Math.Min(_decoded.Duration, _songClock + 1f / Sim.TicksPerSecond);
             _chartPlayer.Update(_songClock, _game.Player.Pos);
+
+            if (DebugFlags.BenchMode && _songClock >= _decoded.Duration - 1e-4f && !SongFinished)
+            {
+                SongFinished = true;
+                State = MusicState.Finished;
+            }
+
             return;
         }
 

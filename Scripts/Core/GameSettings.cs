@@ -41,6 +41,12 @@ public static class GameSettings
     /// <summary>Faint boss-X marker on the bottom bar. Enabled by default.</summary>
     public static bool BossPositionBlob { get; private set; } = true;
 
+    /// <summary>Master switch for falling background particles; off hides them even on charts with particle cues.</summary>
+    public static bool BackgroundParticles { get; private set; } = true;
+
+    /// <summary>Development-only autoplay toggle shown on the main menu in debug builds.</summary>
+    public static bool AutoplayBot { get; private set; }
+
     private static readonly Dictionary<string, Key> Bound = new(StringComparer.OrdinalIgnoreCase);
     private static bool _loaded;
 
@@ -100,6 +106,8 @@ public static class GameSettings
         MusicVolume = Clamp(config.GetValue("audio", "music", MusicVolume).AsSingle());
         SfxVolume = Clamp(config.GetValue("audio", "sfx", SfxVolume).AsSingle());
         BossPositionBlob = config.GetValue("display", "boss_blob", BossPositionBlob).AsBool();
+        BackgroundParticles = config.GetValue("display", "background_particles", BackgroundParticles).AsBool();
+        AutoplayBot = config.GetValue("gameplay", "autoplay_bot", AutoplayBot).AsBool();
 
         foreach ((string action, Key fallback) in Bindings)
         {
@@ -116,6 +124,8 @@ public static class GameSettings
         config.SetValue("audio", "music", MusicVolume);
         config.SetValue("audio", "sfx", SfxVolume);
         config.SetValue("display", "boss_blob", BossPositionBlob);
+        config.SetValue("display", "background_particles", BackgroundParticles);
+        config.SetValue("gameplay", "autoplay_bot", AutoplayBot);
 
         foreach ((string action, Key fallback) in Bindings)
         {
@@ -269,6 +279,32 @@ public static class GameSettings
         }
 
         BossPositionBlob = enabled;
+        Save();
+        Changed?.Invoke();
+    }
+
+    /// <summary>Toggles the master falling-particles switch on the in-game background.</summary>
+    public static void SetBackgroundParticles(bool enabled)
+    {
+        if (BackgroundParticles == enabled)
+        {
+            return;
+        }
+
+        BackgroundParticles = enabled;
+        Save();
+        Changed?.Invoke();
+    }
+
+    /// <summary>Toggles the development-only autoplay bot on the main menu.</summary>
+    public static void SetAutoplayBot(bool enabled)
+    {
+        if (AutoplayBot == enabled)
+        {
+            return;
+        }
+
+        AutoplayBot = enabled;
         Save();
         Changed?.Invoke();
     }

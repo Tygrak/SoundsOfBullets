@@ -33,6 +33,7 @@ public sealed class BulletProto
     public bool UsesBulletShader { get; }
 
     private Texture2D? _texture;
+    private Texture2D? _batchTexture;
     private readonly Dictionary<int, Texture2D> _frameTextures = new();
     private Vector2 _pixelSize = Vector2.Zero;
     private readonly Dictionary<Color, ShaderMaterial> _materials = new();
@@ -87,6 +88,62 @@ public sealed class BulletProto
         return texture;
     }
 
+    /// <summary>
+    /// One texture for a whole render batch: the single sprite for static bullets, or
+    /// all animation frames packed horizontally into one atlas so animated bullets can
+    /// share a batch (and therefore a stable draw order) while only their UVs change.
+    /// </summary>
+    public Texture2D BatchTexture
+    {
+        get
+        {
+            if (FrameCount <= 1)
+            {
+                return Texture;
+            }
+
+            if (_batchTexture != null)
+            {
+                return _batchTexture;
+            }
+
+            Image? first = TextureForFrame(0).GetImage();
+
+            if (first == null || first.IsEmpty())
+            {
+                return Texture;
+            }
+
+            int frameWidth = first.GetWidth();
+            int frameHeight = first.GetHeight();
+            Image.Format format = first.GetFormat();
+            Image atlas = Image.CreateEmpty(frameWidth * FrameCount, frameHeight, false, format);
+            atlas.Fill(new Color(0, 0, 0, 0));
+
+            for (int f = 0; f < FrameCount; f++)
+            {
+                Image? frame = f == 0 ? first : TextureForFrame(f).GetImage();
+
+                if (frame == null || frame.IsEmpty())
+                {
+                    continue;
+                }
+
+                if (frame.GetFormat() != format)
+                {
+                    frame.Convert(format);
+                }
+
+                int width = Math.Min(frameWidth, frame.GetWidth());
+                int height = Math.Min(frameHeight, frame.GetHeight());
+                atlas.BlitRect(frame, new Rect2I(0, 0, width, height), new Vector2I(f * frameWidth, 0));
+            }
+
+            _batchTexture = ImageTexture.CreateFromImage(atlas);
+            return _batchTexture;
+        }
+    }
+
     /// <summary>Source texture size in pixels (Taisei's sprites are authored at 4x).</summary>
     public Vector2 PixelSize
     {
@@ -130,6 +187,7 @@ public sealed class BulletProto
         mat.SetShaderParameter("shadow_strength", 0.35f);
         mat.SetShaderParameter("shadow_brightness", shadowBrightness);
         mat.SetShaderParameter("opacity", 1.0f);
+        mat.SetShaderParameter("frame_count", FrameCount);
 
         _materials[color] = mat;
         return mat;

@@ -465,6 +465,111 @@ public static class ChartText
                     break;
                 }
 
+                case "background":
+                case "bg":
+                {
+                    // background <time> [color=#rrggbb] [particles=on|off] [fade=1.5]
+                    // Legacy particle fields (style/speed/size/count) are still accepted
+                    // here, but the new `particles` command is the separate particle line.
+                    if (tokens.Length < 3 || !float.TryParse(tokens[1], NumberStyles.Float,
+                            CultureInfo.InvariantCulture, out float bgTime))
+                    {
+                        Warn(lineNumber, "background needs a time and at least one field");
+                        break;
+                    }
+
+                    var cue = new BackgroundCue { Time = bgTime };
+                    int fieldsSeen = 0;
+
+                    for (int i = 2; i < tokens.Length; i++)
+                    {
+                        if (!TryField(tokens[i], out string bgKey, out string bgValue))
+                        {
+                            Warn(lineNumber, $"background: expected key=value, got '{tokens[i]}'");
+                            continue;
+                        }
+
+                        switch (bgKey)
+                        {
+                            case "color":
+                                cue.HasColor = true;
+                                cue.Color = ParseColor(bgValue, Colors.Black);
+                                fieldsSeen++;
+                                break;
+                            case "particles":
+                                if (TryParseOnOff(bgValue, out bool enabled))
+                                {
+                                    cue.Particles = enabled;
+                                    fieldsSeen++;
+                                }
+                                else
+                                {
+                                    Warn(lineNumber, $"background: particles must be on/off, got '{bgValue}'");
+                                }
+                                break;
+                            case "fade":
+                                cue.Fade = Math.Clamp(ParseFloat(bgValue, BackgroundTrack.DefaultFade), 0f, 30f);
+                                fieldsSeen++;
+                                break;
+                            default:
+                                if (ApplyParticleField(cue, bgKey, bgValue, lineNumber, "background"))
+                                {
+                                    fieldsSeen++;
+                                }
+                                break;
+                        }
+                    }
+
+                    if (fieldsSeen > 0)
+                    {
+                        chart.BackgroundCues.Add(cue);
+                    }
+
+                    break;
+                }
+
+                case "particles":
+                case "particle":
+                {
+                    // particles <time> [style=stars|snow] [count=130] [scale=1]
+                    //           [speed=1] [fade=1.5]
+                    if (tokens.Length < 3 || !float.TryParse(tokens[1], NumberStyles.Float,
+                            CultureInfo.InvariantCulture, out float particleTime))
+                    {
+                        Warn(lineNumber, "particles needs a time and at least one field");
+                        break;
+                    }
+
+                    var cue = new BackgroundCue { Time = particleTime, IsParticles = true };
+                    int fieldsSeen = 0;
+
+                    for (int i = 2; i < tokens.Length; i++)
+                    {
+                        if (!TryField(tokens[i], out string particleKey, out string particleValue))
+                        {
+                            Warn(lineNumber, $"particles: expected key=value, got '{tokens[i]}'");
+                            continue;
+                        }
+
+                        if (particleKey == "fade")
+                        {
+                            cue.Fade = Math.Clamp(ParseFloat(particleValue, BackgroundTrack.DefaultFade), 0f, 30f);
+                            fieldsSeen++;
+                        }
+                        else if (ApplyParticleField(cue, particleKey, particleValue, lineNumber, "particles"))
+                        {
+                            fieldsSeen++;
+                        }
+                    }
+
+                    if (fieldsSeen > 0)
+                    {
+                        chart.BackgroundCues.Add(cue);
+                    }
+
+                    break;
+                }
+
                 default:
                     ParseHeader(line, chart, lineNumber);
                     break;
@@ -923,6 +1028,89 @@ public static class ChartText
         return ParseFloat(trimmed, 0f);
     }
 
+    private static bool TryParseOnOff(string text, out bool value)
+    {
+        if (text.Equals("on", StringComparison.OrdinalIgnoreCase)
+            || text.Equals("true", StringComparison.OrdinalIgnoreCase)
+            || text == "1"
+            || text.Equals("yes", StringComparison.OrdinalIgnoreCase))
+        {
+            value = true;
+            return true;
+        }
+
+        if (text.Equals("off", StringComparison.OrdinalIgnoreCase)
+            || text.Equals("false", StringComparison.OrdinalIgnoreCase)
+            || text == "0"
+            || text.Equals("no", StringComparison.OrdinalIgnoreCase))
+        {
+            value = false;
+            return true;
+        }
+
+        value = false;
+        return false;
+    }
+
+    /// <summary>
+    /// Parses one particle-shape field (<c>style</c>, <c>count</c>/<c>number</c>,
+    /// <c>scale</c>/<c>size</c>, <c>speed</c>) used by both <c>particles</c> and
+    /// legacy particle fields on a <c>background</c> line.
+    /// </summary>
+    private static bool ApplyParticleField(BackgroundCue cue, string key, string value, int lineNumber,
+        string command)
+    {
+        switch (key)
+        {
+            case "style":
+            case "particle_style":
+                if (value.Equals("stars", StringComparison.OrdinalIgnoreCase)
+                    || value.Equals("star", StringComparison.OrdinalIgnoreCase))
+                {
+                    cue.Style = "stars";
+                    return true;
+                }
+
+                if (value.Equals("snow", StringComparison.OrdinalIgnoreCase)
+                    || value.Equals("snowflake", StringComparison.OrdinalIgnoreCase)
+                    || value.Equals("snowflakes", StringComparison.OrdinalIgnoreCase))
+                {
+                    cue.Style = "snow";
+                    return true;
+                }
+
+                Warn(lineNumber, $"{command}: style must be stars/snow, got '{value}'");
+                return false;
+
+            case "count":
+            case "number":
+            case "amount":
+                cue.Count = Math.Clamp((int)Math.Round(ParseFloat(value, BackgroundLook.DefaultParticleCount)),
+                    0, 512);
+                return true;
+
+            case "scale":
+            case "size":
+                cue.Scale = Math.Clamp(ParseFloat(value, 1f), 0.1f, 6f);
+                return true;
+
+            case "speed":
+                cue.Speed = Math.Clamp(ParseFloat(value, 1f), 0f, 6f);
+                return true;
+
+            case "color":
+            case "colour":
+            case "particle_color":
+                cue.HasParticleColor = true;
+                cue.ParticleColor = ParseColor(value, new Color(0.9f, 0.95f, 1f, 1f));
+                return true;
+
+            default:
+                Warn(lineNumber, $"{command}: unknown field '{key}'");
+                return false;
+        }
+    }
+
     private static Color ParseColor(string text, Color fallback)
     {
         try
@@ -1032,6 +1220,9 @@ public static class ChartText
         sb.Append("#            boss_sprite <name|paths>       (cirno|hina|kurumi|scuttle, one image, or frame1.png,frame2.png)\n");
         sb.Append("#            boss_sprite_fps <fps>          (0 = static first frame; default 5.5)\n");
         sb.Append("#            boss_sprite_scale <factor>     (0 = automatic; custom images default 1.0)\n");
+        sb.Append("#            background <time> [color=#rrggbb] [particles=on|off] [fade=1.5]\n");
+        sb.Append("#            particles <time> [style=stars|snow] [count=130] [scale=1]\n");
+        sb.Append("#                             [speed=1] [color=#rrggbb] [fade=1.5]\n");
         sb.Append("#            author_score <score>           (validation score with hit penalties removed)\n");
         sb.Append("# Fields:    form=ring|fan|stream|homing|spiral|waver|bouncer|grower\n");
         sb.Append("#            from=x,y  aim=player  count=N  speed=px  angle=deg  spread=deg\n");
@@ -1075,6 +1266,64 @@ public static class ChartText
         foreach ((float time, string text) in chart.Lyrics)
         {
             sb.Append("lyric ").Append(F(time)).Append(' ').Append(text.Replace('\n', ' ')).Append('\n');
+        }
+
+        if (chart.BackgroundCues.Count > 0)
+        {
+            var orderedBackground = new List<BackgroundCue>(chart.BackgroundCues);
+            orderedBackground.Sort((a, b) => a.Time.CompareTo(b.Time));
+
+            foreach (BackgroundCue cue in orderedBackground)
+            {
+                sb.Append(cue.IsParticles ? "particles " : "background ").Append(F(cue.Time));
+
+                if (!cue.IsParticles)
+                {
+                    if (cue.HasColor)
+                    {
+                        sb.Append(" color=").Append(cue.Color.ToHtml(false));
+                    }
+
+                    if (cue.Particles.HasValue)
+                    {
+                        sb.Append(" particles=").Append(cue.Particles.Value ? "on" : "off");
+                    }
+                }
+
+                // Legacy background cues may still carry particle fields; keep them
+                // instead of losing data when a chart is rewritten.
+                if (cue.Style.Length > 0)
+                {
+                    sb.Append(" style=").Append(cue.Style);
+                }
+
+                if (cue.HasParticleColor)
+                {
+                    sb.Append(" color=").Append(cue.ParticleColor.ToHtml(false));
+                }
+
+                if (cue.Count.HasValue)
+                {
+                    sb.Append(" count=").Append(cue.Count.Value.ToString(CultureInfo.InvariantCulture));
+                }
+
+                if (cue.Scale.HasValue)
+                {
+                    sb.Append(" scale=").Append(F(cue.Scale.Value));
+                }
+
+                if (cue.Speed.HasValue)
+                {
+                    sb.Append(" speed=").Append(F(cue.Speed.Value));
+                }
+
+                if (Math.Abs(cue.Fade - BackgroundTrack.DefaultFade) > 0.0001f)
+                {
+                    sb.Append(" fade=").Append(F(cue.Fade));
+                }
+
+                sb.Append('\n');
+            }
         }
 
         if (chart.Drums.Count > 0)

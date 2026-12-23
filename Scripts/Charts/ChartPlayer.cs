@@ -23,11 +23,16 @@ public sealed class ChartPlayer
     private int _releaseCursor;
     private double _clockNow;
     private readonly Dictionary<string, double> _lastReleaseTime = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<double> _directions = new(64);
+    private readonly Action<Bullet, double> _controlledMotionRule;
+    private readonly Func<string, double, bool> _groupReleasedCheck;
 
     public ChartPlayer(BulletField field)
     {
         _field = field;
         _rng.Seed = 0xC0DE_1234;
+        _controlledMotionRule = UpdateControlledMotion;
+        _groupReleasedCheck = IsGroupReleasedAfter;
     }
 
     public Chart? Chart => _chart;
@@ -178,9 +183,16 @@ public sealed class ChartPlayer
     /// Moves a bullet that has a compiled <see cref="BulletMotion"/> timeline by
     /// advancing its segments, updating direction/speed and releasing group holds.
     /// </summary>
-    private void UpdateControlledMotion(Bullet bullet, BulletMotionState state, double dtSeconds)
+    private void UpdateControlledMotion(Bullet bullet, double dtSeconds)
     {
-        BulletMotionRunner.Advance(state, dtSeconds, _clockNow, IsGroupReleasedAfter);
+        BulletMotionState? state = bullet.MotionState;
+
+        if (state == null)
+        {
+            return;
+        }
+
+        BulletMotionRunner.Advance(state, dtSeconds, _clockNow, _groupReleasedCheck);
         // Applied before this tick's movement (MoveParams.Update scales the legacy
         // speed by Sim.TickScale).
         bullet.Move.Velocity = Cx.FromPolar(state.BaseSpeed * state.SpeedFactor, state.Direction);
@@ -226,7 +238,8 @@ public sealed class ChartPlayer
     {
         BulletMotion motion = note.Motion!;
         int count = Math.Max(1, note.Count);
-        var directions = new List<double>(count);
+        List<double> directions = _directions;
+        directions.Clear();
 
         switch (note.Kind)
         {
@@ -346,16 +359,18 @@ public sealed class ChartPlayer
             // A motion script can turn the bullet; its heading is no longer fixed.
             bullet.StaticAngle = false;
 
-            var state = new BulletMotionState
-            {
-                Program = bulletMotion,
-                Direction = direction,
-                BaseSpeed = speed,
-                SpeedFactor = 1.0,
-                GroupKey = groupKey,
-            };
-
-            bullet.MotionRule = (b, dt) => UpdateControlledMotion(b, state, dt);
+            BulletMotionState state = _field.RentMotionState();
+            state.Program = bulletMotion;
+            state.Index = 0;
+            state.Elapsed = 0.0;
+            state.Direction = direction;
+            state.BaseSpeed = speed;
+            state.SpeedFactor = 1.0;
+            state.Holding = false;
+            state.HoldStartClock = 0.0;
+            state.GroupKey = groupKey;
+            bullet.MotionState = state;
+            bullet.MotionRule = _controlledMotionRule;
         }
     }
 

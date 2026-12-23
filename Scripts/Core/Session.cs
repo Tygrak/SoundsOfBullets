@@ -27,6 +27,9 @@ public static class Session
     /// <summary>Open the pattern test room instead of a normal music run.</summary>
     public static bool PatternRoom { get; set; }
 
+    /// <summary>The menu's development Autoplay toggle was on when Play was pressed.</summary>
+    public static bool AutoplayBot { get; set; }
+
     /// <summary>Guards the test-only "skip the menu" hook so it only fires once.</summary>
     public static bool AutoStartUsed { get; set; }
 
@@ -40,5 +43,6 @@ public static class Session
         ChartPath = null;
         EditorNotice = null;
         PatternRoom = false;
+        AutoplayBot = false;
     }
 }

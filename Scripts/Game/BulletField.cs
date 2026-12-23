@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using Godot;
+using SoundOfBullets.Charts;
 using SoundOfBullets.Core;
 
 namespace SoundOfBullets.Game;
@@ -25,8 +26,12 @@ namespace SoundOfBullets.Game;
 /// </summary>
 public partial class BulletField : Node2D
 {
-    /// <summary>Instance layout: 8 floats of 2D transform + 4 floats of colour.</summary>
-    private const int Stride = 12;
+    /// <summary>
+    /// Instance layout: 8 floats of 2D transform + 4 floats of color + 4 floats of
+    /// custom data (animation frame in .x). Custom data is enabled on every batch so
+    /// animated bullets can stay in their batch while their shader swaps atlas frames.
+    /// </summary>
+    private const int Stride = 16;
 
     /// <summary>Player shots are drawn at 30% opacity (70% transparent) so enemy fire stays readable.</summary>
     private const float PlayerShotAlpha = 0.30f;
@@ -42,6 +47,10 @@ public partial class BulletField : Node2D
     private readonly Dictionary<long, int> _batchLookup = new(64);
     private readonly List<Batch> _batches = new(32);
     private readonly List<(Cx Center, double Radius)> _pendingClears = new(2);
+    private readonly List<(int Batch, int Slot)> _warmupSlots = new(32);
+    private readonly Stack<BulletMotionState> _motionStatePool = new();
+    private static readonly BulletMotion EmptyMotion = new();
+    private bool _warmupActive;
 
     /// <summary>
     /// True while <see cref="Update"/> walks the bullet list. Clearing the field
@@ -146,8 +155,11 @@ public partial class BulletField : Node2D
         public MultiMeshInstance2D Node = null!;
         public MultiMesh Mesh = null!;
         public float[] Buffer = Array.Empty<float>();
+        public bool[] SlotLive = Array.Empty<bool>();
+        public readonly Stack<int> FreeSlots = new();
         public int Capacity;
         public int Cursor;
+        public int HighWater;
         public int LastVisible = -1;
     }
 
@@ -160,6 +172,133 @@ public partial class BulletField : Node2D
     public override void _Ready()
     {
         ZIndex = 5;
+    }
+
+    /// <summary>
+    /// Creates and draws one warmup instance for every bullet batch the chart can
+    /// actually spawn (plus player shots) while the opaque loading overlay is still
+    /// up. This compiles each batch's shader pipeline, builds animated atlases and
+    /// uploads textures during loading instead of hitching the first time a sprite or
+    /// colour fires mid-song. The real batches are kept; only the warmup slots are
+    /// released once the loading screen closes.
+    /// </summary>
+    public void PrewarmVisuals(Chart? chart)
+    {
+        if (_warmupActive)
+        {
+            return;
+        }
+
+        _warmupActive = true;
+
+        var pairs = new List<(BulletProto Proto, Color Color)>();
+        var seen = new HashSet<long>();
+
+        void AddPair(BulletProto proto, Color color)
+        {
+            long key = BatchKey(proto, color);
+
+            if (seen.Add(key))
+            {
+                pairs.Add((proto, color));
+            }
+        }
+
+        if (chart != null)
+        {
+            foreach (ChartNote note in chart.Notes)
+            {
+                BulletProto proto = BulletProto.ByName(note.Proto);
+                AddPair(proto, note.ColorValue);
+
+                if (note.Kind == NoteKind.Splitter)
+                {
+                    BulletProto pieceProto = note.SplitSprite.Length > 0
+                        ? BulletProto.ByName(note.SplitSprite)
+                        : proto;
+                    Color pieceColor = note.HasSplitColor ? note.SplitColorValue : note.ColorValue;
+                    AddPair(pieceProto, pieceColor);
+                }
+            }
+        }
+
+        // Player shots are spawned from code rather than chart notes.
+        AddPair(BulletProto.Ofuda, Palette.White);
+        AddPair(BulletProto.Ofuda, Palette.Amber);
+        AddPair(BulletProto.Needle, Palette.White);
+
+        if (pairs.Count == 0)
+        {
+            // No notes yet (e.g. classic mode): warm every prototype with white.
+            foreach (BulletProto proto in BulletProto.EnemyBullets)
+            {
+                AddPair(proto, Colors.White);
+            }
+        }
+
+        float x = 28f;
+        float y = 28f;
+
+        foreach ((BulletProto proto, Color color) in pairs)
+        {
+            int batchIndex = BatchFor(proto, color);
+            Batch batch = _batches[batchIndex];
+            int slot = AllocateSlot(batch);
+            int o = slot * Stride;
+            float[] buf = batch.Buffer;
+            float scale = (float)(proto.PixelSize.X * proto.DrawScale);
+
+            buf[o + 0] = scale;
+            buf[o + 1] = 0f;
+            buf[o + 3] = x;
+            buf[o + 4] = 0f;
+            buf[o + 5] = -scale;
+            buf[o + 7] = y;
+            buf[o + 8] = 1f;
+            buf[o + 9] = 1f;
+            buf[o + 10] = 1f;
+            buf[o + 11] = 1f;
+
+            batch.Mesh.Buffer = buf;
+            batch.Mesh.VisibleInstanceCount = batch.HighWater;
+            batch.LastVisible = batch.HighWater;
+            _warmupSlots.Add((batchIndex, slot));
+
+            x += 36f;
+
+            if (x > Constants.ViewportW - 28f)
+            {
+                x = 28f;
+                y += 36f;
+            }
+        }
+    }
+
+    /// <summary>Releases the warmup slots and hides the batches until gameplay fills them.</summary>
+    public void ClearPrewarmVisuals()
+    {
+        if (_warmupSlots.Count == 0)
+        {
+            _warmupActive = false;
+            return;
+        }
+
+        foreach ((int batchIndex, int slot) in _warmupSlots)
+        {
+            if (batchIndex < 0 || batchIndex >= _batches.Count)
+            {
+                continue;
+            }
+
+            Batch batch = _batches[batchIndex];
+            FreeSlot(batch, slot);
+            batch.Cursor = 0;
+            batch.Mesh.VisibleInstanceCount = 0;
+            batch.LastVisible = 0;
+        }
+
+        _warmupSlots.Clear();
+        _warmupActive = false;
     }
 
     // ---------------------------------------------------------------------
@@ -267,9 +406,14 @@ public partial class BulletField : Node2D
         b.Alive = true;
         b.Rule = null;
         b.MotionRule = null;
+        b.MotionState = null;
         b.HomingSpeed = 0.0;
+        b.HomingTarget = null;
+        b.HomingTurnRate = 0.0;
+        b.HomingFrames = 0;
         b.AnimationFrame = 0;
-        b.Batch = BatchFor(proto, color, 0);
+        b.Batch = BatchFor(proto, color);
+        b.BatchSlot = AllocateSlot(_batches[b.Batch]);
         b.CacheSpawnValues(proto);
 
         // Taisei: p->angle = carg(p->move.velocity) + p->angle_delta;
@@ -307,23 +451,21 @@ public partial class BulletField : Node2D
             flags: flags, scale: scale, damage: damage);
     }
 
-    private const int MaxAnimationFrames = 32;
-
-    private static long BatchKey(BulletProto proto, Color color, int frame)
+    private static long BatchKey(BulletProto proto, Color color)
     {
-        // Colour is packed into 32 bits of RGBA8; the proto id + frame index make up the rest.
+        // Colour is packed into 32 bits of RGBA8; the proto id makes up the rest.
+        // Animated frames stay in this one batch (the frame is per-instance data).
         uint rgba = ((uint)(byte)(color.R * 255f) << 24)
                     | ((uint)(byte)(color.G * 255f) << 16)
                     | ((uint)(byte)(color.B * 255f) << 8)
                     | (byte)(color.A * 255f);
 
-        long variant = proto.Id * MaxAnimationFrames + Math.Clamp(frame, 0, MaxAnimationFrames - 1);
-        return (variant << 32) | rgba;
+        return ((long)proto.Id << 32) | rgba;
     }
 
-    private int BatchFor(BulletProto proto, Color color, int frame)
+    private int BatchFor(BulletProto proto, Color color)
     {
-        long key = BatchKey(proto, color, frame);
+        long key = BatchKey(proto, color);
 
         if (_batchLookup.TryGetValue(key, out int index))
         {
@@ -334,7 +476,7 @@ public partial class BulletField : Node2D
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform2D,
             UseColors = true,
-            UseCustomData = false,
+            UseCustomData = true,
             Mesh = new QuadMesh(),
             InstanceCount = 0,
             VisibleInstanceCount = 0,
@@ -343,7 +485,7 @@ public partial class BulletField : Node2D
         var node = new MultiMeshInstance2D
         {
             Multimesh = mesh,
-            Texture = proto.TextureForFrame(frame),
+            Texture = proto.BatchTexture,
             Material = proto.UsesBulletShader ? proto.MaterialFor(color) : null,
         };
 
@@ -385,9 +527,49 @@ public partial class BulletField : Node2D
         // Array.Resize keeps the instances already written this frame; a fresh array
         // would drop them and they would pop in a frame later.
         Array.Resize(ref batch.Buffer, capacity * Stride);
+        Array.Resize(ref batch.SlotLive, capacity);
 
         batch.Capacity = capacity;
         batch.Mesh.InstanceCount = capacity;
+    }
+
+    /// <summary>
+    /// Reserves a persistent instance index for a bullet. Existing bullets keep their
+    /// slots, so removing or adding others never changes their relative draw order.
+    /// </summary>
+    private static int AllocateSlot(Batch batch)
+    {
+        int slot = batch.FreeSlots.Count > 0 ? batch.FreeSlots.Pop() : batch.HighWater;
+        EnsureCapacity(batch, slot + 1);
+        batch.SlotLive[slot] = true;
+
+        if (slot >= batch.HighWater)
+        {
+            batch.HighWater = slot + 1;
+        }
+
+        return slot;
+    }
+
+    /// <summary>
+    /// Releases a slot and zeroes its transform/colour so it contributes no pixels
+    /// while it sits between active instances.
+    /// </summary>
+    private static void FreeSlot(Batch batch, int slot)
+    {
+        if (slot < 0 || slot >= batch.Capacity)
+        {
+            return;
+        }
+
+        Array.Clear(batch.Buffer, slot * Stride, Stride);
+        batch.SlotLive[slot] = false;
+        batch.FreeSlots.Push(slot);
+
+        while (batch.HighWater > 0 && !batch.SlotLive[batch.HighWater - 1])
+        {
+            batch.HighWater--;
+        }
     }
 
     // ---------------------------------------------------------------------
@@ -537,8 +719,10 @@ public partial class BulletField : Node2D
 
                 if (frame != b.AnimationFrame)
                 {
+                    // Frame changes only alter per-instance shader data; the bullet
+                    // stays in the same batch + slot so overlapping bullets keep their
+                    // draw order and animated sprites never flicker.
                     b.AnimationFrame = frame;
-                    b.Batch = BatchFor(b.Proto, b.Color, frame);
                 }
             }
 
@@ -576,12 +760,12 @@ public partial class BulletField : Node2D
 
             if (batch.Capacity > 0)
             {
-                if (batch.LastVisible != batch.Cursor)
+                if (batch.LastVisible != batch.HighWater)
                 {
-                    batch.Mesh.VisibleInstanceCount = batch.Cursor;
+                    batch.Mesh.VisibleInstanceCount = batch.HighWater;
                 }
 
-                batch.LastVisible = batch.Cursor;
+                batch.LastVisible = batch.HighWater;
                 batch.Mesh.Buffer = batch.Buffer;
             }
         }
@@ -595,10 +779,14 @@ public partial class BulletField : Node2D
     private void WriteInstance(Bullet b, int t)
     {
         Batch batch = _batches[b.Batch];
+        int slot = b.BatchSlot;
 
-        EnsureCapacity(batch, batch.Cursor + 1);
+        if (slot < 0 || slot >= batch.Capacity)
+        {
+            return;
+        }
 
-        int o = batch.Cursor * Stride;
+        int o = slot * Stride;
         float[] buf = batch.Buffer;
 
         float scale = b.BaseScale * (float)b.Scale;
@@ -635,6 +823,12 @@ public partial class BulletField : Node2D
         buf[o + 8] = 1f;
         buf[o + 9] = 1f;
         buf[o + 10] = 1f;
+
+        // Custom data: animation frame for the atlas shader (unused by static bullets).
+        buf[o + 12] = b.AnimationFrame;
+        buf[o + 13] = 0f;
+        buf[o + 14] = 0f;
+        buf[o + 15] = 0f;
 
         float baseAlpha = b.Kind == BulletKind.Player ? PlayerShotAlpha : 1f;
 
@@ -746,8 +940,41 @@ public partial class BulletField : Node2D
         return true;
     }
 
+    /// <summary>Borrows a reusable motion timeline state for a controlled bullet.</summary>
+    public BulletMotionState RentMotionState()
+    {
+        BulletMotionState state = _motionStatePool.Count > 0
+            ? _motionStatePool.Pop()
+            : new BulletMotionState { Program = EmptyMotion };
+
+        state.Program = EmptyMotion;
+        state.Index = 0;
+        state.Elapsed = 0.0;
+        state.Direction = 0.0;
+        state.BaseSpeed = 0.0;
+        state.SpeedFactor = 1.0;
+        state.Holding = false;
+        state.HoldStartClock = 0.0;
+        state.GroupKey = string.Empty;
+        return state;
+    }
+
     private void Release(Bullet b)
     {
+        if (b.MotionState != null)
+        {
+            b.MotionState.Program = EmptyMotion;
+            _motionStatePool.Push(b.MotionState);
+            b.MotionState = null;
+        }
+
+        if (b.Batch >= 0 && b.Batch < _batches.Count && b.BatchSlot >= 0)
+        {
+            FreeSlot(_batches[b.Batch], b.BatchSlot);
+        }
+
+        b.Batch = -1;
+        b.BatchSlot = -1;
         b.Alive = false;
         _bulletPool.Push(b);
     }
@@ -846,6 +1073,342 @@ public partial class BulletField : Node2D
         }
 
         return best == double.MaxValue ? 999.0 : best;
+    }
+
+    // Reusable scratch buffers for the bot's batched field query. Allocated once
+    // and reused at every decision so planning does not create per-frame garbage.
+    private double[] _botBaseX = Array.Empty<double>();
+    private double[] _botBaseY = Array.Empty<double>();
+    private double[] _botVelX = Array.Empty<double>();
+    private double[] _botVelY = Array.Empty<double>();
+    private double[] _botExtraX = Array.Empty<double>();
+    private double[] _botExtraY = Array.Empty<double>();
+    private double[] _botQuadX = Array.Empty<double>();
+    private double[] _botQuadY = Array.Empty<double>();
+    private double[] _botRetention = Array.Empty<double>();
+    private double[] _botRadius = Array.Empty<double>();
+    private double[] _botExpire = Array.Empty<double>();
+    private double[] _botSampleX = Array.Empty<double>();
+    private double[] _botSampleY = Array.Empty<double>();
+    private double[] _botSampleT = Array.Empty<double>();
+    private int _botEnemyCount;
+    private int _botSampleCount;
+
+    private void EnsureBotBulletCapacity(int needed)
+    {
+        if (_botBaseX.Length >= needed)
+        {
+            return;
+        }
+
+        int capacity = Math.Max(64, needed);
+        Array.Resize(ref _botBaseX, capacity);
+        Array.Resize(ref _botBaseY, capacity);
+        Array.Resize(ref _botVelX, capacity);
+        Array.Resize(ref _botVelY, capacity);
+        Array.Resize(ref _botExtraX, capacity);
+        Array.Resize(ref _botExtraY, capacity);
+        Array.Resize(ref _botQuadX, capacity);
+        Array.Resize(ref _botQuadY, capacity);
+        Array.Resize(ref _botRetention, capacity);
+        Array.Resize(ref _botRadius, capacity);
+        Array.Resize(ref _botExpire, capacity);
+    }
+
+    /// <summary>
+    /// Snapshots enemy bullet positions at the bot's sample times once per
+    /// decision. Simple moves are extrapolated with their real asymptotic /
+    /// accelerated formula (burst rings slow down, accelerated rays speed up)
+    /// rather than constant velocity; changing/curved bullets keep a larger
+    /// margin because their future heading is uncertain. BotPathClearance can
+    /// then score all candidate paths as tight numeric loops.
+    /// </summary>
+    public void PrepareBotField(Cx from, Cx min, Cx max, int legacyFrames, int samples,
+        double margin, double playerSpeed)
+    {
+        _botEnemyCount = 0;
+        _botSampleCount = samples;
+
+        if (_botSampleT.Length < samples)
+        {
+            Array.Resize(ref _botSampleT, samples);
+        }
+
+        // Start very close to now so an imminent collision still steers the
+        // choice, then space the rest evenly to the end of the lookahead.
+        for (int s = 0; s < samples; s++)
+        {
+            double u = samples <= 1 ? 1.0 : s / (double)(samples - 1);
+            _botSampleT[s] = 0.5 + (legacyFrames - 0.5) * u;
+        }
+
+        int bulletCount = _bullets.Count;
+        EnsureBotBulletCapacity(bulletCount);
+
+        double horizon = legacyFrames;
+        double reachMinX = Math.Max(min.X, from.X - playerSpeed * horizon);
+        double reachMaxX = Math.Min(max.X, from.X + playerSpeed * horizon);
+        double reachMinY = Math.Max(min.Y, from.Y - playerSpeed * horizon);
+        double reachMaxY = Math.Min(max.Y, from.Y + playerSpeed * horizon);
+        double tFirst = _botSampleT[0];
+        double tLast = _botSampleT[samples - 1];
+        int count = 0;
+
+        for (int i = 0; i < bulletCount; i++)
+        {
+            Bullet b = _bullets[i];
+
+            if (b.Kind != BulletKind.Enemy)
+            {
+                continue;
+            }
+
+            double age = Frame - b.BirthTime;
+
+            if (b.Timeout > 0.0 && age >= b.Timeout)
+            {
+                continue;
+            }
+
+            MoveParams move = b.Move;
+            bool simple = b.Rule == null && b.MotionState == null
+                          && move.Attraction.IsZero
+                          && Math.Abs(move.Retention.Y) < 1e-12
+                          && move.Retention.X >= 0.0;
+
+            double velX = move.Velocity.X;
+            double velY = move.Velocity.Y;
+            double extraX = 0.0;
+            double extraY = 0.0;
+            double quadX = 0.0;
+            double quadY = 0.0;
+            double retention = 1.0;
+
+            if (simple)
+            {
+                double rx = move.Retention.X;
+
+                if (Math.Abs(rx - 1.0) < 1e-9)
+                {
+                    quadX = 0.5 * move.Acceleration.X;
+                    quadY = 0.5 * move.Acceleration.Y;
+                }
+                else
+                {
+                    double inv = 1.0 - rx;
+                    double vStarX = move.Acceleration.X / inv;
+                    double vStarY = move.Acceleration.Y / inv;
+                    velX = vStarX;
+                    velY = vStarY;
+                    extraX = (move.Velocity.X - vStarX) / inv;
+                    extraY = (move.Velocity.Y - vStarY) / inv;
+                    retention = rx;
+                }
+            }
+
+            double radius = 0.5 * Math.Max(b.CollisionSize.X, b.CollisionSize.Y)
+                            * Math.Max(1.0, b.Scale) + margin
+                            + (simple ? 0.0 : 8.0);
+
+            // Skip bullets whose predicted path cannot come near any position
+            // the player can reach during the lookahead. Curved/scripted bullets
+            // are never filtered because their linear approximation may stray.
+            if (simple)
+            {
+                double startX = b.Pos.X + velX * tFirst + quadX * tFirst * tFirst;
+                double startY = b.Pos.Y + velY * tFirst + quadY * tFirst * tFirst;
+                double endX = b.Pos.X + velX * tLast + quadX * tLast * tLast;
+                double endY = b.Pos.Y + velY * tLast + quadY * tLast * tLast;
+
+                if (extraX != 0.0 || extraY != 0.0)
+                {
+                    double k = 1.0 - Math.Pow(retention, tFirst);
+                    startX += extraX * k;
+                    startY += extraY * k;
+                    k = 1.0 - Math.Pow(retention, tLast);
+                    endX += extraX * k;
+                    endY += extraY * k;
+                }
+
+                double minX = Math.Min(startX, endX) - radius;
+                double maxX = Math.Max(startX, endX) + radius;
+                double minY = Math.Min(startY, endY) - radius;
+                double maxY = Math.Max(startY, endY) + radius;
+
+                if (maxX < reachMinX || minX > reachMaxX
+                    || maxY < reachMinY || minY > reachMaxY)
+                {
+                    continue;
+                }
+            }
+
+            _botBaseX[count] = b.Pos.X;
+            _botBaseY[count] = b.Pos.Y;
+            _botVelX[count] = velX;
+            _botVelY[count] = velY;
+            _botExtraX[count] = extraX;
+            _botExtraY[count] = extraY;
+            _botQuadX[count] = quadX;
+            _botQuadY[count] = quadY;
+            _botRetention[count] = retention;
+            _botRadius[count] = radius;
+            _botExpire[count] = b.Timeout > 0.0 ? Math.Max(0.0, b.Timeout - age) : double.MaxValue;
+            count++;
+        }
+
+        _botEnemyCount = count;
+        int needed = samples * count;
+
+        if (_botSampleX.Length < needed)
+        {
+            int capacity = Math.Max(needed, Math.Max(256, _botSampleX.Length * 2));
+            Array.Resize(ref _botSampleX, capacity);
+            Array.Resize(ref _botSampleY, capacity);
+        }
+
+        for (int s = 0; s < samples; s++)
+        {
+            double t = _botSampleT[s];
+            double t2 = t * t;
+            int offset = s * count;
+
+            for (int i = 0; i < count; i++)
+            {
+                if (t >= _botExpire[i])
+                {
+                    _botSampleX[offset + i] = 1e9;
+                    _botSampleY[offset + i] = 1e9;
+                    continue;
+                }
+
+                double x = _botBaseX[i] + _botVelX[i] * t + _botQuadX[i] * t2;
+                double y = _botBaseY[i] + _botVelY[i] * t + _botQuadY[i] * t2;
+                double extraX = _botExtraX[i];
+                double extraY = _botExtraY[i];
+
+                if (extraX != 0.0 || extraY != 0.0)
+                {
+                    double k = 1.0 - Math.Pow(_botRetention[i], t);
+                    x += extraX * k;
+                    y += extraY * k;
+                }
+
+                _botSampleX[offset + i] = x;
+                _botSampleY[offset + i] = y;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Exact next-physics-tick collision preview for the bot's emergency bomb.
+    /// Simulates the player's segment and each nearby bullet's swept segment
+    /// against the real rotated collision ellipse, so a bomb is only spent when
+    /// the next tick would genuinely connect.
+    /// </summary>
+    public bool BotWouldHitNextTick(Cx playerPos, Cx playerStepPerLegacyFrame,
+        Cx min, Cx max)
+    {
+        _ = min;
+        _ = max;
+        const double dt = Sim.TickScale;
+        Cx nextPlayer = BotArena.Clamp(playerPos + playerStepPerLegacyFrame * dt);
+
+        for (int i = 0; i < _bullets.Count; i++)
+        {
+            Bullet b = _bullets[i];
+
+            if (b.Kind != BulletKind.Enemy)
+            {
+                continue;
+            }
+
+            double scale = Math.Max(0.0, b.Scale);
+            double maxAxis = 0.5 * Math.Max(b.CollisionSize.X, b.CollisionSize.Y) * scale;
+            double dx = playerPos.X - b.Pos.X;
+            double dy = playerPos.Y - b.Pos.Y;
+            double reach = maxAxis + 20.0;
+
+            if (dx * dx + dy * dy > reach * reach)
+            {
+                continue;
+            }
+
+            // Advance a copy of the bullet move by one physics tick.
+            MoveParams nextMove = b.Move;
+            Cx nextBullet = b.Pos;
+            nextMove.Update(ref nextBullet);
+
+            Cx segA = playerPos - b.Pos;
+            Cx segB = nextPlayer - nextBullet;
+            Cx axes = b.CollisionSize * scale;
+            double angle = b.Angle + Math.PI / 2.0;
+
+            if (Geometry.LineSegEllipseIntersect(segA, segB, axes, angle))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Minimum clearance in pixels along a candidate path sampled at the points
+    /// prepared by <see cref="PrepareBotField"/>, accounting for each bullet's
+    /// collision radius plus the safety margin. Clearance above
+    /// <paramref name="maxClearance"/> is clamped to keep open-field scoring
+    /// cheap. The path is clamped to the playfield like the player's movement.
+    /// </summary>
+    public double BotPathClearance(Cx from, Cx stepPerLegacyFrame, Cx min, Cx max,
+        double maxClearance)
+    {
+        int count = _botEnemyCount;
+
+        if (count == 0)
+        {
+            return maxClearance;
+        }
+
+        double worst = maxClearance;
+        double stepX = stepPerLegacyFrame.X;
+        double stepY = stepPerLegacyFrame.Y;
+
+        _ = min;
+        _ = max;
+
+        for (int s = 0; s < _botSampleCount; s++)
+        {
+            double t = _botSampleT[s];
+            BotArena.ClampPoint(from.X + stepX * t, from.Y + stepY * t, out double px, out double py);
+            int offset = s * count;
+
+            for (int i = 0; i < count; i++)
+            {
+                double dx = _botSampleX[offset + i] - px;
+                double dy = _botSampleY[offset + i] - py;
+                double radius = _botRadius[i];
+                double threshold = worst + radius;
+
+                if (threshold <= 0.0)
+                {
+                    continue;
+                }
+
+                double d2 = dx * dx + dy * dy;
+
+                if (d2 < threshold * threshold)
+                {
+                    double clearance = Math.Sqrt(d2) - radius;
+
+                    if (clearance < worst)
+                    {
+                        worst = clearance;
+                    }
+                }
+            }
+        }
+
+        return worst;
     }
 
     /// <summary>Distance to the closest enemy bullet right now (999 when there is none).</summary>

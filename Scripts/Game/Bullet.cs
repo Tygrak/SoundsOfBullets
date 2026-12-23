@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using SoundOfBullets.Charts;
 using SoundOfBullets.Core;
 
 namespace SoundOfBullets.Game;
@@ -74,12 +75,27 @@ public sealed class Bullet
     /// <summary>Constant speed used by rate-limited homing (see <see cref="Patterns.Steer"/>).</summary>
     public double HomingSpeed;
 
+    /// <summary>Target lookup for rate-limited homing (null when there is nothing to home in on).</summary>
+    public Func<Cx?>? HomingTarget;
+
+    /// <summary>Maximum turn per legacy frame for rate-limited homing.</summary>
+    public double HomingTurnRate;
+
+    /// <summary>Legacy frames the homing rule stays active.</summary>
+    public int HomingFrames;
+
     // ---- cached per-spawn values (hot loop, keep them flat) --------------
 
     /// <summary>Index of the MultiMesh batch this bullet is drawn in.</summary>
     public int Batch;
 
-    /// <summary>Current animation frame for animated prototypes.</summary>
+    /// <summary>
+    /// Persistent instance slot inside <see cref="Batch"/>. Kept for the bullet's
+    /// whole lifetime so surviving bullets never swap draw order when others die.
+    /// </summary>
+    public int BatchSlot = -1;
+
+    /// <summary>Current animation frame for animated prototypes (selected in the bullet shader).</summary>
     public int AnimationFrame;
 
     /// <summary>Half the largest sprite side, added to the viewport cull test.</summary>
@@ -119,6 +135,9 @@ public sealed class Bullet
     /// Called before movement with the elapsed time in seconds (1/120 at the normal tick rate).
     /// </summary>
     public Action<Bullet, double>? MotionRule;
+
+    /// <summary>Pooled runtime state used by a controlled motion timeline (see ChartPlayer).</summary>
+    public BulletMotionState? MotionState;
 
     public void CacheSpawnValues(BulletProto proto)
     {

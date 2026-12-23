@@ -14,6 +14,7 @@ public partial class BossPositionBlob : Control
 
     private float _bossX = 240f;
     private bool _drawn;
+    private readonly Vector2[] _points = new Vector2[Segments];
 
     public float BossXForTest => _bossX;
 
@@ -47,14 +48,12 @@ public partial class BossPositionBlob : Control
 
     private void DrawBlob(Vector2 centre, float radiusX, float radiusY, Color color)
     {
-        var points = new Vector2[Segments];
-
         for (int i = 0; i < Segments; i++)
         {
             float angle = MathF.Tau * i / Segments;
-            points[i] = centre + new Vector2(MathF.Cos(angle) * radiusX, MathF.Sin(angle) * radiusY);
+            _points[i] = centre + new Vector2(MathF.Cos(angle) * radiusX, MathF.Sin(angle) * radiusY);
         }
 
-        DrawColoredPolygon(points, color);
+        DrawColoredPolygon(_points, color);
     }
 }

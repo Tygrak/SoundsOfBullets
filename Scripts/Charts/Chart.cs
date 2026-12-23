@@ -332,6 +332,9 @@ public sealed class Chart
     /// <summary>Boss-movement cues (default patrol when empty).</summary>
     public readonly List<BossCue> BossCues = new();
 
+    /// <summary>Timeline background colour/particle cues (base values come from options).</summary>
+    public readonly List<BackgroundCue> BackgroundCues = new();
+
     /// <summary>Group-release events emitted by pattern scripts' <c>release(...)</c> calls.</summary>
     public readonly List<ChartRelease> Releases = new();
 
@@ -406,6 +409,28 @@ public sealed class Chart
             for (int i = 0; i < cueOrder.Length; i++)
             {
                 BossCues[i] = cues[cueOrder[i]];
+            }
+        }
+
+        if (BackgroundCues.Count > 1)
+        {
+            BackgroundCue[] bgCues = BackgroundCues.ToArray();
+            int[] bgOrder = new int[bgCues.Length];
+
+            for (int i = 0; i < bgOrder.Length; i++)
+            {
+                bgOrder[i] = i;
+            }
+
+            Array.Sort(bgOrder, (a, b) =>
+            {
+                int byTime = bgCues[a].Time.CompareTo(bgCues[b].Time);
+                return byTime != 0 ? byTime : a.CompareTo(b);
+            });
+
+            for (int i = 0; i < bgOrder.Length; i++)
+            {
+                BackgroundCues[i] = bgCues[bgOrder[i]];
             }
         }
 

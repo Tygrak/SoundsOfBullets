@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using Godot;
 using SoundOfBullets.Audio;
@@ -80,6 +80,7 @@ public partial class GameRoot : Node2D
     public PlayerController Player = null!;
     public EnemyField Enemies = null!;
     public FxField Fx = null!;
+    public Starfield Stars = null!;
     public Hud Hud = null!;
 
     public string BossName = "BOSS";
@@ -101,6 +102,16 @@ public partial class GameRoot : Node2D
     private LoadingScreen Loading = null!;
     private bool _loadingActive;
     private int _loadingFrames;
+    private bool _loadingWarmupShown;
+    private ulong _loadingWarmupFrame;
+    private bool _loadingGarbageCollected;
+    private bool _loadingStartupSettled;
+    private bool _loadingAudioPaused;
+
+    // One-time cold-start work (OS/GPU driver/runtime warmup) can stall a frame
+    // shortly after the process launches. Keep the opaque loading overlay up past
+    // that window on the first load so gameplay starts on steady frame times.
+    private const long StartupWarmupMs = 5200;
 
     private DeathScreen DeathMenu = null!;
     private bool _deathActive;
@@ -161,13 +172,37 @@ public partial class GameRoot : Node2D
     /// <summary>Player position for homing patterns, or null while the player is gone.</summary>
     public Func<Cx?> PlayerTarget { get; private set; } = null!;
 
+    // Cached so passing the graze callback to the field every physics tick does
+    // not allocate a fresh delegate.
+    private Action<double, Cx, Color> _grazeCallback = null!;
+
     private readonly System.Diagnostics.Stopwatch _frameTimer = new();
     private double _frameMsAccum;
     private int _frameMsCount;
     private double _bulletMsAccum;
-    private int _stressTarget = -1;
+    private int _stressTarget;
     private int _stressCursor;
+    private bool _stressChecked;
     private static readonly bool PerfLog = OS.GetEnvironment("SOB_PERF") == "1";
+    private static readonly int StressTargetFromEnv =
+        int.TryParse(OS.GetEnvironment("SOB_STRESS"), out int stress) && stress > 0 ? stress : -1;
+    private static readonly string LyricTestQuery = OS.GetEnvironment("SOB_LYRICSTEST");
+    private static readonly bool OpenPauseAtFrame40 = OS.GetEnvironment("SOB_OPENPAUSE") == "1";
+    private static readonly string LoadingCaptureSetting = OS.GetEnvironment("SOB_LOADINGCAPTURE");
+
+    // SOB_BENCH: per-process-frame wall times, counted from the first frame after loading.
+    private long _benchLastTicks;
+    private readonly List<double> _benchFrameTimes = new(16384);
+    private double _benchTotalMs;
+    private double _benchMaxMs;
+    private int _benchDropped16;
+    private int _benchDropped33;
+    private double _benchMaxBulletMs;
+    private int _benchPeakBullets;
+    private int _benchPeakBatches;
+    private bool _benchDone;
+    private int _benchStartGc0;
+    private long _benchStartAllocated;
     private static readonly int BombTestFrame = ParseBombTestFrame();
     private static readonly int RestartTestFrame = ParseInt(OS.GetEnvironment("SOB_RESTARTFRAME"));
     private static readonly int HoldRestartFrame = ParseInt(OS.GetEnvironment("SOB_RESTARTHOLD"));
@@ -224,10 +259,17 @@ public partial class GameRoot : Node2D
         public int Boxed;
         public int Near;      // frames with a bullet inside 40 px
         public int Open;      // frames with nothing inside 150 px
+        public int Corner;    // frames spent in an actual playfield corner pocket
+        public double SumX;
+        public double SumY;
     }
 
     private static readonly bool BotMode = DebugFlags.BotMode;
     private static readonly bool BotReport = DebugFlags.BotReport;
+    private bool _autoplayBot;
+    private static readonly StringName ActionMenu = new("menu");
+    private static readonly StringName ActionRestart = new("restart");
+    private static readonly StringName ActionPause = new("pause");
 
     private readonly Dictionary<string, BotSection> _botSections = new();
     private Dictionary<string, int>? _botNotes;
@@ -244,10 +286,13 @@ public partial class GameRoot : Node2D
         Player = GetNode<PlayerController>("Playfield/World/Player");
         Enemies = GetNode<EnemyField>("Playfield/World/Enemies");
         Fx = GetNode<FxField>("Playfield/World/Fx");
+        Stars = GetNode<Starfield>("Playfield/World/Stars");
 
         Hud = GetNode<Hud>("Hud");
         Loading = GetNode<LoadingScreen>("Loading");
         DeathMenu = GetNode<DeathScreen>("DeathMenu");
+
+        _grazeCallback = OnBulletGraze;
 
         Player.Bullets = Bullets;
         Player.AcquireTarget = FindNearestEnemy;
@@ -287,6 +332,15 @@ public partial class GameRoot : Node2D
         Music.Player.Lasers = Lasers;
 
         bool startInEditor = Session.StartInEditor;
+        _autoplayBot = OS.IsDebugBuild()
+                       && (GameSettings.AutoplayBot || Session.AutoplayBot)
+                       && !startInPatternRoom && !startInEditor;
+
+        if (_autoplayBot)
+        {
+            Player.EnableAutoplay();
+        }
+
         Session.Clear();
 
         GetWindow().FilesDropped += OnFilesDropped;
@@ -368,6 +422,11 @@ public partial class GameRoot : Node2D
         if (OS.GetEnvironment("SOB_EDITPLAYTEST") == "1")
         {
             CallDeferred(nameof(RunEditorPlayTest));
+        }
+
+        if (OS.GetEnvironment("SOB_BULLETORDERTEST") == "1")
+        {
+            CallDeferred(nameof(RunBulletOrderTest));
         }
 
         if (OS.GetEnvironment("SOB_LIBRARYTEST") == "1")
@@ -529,6 +588,18 @@ public partial class GameRoot : Node2D
     /// Physics runs at 120 Hz; legacy 60 Hz frame counters (Frame) advance on the
     /// first tick of each pair, while movement/spawning use every tick.
     /// </summary>
+    /// <summary>
+    /// Pushes the resolved background look (options baseline + chart cues at the
+    /// current clock) into the Starfield. Runs every physics tick, including while
+    /// paused/options are open, so colour/particle changes apply immediately.
+    /// </summary>
+    private void SyncBackground()
+    {
+        Chart? chart = _patternRoomMode ? null : Music?.Chart;
+        float time = Music?.Player != null ? (float)Music.Player.Clock : 0f;
+        Stars.ApplyBackground(chart, time, GameSettings.BackgroundParticles);
+    }
+
     private void AdvanceClock()
     {
         _framePhase ^= 1;
@@ -643,8 +714,8 @@ public partial class GameRoot : Node2D
         Enemies.Update();
 
         Lasers.SetFrame(Frame);
-        Lasers.Update(Player, Frame, OnBulletGraze, collidePlayer: takeHits);
-        Bullets.Update(Player, Enemies.Enemies, OnBulletGraze, collidePlayer: takeHits);
+        Lasers.Update(Player, Frame, _grazeCallback, collidePlayer: takeHits);
+        Bullets.Update(Player, Enemies.Enemies, _grazeCallback, collidePlayer: takeHits);
         Fx.Update(delta);
         UpdateBomb();
         _patternRoom?.UpdateTimer(_roomTime, RoomDuration, _roomPaused);
@@ -668,10 +739,15 @@ public partial class GameRoot : Node2D
     {
         _loadingActive = true;
         _loadingFrames = 0;
+        _loadingWarmupShown = false;
+        _loadingWarmupFrame = 0;
+        _loadingGarbageCollected = false;
+        _loadingAudioPaused = false;
+        Bullets.ClearPrewarmVisuals();
         Player.Frozen = true;
         Player.Visible = false;
         _restartHold = 0;
-        _restartLocked = Input.IsActionPressed("restart");
+        _restartLocked = Input.IsActionPressed(ActionRestart);
         Hud.SetRestartHold(0f);
 
         // Switching tracks mid-run must not leave bullets or the old boss behind.
@@ -679,6 +755,7 @@ public partial class GameRoot : Node2D
         Lasers.Clear();
         Enemies.Clear();
         Fx.Clear();
+        Fx.Prewarm();
         _conductor = null;
 
         Loading.ShowTrack(Music.SongName, LoadingStage(Music.State), Music.LoadProgress);
@@ -695,6 +772,132 @@ public partial class GameRoot : Node2D
         {
             ShowSongBanner();
         }
+
+        if (DebugFlags.BenchMode)
+        {
+            _benchLastTicks = 0;
+            _benchStartGc0 = GC.CollectionCount(0);
+            _benchStartAllocated = GC.GetTotalAllocatedBytes(false);
+        }
+    }
+
+    /// <summary>
+    /// SOB_BENCH frame pacing recorder: measures wall-clock time between rendered
+    /// process frames after loading finishes. A frame over 16.67 ms would miss a
+    /// 60 Hz deadline and is counted as a dropped frame.
+    /// </summary>
+    public override void _Process(double delta)
+    {
+        if (!DebugFlags.BenchMode || _benchDone)
+        {
+            return;
+        }
+
+        if (Music == null || Music.IsLoading || _loadingActive || Editor.Active)
+        {
+            _benchLastTicks = 0;
+            return;
+        }
+
+        long now = System.Diagnostics.Stopwatch.GetTimestamp();
+
+        if (_benchLastTicks != 0)
+        {
+            double ms = (now - _benchLastTicks) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            _benchFrameTimes.Add(ms);
+            _benchTotalMs += ms;
+
+            if (ms > _benchMaxMs)
+            {
+                _benchMaxMs = ms;
+            }
+
+            if (ms > 1000.0 / 60.0)
+            {
+                _benchDropped16++;
+
+                if (_benchDropped16 <= 25)
+                {
+                    GD.Print($"BENCH slow song=\"{Music.SongName}\" frame={_benchFrameTimes.Count} " +
+                             $"t={Music.Player.Clock:0.00}s ms={ms:0.000} bullets={Bullets.ActiveCount} " +
+                             $"bulletMs={Bullets.LastUpdateMs:0.000} gc={GC.CollectionCount(0)}");
+                }
+            }
+
+            if (ms > 2000.0 / 60.0)
+            {
+                _benchDropped33++;
+            }
+
+            if (_benchFrameTimes.Count % 1200 == 0)
+            {
+                double avg = _benchTotalMs / _benchFrameTimes.Count;
+                GD.Print($"BENCH progress song=\"{Music.SongName}\" frames={_benchFrameTimes.Count} " +
+                         $"t={Music.Player.Clock:0.0}s avgMs={avg:0.000} maxMs={_benchMaxMs:0.000} " +
+                         $"dropped16={_benchDropped16} dropped33={_benchDropped33} " +
+                         $"bullets={Bullets.ActiveCount} peak={_benchPeakBullets}");
+            }
+        }
+
+        _benchLastTicks = now;
+    }
+
+    private static double BenchPercentile(List<double> sorted, double fraction)
+    {
+        if (sorted.Count == 0)
+        {
+            return 0.0;
+        }
+
+        int index = (int)Math.Floor((sorted.Count - 1) * fraction);
+        return sorted[Math.Clamp(index, 0, sorted.Count - 1)];
+    }
+
+    private void TrackBenchPhysics()
+    {
+        if (!DebugFlags.BenchMode)
+        {
+            return;
+        }
+
+        if (Bullets.ActiveCount > _benchPeakBullets)
+        {
+            _benchPeakBullets = Bullets.ActiveCount;
+        }
+
+        if (Bullets.BatchCount > _benchPeakBatches)
+        {
+            _benchPeakBatches = Bullets.BatchCount;
+        }
+
+        if (Bullets.LastUpdateMs > _benchMaxBulletMs)
+        {
+            _benchMaxBulletMs = Bullets.LastUpdateMs;
+        }
+    }
+
+    private void FinishBenchmark()
+    {
+        _benchDone = true;
+
+        var sorted = new List<double>(_benchFrameTimes);
+        sorted.Sort();
+
+        double wall = _benchTotalMs / 1000.0;
+        double avg = sorted.Count > 0 ? _benchTotalMs / sorted.Count : 0.0;
+        double fps = wall > 0.0 ? sorted.Count / wall : 0.0;
+
+        GD.Print($"BENCH song=\"{Music.SongName}\" frames={sorted.Count} sim={Music.TrackDuration:0.00}s " +
+                 $"wall={wall:0.00}s fps={fps:0.00} avgMs={avg:0.000} " +
+                 $"p50Ms={BenchPercentile(sorted, 0.50):0.000} " +
+                 $"p99Ms={BenchPercentile(sorted, 0.99):0.000} " +
+                 $"p999Ms={BenchPercentile(sorted, 0.999):0.000} maxMs={_benchMaxMs:0.000} " +
+                 $"dropped16={_benchDropped16} dropped33={_benchDropped33} " +
+                 $"peakBullets={_benchPeakBullets} peakBatches={_benchPeakBatches} " +
+                 $"maxBulletMs={_benchMaxBulletMs:0.000} fired={Music.Player.FiredNotes} " +
+                 $"gcs={GC.CollectionCount(0) - _benchStartGc0} " +
+                 $"allocKB={(GC.GetTotalAllocatedBytes(false) - _benchStartAllocated) / 1024.0:0}");
+        GetTree().Quit();
     }
 
     /// <summary>
@@ -766,9 +969,35 @@ public partial class GameRoot : Node2D
         _conductor.Pulse = 1f + 0.12f * pulse;
     }
 
-    private BossSpriteSet ResolveBossVisual(Chart? chart) =>
-        BossSprites.ResolveSet(chart?.BossSprite, chart?.BossSpriteFps ?? Chart.DefaultBossSpriteFps,
-            chart?.BossSpriteScale ?? 0f, Music.SongName);
+    private string? _bossVisualSprite;
+    private float _bossVisualFps = float.NaN;
+    private float _bossVisualScale = float.NaN;
+    private string _bossVisualSong = string.Empty;
+    private BossSpriteSet? _bossVisual;
+
+    private BossSpriteSet ResolveBossVisual(Chart? chart)
+    {
+        string sprite = chart?.BossSprite ?? string.Empty;
+        float fps = chart?.BossSpriteFps ?? Chart.DefaultBossSpriteFps;
+        float scale = chart?.BossSpriteScale ?? 0f;
+        string song = Music.SongName;
+
+        if (_bossVisual != null
+            && fps == _bossVisualFps
+            && scale == _bossVisualScale
+            && string.Equals(song, _bossVisualSong, StringComparison.Ordinal)
+            && string.Equals(sprite, _bossVisualSprite, StringComparison.Ordinal))
+        {
+            return _bossVisual;
+        }
+
+        _bossVisualSprite = sprite;
+        _bossVisualFps = fps;
+        _bossVisualScale = scale;
+        _bossVisualSong = song;
+        _bossVisual = BossSprites.ResolveSet(sprite, fps, scale, song);
+        return _bossVisual;
+    }
 
     public override void _ExitTree()
     {
@@ -847,6 +1076,12 @@ public partial class GameRoot : Node2D
 
         _editorTestMode = false;
         _editorTestStart = 0f;
+
+        if (_autoplayBot)
+        {
+            _autoplayBot = false;
+            Player.DisableMenuAutoplay();
+        }
 
         if (Editor.Active)
         {
@@ -930,13 +1165,14 @@ public partial class GameRoot : Node2D
             AuthorScore = Music.Chart?.AuthorScore ?? 0,
             AuthorScoreCandidate = authorCandidate,
             IsValidation = _validationRun,
+            IsAutoplay = _autoplayBot,
             ChartPath = Music.ChartPath ?? string.Empty,
         };
 
         // The no-bomb / no-hit bonus is awarded on the results screen at the end.
         Session.LastResult.Score += Session.LastResult.PerfectionBonus;
 
-        if (!_validationRun && !DebugFlags.Automated)
+        if (!_validationRun && !DebugFlags.Automated && !_autoplayBot)
         {
             HighScores.Record(Music.SongName, Session.LastResult.Score);
         }
@@ -1212,6 +1448,90 @@ public partial class GameRoot : Node2D
                  $"editorEscPause={editorEscPause} " +
                  $"clock={startedClock:0.000} resetClock={resetClock:0.000}");
         GD.Print("EDITPLAYTEST done");
+    }
+
+    /// <summary>
+    /// Scripted render-order check (<c>SOB_BULLETORDERTEST=1</c>): animated bullets
+    /// share one batch per sprite/colour, keep a persistent instance slot while they
+    /// live, and keep that slot when other bullets are removed or added.
+    /// </summary>
+    private async void RunBulletOrderTest()
+    {
+        await Frames(2);
+        var field = new BulletField();
+        AddChild(field);
+        await Frames(2);
+
+        field.Frame = 0;
+        Color color = new("#5e0447");
+        var survivors = new List<Bullet>();
+
+        for (int i = 0; i < 4; i++)
+        {
+            Bullet? b = field.Spawn(BulletProto.Fire,
+                new Cx(180 + i * 36, 220),
+                MoveParams.Linear(Cx.Zero),
+                color,
+                flags: BulletFlags.NoCollision | BulletFlags.NoMove,
+                timeout: i == 0 ? 4 : 1000);
+
+            if (b != null && i > 0)
+            {
+                survivors.Add(b);
+            }
+        }
+
+        field.Update(Player, Enemies.Enemies, (_, _, _) => { }, collidePlayer: false);
+        bool singleBatch = field.BatchCount == 1;
+        var savedBatch = new int[survivors.Count];
+        var savedSlot = new int[survivors.Count];
+
+        for (int i = 0; i < survivors.Count; i++)
+        {
+            savedBatch[i] = survivors[i].Batch;
+            savedSlot[i] = survivors[i].BatchSlot;
+        }
+
+        var uniqueSlots = new HashSet<int>(savedSlot);
+        bool unique = uniqueSlots.Count == survivors.Count;
+
+        bool stable = true;
+        bool animated = false;
+
+        for (int step = 1; step <= 24; step++)
+        {
+            field.Frame = step;
+
+            if (step % 3 == 0)
+            {
+                field.Spawn(BulletProto.Fire,
+                    new Cx(120 + step * 3, 300),
+                    MoveParams.Linear(Cx.Zero),
+                    color,
+                    flags: BulletFlags.NoCollision | BulletFlags.NoMove,
+                    timeout: 1000);
+            }
+
+            field.Update(Player, Enemies.Enemies, (_, _, _) => { }, collidePlayer: false);
+
+            for (int i = 0; i < survivors.Count; i++)
+            {
+                Bullet b = survivors[i];
+                stable &= b.Batch == savedBatch[i] && b.BatchSlot == savedSlot[i];
+                animated |= b.AnimationFrame > 0;
+            }
+        }
+
+        bool countsOk = field.WrittenInstances == field.ActiveCount
+                        && field.ActiveCount == 3 + 8;
+
+        GD.Print($"BULLETORDERTEST batches={field.BatchCount} single={singleBatch} " +
+                 $"slotsUnique={unique} animated={animated} stable={stable} counts={countsOk} " +
+                 $"active={field.ActiveCount} written={field.WrittenInstances}");
+
+        field.QueueFree();
+        await Frames(1);
+        GD.Print("BULLETORDERTEST done");
     }
 
     /// <summary>
@@ -3677,6 +3997,7 @@ public partial class GameRoot : Node2D
     public override void _PhysicsProcess(double delta)
     {
         _frameTimer.Restart();
+        SyncBackground();
 
         if (_patternRoomMode)
         {
@@ -3698,9 +4019,7 @@ public partial class GameRoot : Node2D
             Music.Player.Frame = Frame;
             Music.Update();
 
-            string loadingCapture = OS.GetEnvironment("SOB_LOADINGCAPTURE");
-
-            if (loadingCapture.Length > 0 && _loadingFrames == ParseInt(loadingCapture))
+            if (LoadingCaptureSetting.Length > 0 && _loadingFrames == ParseInt(LoadingCaptureSetting))
             {
                 ScreenCapture.Save(this, "loading_capture");
                 GD.Print($"LOADINGCAPTURE frame={_loadingFrames} song={Music.SongName} " +
@@ -3713,12 +4032,63 @@ public partial class GameRoot : Node2D
 
         if (_loadingActive)
         {
+            // Draw one warmup frame of every bullet prototype behind the opaque loading
+            // screen so shader compilation and texture uploads never hitch gameplay.
+            if (!_loadingWarmupShown && !Music.IsLoading && Music.HasChart)
+            {
+                Bullets.PrewarmVisuals(Music.Chart);
+                _loadingWarmupShown = true;
+                // Record the render frame so at least one presented frame draws the
+                // warmup instances before they are cleared. Physics can tick twice
+                // per rendered frame, which would otherwise clear them unseen.
+                _loadingWarmupFrame = Engine.GetProcessFrames();
+                Music.Player.Frame = Frame;
+                Hud.Sync(this, delta);
+                return;
+            }
+
+            if (_loadingWarmupShown && Engine.GetProcessFrames() <= _loadingWarmupFrame + 2)
+            {
+                return;
+            }
+
+            if (!_loadingStartupSettled && !Editor.Active && Time.GetTicksMsec() < StartupWarmupMs)
+            {
+                if (!_loadingAudioPaused)
+                {
+                    // The track may already be "playing" beneath the overlay; hold it
+                    // at the start so the settle wait does not skip the opening bars.
+                    _loadingAudioPaused = true;
+                    Music.SetPaused(true);
+                }
+
+                return;
+            }
+
+            if (_loadingAudioPaused)
+            {
+                _loadingAudioPaused = false;
+                Music.SetPaused(false);
+            }
+
+            _loadingStartupSettled = true;
+            Bullets.ClearPrewarmVisuals();
+
+            if (!_loadingGarbageCollected)
+            {
+                // Decoding, analysis, chart parsing and the warmup batches leave
+                // one-time garbage behind. Collect it behind the loading overlay so
+                // gameplay starts with a clean generation budget.
+                _loadingGarbageCollected = true;
+                GC.Collect();
+            }
+
             FinishLoading();
         }
 
         // Esc during an editor test goes straight back to the chart editor at the
         // play head that started the test (no pause menu).
-        if (_editorTestMode && !Editor.Active && Input.IsActionJustPressed("pause"))
+        if (_editorTestMode && !Editor.Active && Input.IsActionJustPressed(ActionPause))
         {
             ReturnToEditorFromTest("test ended - back in the editor");
             return;
@@ -3734,17 +4104,15 @@ public partial class GameRoot : Node2D
             return;
         }
 
-        string lyricTest = OS.GetEnvironment("SOB_LYRICSTEST");
-
-        if (lyricTest.Length > 0 && !_lyricTestDone && Music.HasChart)
+        if (LyricTestQuery.Length > 0 && !_lyricTestDone && Music.HasChart)
         {
             _lyricTestDone = true;
             GD.Print($"LYRICSTEST fetching for '{Music.SongName}'");
-            Music.FetchLyrics(lyricTest == "1" ? null : lyricTest,
+            Music.FetchLyrics(LyricTestQuery == "1" ? null : LyricTestQuery,
                 status => GD.Print($"LYRICSTEST result: {status}"));
         }
 
-        if (Input.IsActionJustPressed("menu"))
+        if (Input.IsActionJustPressed(ActionMenu))
         {
             ReturnToMenu();
             return;
@@ -3754,7 +4122,7 @@ public partial class GameRoot : Node2D
         // the feedback: it fills while the key is down and vanishes on release.
         if (!Editor.Active && !Pause.IsOpen)
         {
-            if (Input.IsActionPressed("restart"))
+            if (Input.IsActionPressed(ActionRestart))
             {
                 // The press that fired a restart stays locked until R is released, so
                 // holding R never resets the run again immediately after the reset.
@@ -3786,7 +4154,7 @@ public partial class GameRoot : Node2D
             }
         }
 
-        if (Input.IsActionJustPressed("pause") && !Editor.Active)
+        if (Input.IsActionJustPressed(ActionPause) && !Editor.Active)
         {
             if (_pauseOpenedFromEditor)
             {
@@ -3818,7 +4186,7 @@ public partial class GameRoot : Node2D
                 Hud.SetRestartHold(0f);
             }
 
-            if (!Input.IsActionPressed("restart"))
+            if (!Input.IsActionPressed(ActionRestart))
             {
                 _restartLocked = false;
             }
@@ -3842,7 +4210,7 @@ public partial class GameRoot : Node2D
         Bullets.Frame = Frame;
         Player.Frame = Frame;
 
-        if (OS.GetEnvironment("SOB_OPENPAUSE") == "1" && Frame == 40 && !Pause.IsOpen)
+        if (OpenPauseAtFrame40 && Frame == 40 && !Pause.IsOpen)
         {
             Pause.Open();
         }
@@ -3881,6 +4249,12 @@ public partial class GameRoot : Node2D
 
         if (Music.SongFinished && !_resultShown)
         {
+            if (DebugFlags.BenchMode)
+            {
+                FinishBenchmark();
+                return;
+            }
+
             if (_editorTestMode)
             {
                 ReturnToEditorFromTest();
@@ -3895,8 +4269,10 @@ public partial class GameRoot : Node2D
         Enemies.Update();
         CheckEnemyCollisions();
         Lasers.SetFrame(Frame);
-        Lasers.Update(Player, Frame, OnBulletGraze);
-        Bullets.Update(Player, Enemies.Enemies, OnBulletGraze);
+        bool collide = !DebugFlags.BenchMode;
+        Lasers.Update(Player, Frame, _grazeCallback, collidePlayer: collide);
+        Bullets.Update(Player, Enemies.Enemies, _grazeCallback, collidePlayer: collide);
+        TrackBenchPhysics();
         Fx.Update(delta);
         UpdateBomb();
 
@@ -3947,8 +4323,8 @@ public partial class GameRoot : Node2D
         Enemies.Update();
 
         Lasers.SetFrame(Frame);
-        Lasers.Update(Player, Frame, OnBulletGraze, collidePlayer: false);
-        Bullets.Update(Player, Enemies.Enemies, OnBulletGraze, collidePlayer: false);
+        Lasers.Update(Player, Frame, _grazeCallback, collidePlayer: false);
+        Bullets.Update(Player, Enemies.Enemies, _grazeCallback, collidePlayer: false);
         Fx.Update(delta);
     }
 
@@ -3974,6 +4350,8 @@ public partial class GameRoot : Node2D
         }
 
         stats.Frames++;
+        stats.SumX += Player.Pos.X;
+        stats.SumY += Player.Pos.Y;
 
         double clear = Bullets.NearestEnemyDistance(Player.Pos);
         stats.SumClear += clear;
@@ -3997,6 +4375,12 @@ public partial class GameRoot : Node2D
         if (Player.BotBoxed)
         {
             stats.Boxed++;
+        }
+
+        if ((Player.Pos.X < 100.0 || Player.Pos.X > 380.0)
+            && (Player.Pos.Y < 150.0 || Player.Pos.Y > 470.0))
+        {
+            stats.Corner++;
         }
 
         if (HitsTaken > _botHitsSeen)
@@ -4024,7 +4408,7 @@ public partial class GameRoot : Node2D
         Dictionary<string, HashSet<string>> variants = BotVariants();
 
         GD.Print($"BOT song={Music.SongName} t={Music.Player.Clock:0.0}s " +
-                 $"hits={HitsTaken} graze={GrazeCount} lives={Player.Lives}");
+                 $"hits={HitsTaken} graze={GrazeCount} lives={Player.Lives} bombs={BombsUsed}");
 
         foreach ((string mood, BotSection s) in _botSections)
         {
@@ -4036,7 +4420,9 @@ public partial class GameRoot : Node2D
                      $"min={s.MinClear,6:0.0} avg={s.SumClear / frames,6:0.0} " +
                      $"press={s.SumPressure / frames,5:0.0} " +
                      $"near={100.0 * s.Near / frames,4:0.0}% open={100.0 * s.Open / frames,4:0.0}% " +
-                     $"boxed={100.0 * s.Boxed / frames,4:0.0}%");
+                     $"boxed={100.0 * s.Boxed / frames,4:0.0}% " +
+                     $"corner={100.0 * s.Corner / frames,4:0.0}% " +
+                     $"avgpos={s.SumX / frames,3:0},{s.SumY / frames,3:0}");
         }
     }
 
@@ -4102,15 +4488,15 @@ public partial class GameRoot : Node2D
     /// </summary>
     private void RunStress()
     {
+        if (!_stressChecked)
+        {
+            _stressChecked = true;
+            _stressTarget = StressTargetFromEnv;
+        }
+
         if (_stressTarget < 0)
         {
-            string env = OS.GetEnvironment("SOB_STRESS");
-
-            if (!int.TryParse(env, out _stressTarget) || _stressTarget <= 0)
-            {
-                _stressTarget = -1;
-                return;
-            }
+            return;
         }
 
         int deficit = _stressTarget - Bullets.ActiveCount;
@@ -4186,8 +4572,12 @@ public partial class GameRoot : Node2D
         // radius used for player shots.
         const double hurtRadius = 18.0;
 
-        foreach (Enemy enemy in Enemies.Enemies)
+        IReadOnlyList<Enemy> enemies = Enemies.Enemies;
+
+        for (int i = 0; i < enemies.Count; i++)
         {
+            Enemy enemy = enemies[i];
+
             if (!enemy.Alive)
             {
                 continue;
@@ -4216,7 +4606,7 @@ public partial class GameRoot : Node2D
     {
         _deathActive = true;
         _restartHold = 0;
-        _restartLocked = Input.IsActionPressed("restart");
+        _restartLocked = Input.IsActionPressed(ActionRestart);
         Hud.SetRestartHold(0f);
         Player.Frozen = true;
         Music.SetPaused(true);
@@ -4227,7 +4617,7 @@ public partial class GameRoot : Node2D
 
     private void HandleDeathInput()
     {
-        if (Input.IsActionPressed("restart"))
+        if (Input.IsActionPressed(ActionRestart))
         {
             if (!_restartLocked)
             {
@@ -4283,7 +4673,7 @@ public partial class GameRoot : Node2D
         DeathMenu.HideScreen();
         _gameOverHandled = false;
         _restartHold = 0;
-        _restartLocked = Input.IsActionPressed("restart");
+        _restartLocked = Input.IsActionPressed(ActionRestart);
         Hud.SetRestartHold(0f);
 
         Player.Frozen = false;
@@ -4304,7 +4694,7 @@ public partial class GameRoot : Node2D
 
         RestartCount++;
         _restartHold = 0;
-        _restartLocked = Input.IsActionPressed("restart");
+        _restartLocked = Input.IsActionPressed(ActionRestart);
         Hud.SetRestartHold(0f);
 
         _deathActive = false;
@@ -4362,8 +4752,12 @@ public partial class GameRoot : Node2D
         Enemy? best = null;
         double bestDistance = double.MaxValue;
 
-        foreach (Enemy e in Enemies.Enemies)
+        IReadOnlyList<Enemy> enemies = Enemies.Enemies;
+
+        for (int i = 0; i < enemies.Count; i++)
         {
+            Enemy e = enemies[i];
+
             if (!e.Alive)
             {
                 continue;
@@ -4491,8 +4885,12 @@ public partial class GameRoot : Node2D
         {
             _bombDamaged = true;
 
-            foreach (Enemy enemy in Enemies.Enemies)
+            IReadOnlyList<Enemy> enemies = Enemies.Enemies;
+
+            for (int i = 0; i < enemies.Count; i++)
             {
+                Enemy enemy = enemies[i];
+
                 if (!enemy.Alive || enemy.Invulnerable)
                 {
                     continue;

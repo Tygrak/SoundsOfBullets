@@ -1,6 +1,5 @@
 using System;
 using Godot;
-using SoundOfBullets.Audio;
 using SoundOfBullets.Core;
 using SoundOfBullets.Game;
 
@@ -25,9 +24,6 @@ public partial class Hud : CanvasLayer
     private Label _bossName = null!;
     private Label _banner = null!;
     private Label _state = null!;
-    private Label _songName = null!;
-    private Label _songInfo = null!;
-    private Label _songStatus = null!;
 
     private ColorRect _bossBarBack = null!;
     private ColorRect _bossBarFill = null!;
@@ -44,6 +40,18 @@ public partial class Hud : CanvasLayer
 
     private float _bannerAge = 999f;
 
+    // Cached text sources so the HUD does not allocate strings every physics tick.
+    private int _hudTick;
+    private int _shownScore = int.MinValue;
+    private int _shownDamage = int.MinValue;
+    private int _shownGrazeCount = int.MinValue;
+    private int _shownGrazeScore = int.MinValue;
+    private int _shownLives = int.MinValue;
+    private int _shownBombs = int.MinValue;
+    private int _shownHudState = int.MinValue;
+    private string _shownBossCaption = "\u0000";
+    private string _shownBossName = "\u0000";
+
     public override void _Ready()
     {
         _scoreValue = GetNode<Label>("ScoreValue");
@@ -55,9 +63,6 @@ public partial class Hud : CanvasLayer
         _bossName = GetNode<Label>("BossName");
         _banner = GetNode<Label>("Banner");
         _state = GetNode<Label>("State");
-        _songName = GetNode<Label>("SongName");
-        _songInfo = GetNode<Label>("SongInfo");
-        _songStatus = GetNode<Label>("SongStatus");
 
         _bossBarBack = GetNode<ColorRect>("BossBarBack");
         _bossBarFill = GetNode<ColorRect>("BossBarFill");
@@ -123,28 +128,58 @@ public partial class Hud : CanvasLayer
         // Invariant formatting so the readout does not change with the OS locale.
         var n = System.Globalization.CultureInfo.InvariantCulture;
 
-        _scoreValue.Text = game.Score.ToString("N0", n);
-        _damageValue.Text = "DMG   " + game.DamagePoints.ToString("N0", n);
-        _grazeValue.Text = "GRAZE " + game.GrazeCount.ToString(n) + "  +" + game.GrazeScore.ToString("N0", n);
+        // Score/damage/graze change every time a shot connects; refresh their text
+        // at 10 Hz instead of allocating strings or reflowing labels every tick.
+        _hudTick++;
+        bool refreshStats = _hudTick % 12 == 0;
 
-        _livesValue.Text = game.Player.Lives.ToString(n);
-        _bombsValue.Text = game.Player.Bombs.ToString(n);
+        int score = game.Score;
 
-        if (game.IsDeathScreenOpen)
+        if (refreshStats && score != _shownScore)
         {
-            _state.Text = string.Empty;
+            _shownScore = score;
+            _scoreValue.Text = score.ToString("N0", n);
         }
-        else if (game.Player.GameOver)
+
+        int damage = game.DamagePoints;
+
+        if (refreshStats && damage != _shownDamage)
         {
-            _state.Text = "GAME OVER\nhold R";
+            _shownDamage = damage;
+            _damageValue.Text = "DMG   " + damage.ToString("N0", n);
         }
-        else if (game.IsPaused)
+
+        if (refreshStats && (game.GrazeCount != _shownGrazeCount || game.GrazeScore != _shownGrazeScore))
         {
-            _state.Text = "PAUSED";
+            _shownGrazeCount = game.GrazeCount;
+            _shownGrazeScore = game.GrazeScore;
+            _grazeValue.Text = "GRAZE " + _shownGrazeCount.ToString(n) + "  +" + _shownGrazeScore.ToString("N0", n);
         }
-        else
+
+        if (game.Player.Lives != _shownLives)
         {
-            _state.Text = string.Empty;
+            _shownLives = game.Player.Lives;
+            _livesValue.Text = _shownLives.ToString(n);
+        }
+
+        if (game.Player.Bombs != _shownBombs)
+        {
+            _shownBombs = game.Player.Bombs;
+            _bombsValue.Text = _shownBombs.ToString(n);
+        }
+
+        int hudState = game.IsDeathScreenOpen ? 0 : game.Player.GameOver ? 1 : game.IsPaused ? 2 : 3;
+
+        if (hudState != _shownHudState)
+        {
+            _shownHudState = hudState;
+            _state.Text = hudState switch
+            {
+                0 => string.Empty,
+                1 => "GAME OVER\nhold R",
+                2 => "PAUSED",
+                _ => string.Empty,
+            };
         }
 
         Enemy? boss = game.Enemies.Boss;
@@ -152,8 +187,8 @@ public partial class Hud : CanvasLayer
 
         if (musicMode)
         {
-            _bossCaption.Text = "NOW PLAYING";
-            _bossName.Text = game.Music!.SongName;
+            SetLabelText(_bossCaption, ref _shownBossCaption, "NOW PLAYING");
+            SetLabelText(_bossName, ref _shownBossName, game.Music!.SongName);
 
             // Boss gauge = conductor health (it can be shot), thin bar = song position.
             if (boss != null)
@@ -179,8 +214,8 @@ public partial class Hud : CanvasLayer
         {
             _bossBarBack.Visible = true;
             _bossBarFill.Visible = true;
-            _bossCaption.Text = "BOSS";
-            _bossName.Text = game.BossName;
+            SetLabelText(_bossCaption, ref _shownBossCaption, "BOSS");
+            SetLabelText(_bossName, ref _shownBossName, game.BossName);
 
             float ratio = (float)(boss.Hp / boss.MaxHp);
             _bossBarFill.Size = new Vector2(480f * Mathf.Clamp(ratio, 0f, 1f), 5);
@@ -192,12 +227,10 @@ public partial class Hud : CanvasLayer
         {
             _bossBarBack.Visible = false;
             _bossBarFill.Visible = false;
-            _bossName.Text = string.Empty;
+            SetLabelText(_bossName, ref _shownBossName, string.Empty);
             _songBarBack.Visible = false;
             _songBarFill.Visible = false;
         }
-
-        SyncMusicPanel(game);
 
         bool showBossBlob = GameSettings.BossPositionBlob && boss != null;
         _bossBlob.Visible = showBossBlob;
@@ -220,43 +253,14 @@ public partial class Hud : CanvasLayer
         }
     }
 
-    /// <summary>Song name, BPM/key and the load/analysis status.</summary>
-    private void SyncMusicPanel(GameRoot game)
+    /// <summary>Writes a label only when its cached text actually changed.</summary>
+    private static void SetLabelText(Label label, ref string cache, string text)
     {
-        if (game.Music == null)
+        if (!string.Equals(cache, text, StringComparison.Ordinal))
         {
-            _songName.Text = string.Empty;
-            _songInfo.Text = string.Empty;
-            _songStatus.Text = string.Empty;
-            return;
-        }
-
-        _songName.Text = game.Music.State == MusicState.Unavailable
-            ? "(classic stage)"
-            : game.Music.SongName;
-
-        SongAnalysis? analysis = game.Music.Analysis;
-
-        if (analysis != null && game.Music.State == MusicState.Playing)
-        {
-            if (analysis.Genre == "chart")
-            {
-                // A saved chart is playing: the tempo comes from the file, but there is
-                // no drum analysis behind it.
-                _songInfo.Text = $"{analysis.Bpm:0.0} BPM";
-                _songStatus.Text = $"{game.Music.SongIndex + 1}/{game.Music.Songs.Count}";
-            }
-            else
-            {
-                _songInfo.Text = $"{analysis.Bpm:0.0} BPM  {analysis.KeyName}";
-                _songStatus.Text = $"kick {analysis.KickCount}  snare {analysis.SnareCount}  hat {analysis.HatCount}  " +
-                                   $"{game.Music.SongIndex + 1}/{game.Music.Songs.Count}";
-            }
-        }
-        else
-        {
-            _songInfo.Text = string.Empty;
-            _songStatus.Text = game.Music.StatusLine;
+            cache = text;
+            label.Text = text;
         }
     }
+
 }

@@ -27,11 +27,12 @@ public partial class FxField : Node2D
     }
 
     private readonly List<Fx> _fx = new(256);
-    private readonly Stack<Sprite2D> _pool = new();
+    private readonly Stack<Fx> _fxPool = new();
     private readonly RandomNumberGenerator _rng = new();
     private Texture2D? _glow;
     private Texture2D? _spark;
     private CanvasItemMaterial? _additive;
+    private bool _prewarmed;
 
     /// <summary>Upper bound on live graze sparks, so a dense chart cannot smear the field.</summary>
     private const int MaxGrazeSparks = 128;
@@ -47,11 +48,43 @@ public partial class FxField : Node2D
         _rng.Randomize();
     }
 
+    /// <summary>
+    /// Pre-creates the pooled graze particles and sprite views behind the opaque
+    /// loading overlay, so the first grazes of a chart do not construct nodes.
+    /// </summary>
+    public void Prewarm()
+    {
+        if (_prewarmed)
+        {
+            return;
+        }
+
+        _prewarmed = true;
+        int count = MaxGrazeSparks + 32;
+
+        for (int i = 0; i < count; i++)
+        {
+            Fx fx = new() { View = CreateView() };
+            fx.View.Visible = false;
+            _fxPool.Push(fx);
+        }
+    }
+
     private void SpawnSprite(Cx pos, Cx vel, float life, float scale0, float scale1, Color tint,
         float rotationSpeed = 0f, bool graze = false, Texture2D? texture = null, float startRotation = 0f)
     {
-        Sprite2D view = _pool.Count > 0 ? _pool.Pop() : CreateView();
+        Fx f;
 
+        if (_fxPool.Count > 0)
+        {
+            f = _fxPool.Pop();
+        }
+        else
+        {
+            f = new Fx { View = CreateView() };
+        }
+
+        Sprite2D view = f.View;
         view.Texture = texture ?? _glow;
         view.Material = _additive;
         view.Modulate = tint;
@@ -59,20 +92,17 @@ public partial class FxField : Node2D
         view.Rotation = startRotation;
         view.Position = pos;
 
-        _fx.Add(new Fx
-        {
-            Pos = pos,
-            Velocity = vel,
-            Age = 0f,
-            Life = life,
-            Scale0 = scale0,
-            Scale1 = scale1,
-            Rotation = startRotation,
-            RotationSpeed = rotationSpeed,
-            Tint = tint,
-            Graze = graze,
-            View = view,
-        });
+        f.Pos = pos;
+        f.Velocity = vel;
+        f.Age = 0f;
+        f.Life = life;
+        f.Scale0 = scale0;
+        f.Scale1 = scale1;
+        f.Rotation = startRotation;
+        f.RotationSpeed = rotationSpeed;
+        f.Tint = tint;
+        f.Graze = graze;
+        _fx.Add(f);
     }
 
     private Sprite2D CreateView()
@@ -151,8 +181,10 @@ public partial class FxField : Node2D
                 }
 
                 f.View.Visible = false;
-                _pool.Push(f.View);
-                _fx.RemoveAt(i);
+                _fxPool.Push(f);
+                int last = _fx.Count - 1;
+                _fx[i] = _fx[last];
+                _fx.RemoveAt(last);
                 continue;
             }
 
@@ -174,7 +206,7 @@ public partial class FxField : Node2D
         foreach (Fx f in _fx)
         {
             f.View.Visible = false;
-            _pool.Push(f.View);
+            _fxPool.Push(f);
         }
 
         _fx.Clear();

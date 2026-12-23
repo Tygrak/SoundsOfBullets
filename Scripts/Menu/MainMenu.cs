@@ -4,26 +4,35 @@ using Godot;
 using SoundOfBullets.Audio;
 using SoundOfBullets.Charts;
 using SoundOfBullets.Core;
+using SoundOfBullets.UI;
 
 namespace SoundOfBullets.Menu;
 
 /// <summary>
-/// Main menu: pick a track, then choose whether to play it or open it in the chart
-/// editor.
+/// Main menu: pick a track, then play it, edit its chart, or open the test room.
 ///
 /// The layout lives in <c>Scenes/Menu.tscn</c>; this script fills the list and the
-/// detail panel and handles the keys that are not part of the list widget.
+/// detail card, wires the buttons, and refreshes the track list when files change.
 /// </summary>
 public partial class MainMenu : Control
 {
 	private ItemList _songList = null!;
-	private Label _detail = null!;
+	private Label _detailTitle = null!;
+	private Label _detailSource = null!;
+	private Label _detailMeta = null!;
+	private Label _trackCount = null!;
 	private Label _status = null!;
-	private Label _hint = null!;
+	private Button _playButton = null!;
+	private Button _editButton = null!;
 	private Button _optionsButton = null!;
-	private Button _patternRoomButton = null!;
+	private Button? _patternRoomButton;
+	private Button _autoplayButton = null!;
 	private Control _optionsOverlay = null!;
 	private Button _optionsBack = null!;
+	private Button? _optionsQuit = null!;
+	private MenuCover? _cover;
+	private CoverArtFetcher _coverFetcher = null!;
+	private string _coverSong = string.Empty;
 
 	private SongLibrary _library = null!;
 	private readonly List<string> _songs = new();
@@ -38,19 +47,54 @@ public partial class MainMenu : Control
 	{
 		GameSettings.EnsureLoaded();
 
-		_songList = GetNode<ItemList>("SongList");
-		_detail = GetNode<Label>("Detail");
+		_songList = GetNode<ItemList>("ListCard/SongList");
+		_detailTitle = GetNode<Label>("DetailCard/DetailBody/DetailTitle");
+		_detailSource = GetNode<Label>("DetailCard/DetailBody/DetailSource");
+		_detailMeta = GetNode<Label>("DetailCard/DetailBody/DetailMeta");
+		_trackCount = GetNode<Label>("TrackCount");
 		_status = GetNode<Label>("Status");
-		_hint = GetNode<Label>("Hint");
+		_playButton = GetNode<Button>("DetailCard/DetailBody/ActionRow/PlayButton");
+		_editButton = GetNode<Button>("DetailCard/DetailBody/ActionRow/EditButton");
 		_optionsButton = GetNode<Button>("OptionsButton");
-		_patternRoomButton = GetNode<Button>("PatternRoomButton");
+		_patternRoomButton = GetNodeOrNull<Button>("PatternRoomButton");
+		_autoplayButton = GetNode<Button>("DetailCard/DetailBody/AutoplayButton");
 		_optionsOverlay = GetNode<Control>("OptionsOverlay");
 		_optionsBack = GetNode<Button>("OptionsOverlay/Back");
+		_optionsQuit = GetNodeOrNull<Button>("OptionsOverlay/QuitButton");
+		_cover = GetNodeOrNull<MenuCover>("DetailCard/Cover");
 
+		_coverFetcher = new CoverArtFetcher { Name = "CoverArtFetcher" };
+		AddChild(_coverFetcher);
+
+		_playButton.Pressed += () => StartGame(edit: false);
+		_editButton.Pressed += () => StartGame(edit: true);
 		_optionsButton.Pressed += OpenOptions;
-		_patternRoomButton.Pressed += OpenPatternRoom;
+
+		if (_patternRoomButton != null)
+		{
+			_patternRoomButton.Pressed += OpenPatternRoom;
+		}
+
 		_optionsBack.Pressed += CloseOptions;
+
+		if (_optionsQuit != null)
+		{
+			_optionsQuit.Pressed += () => GetTree().Quit();
+		}
+
 		_optionsOverlay.Visible = false;
+
+		// The autoplay toggle is a development convenience only; release exports
+		// never show it and GameRoot ignores the saved flag outside debug builds.
+		_autoplayButton.Visible = OS.IsDebugBuild();
+
+		if (OS.IsDebugBuild())
+		{
+			bool autoplay = GameSettings.AutoplayBot;
+			_autoplayButton.ButtonPressed = autoplay;
+			UpdateAutoplayLabel(autoplay);
+			_autoplayButton.Toggled += OnAutoplayToggled;
+		}
 
 		_library = new SongLibrary();
 		_library.Changed += Rebuild;
@@ -85,6 +129,11 @@ public partial class MainMenu : Control
 			OpenOptions();
 		}
 
+		if (OS.GetEnvironment("SOB_COVERPREFETCH") == "1")
+		{
+			PrefetchCovers();
+		}
+
 		if (OS.GetEnvironment("SOB_EDITTEST") != string.Empty || OS.GetEnvironment("SOB_SKIPMENU") == "1")
 		{
 			GD.Print($"MENU: loaded ({_songs.Count} track(s))");
@@ -94,6 +143,17 @@ public partial class MainMenu : Control
 	public override void _ExitTree()
 	{
 		_library?.Dispose();
+	}
+
+	private void OnAutoplayToggled(bool enabled)
+	{
+		GameSettings.SetAutoplayBot(enabled);
+		UpdateAutoplayLabel(enabled);
+	}
+
+	private void UpdateAutoplayLabel(bool enabled)
+	{
+		_autoplayButton.Text = enabled ? "Autoplay: On" : "Autoplay: Off";
 	}
 
 	private void OpenOptions()
@@ -137,17 +197,25 @@ public partial class MainMenu : Control
 			_songList.AddItem(System.IO.Path.GetFileNameWithoutExtension(path));
 		}
 
+		_trackCount.Text = _songs.Count == 1 ? "1 TRACK" : $"{_songs.Count} TRACKS";
+
 		if (_songs.Count == 0)
 		{
-			_detail.Text = "No tracks found.\n\n" +
-						   "Put .mp3 / .ogg / .wav files in:\n" +
-						   $"{ProjectSettings.GlobalizePath("user://TestData")}\n\n" +
-						   "or in the project's TestData folder.\n\n" +
-						   "ENTER starts the built-in stage instead.";
+			_selected = 0;
+			_editButton.Disabled = true;
+			_detailTitle.Text = "No tracks found";
+			_detailSource.Text = "EMPTY LIBRARY";
+			_detailMeta.Text = "Drop .mp3, .ogg or .wav files into:\n\n" +
+							   $"{ProjectSettings.GlobalizePath("user://TestData")}\n\n" +
+							   "or into the project's TestData folder.\n\n" +
+							   "The Play button starts the built-in stage instead.";
+			_coverSong = string.Empty;
+			_cover?.SetCover(null);
 			SetStatus(string.Empty);
 			return;
 		}
 
+		_editButton.Disabled = false;
 		_selected = Math.Clamp(_selected, 0, _songs.Count - 1);
 		_songList.Select(_selected);
 		_songList.EnsureCurrentIsVisible();
@@ -173,19 +241,18 @@ public partial class MainMenu : Control
 			return;
 		}
 
+		var n = System.Globalization.CultureInfo.InvariantCulture;
 		string song = _songs[_selected];
 		string songName = System.IO.Path.GetFileNameWithoutExtension(song);
 		string? chartFile = ChartStore.FindChartFile(songName);
 		bool userSong = song.StartsWith("user://", StringComparison.OrdinalIgnoreCase);
+		var meta = new List<string>();
 
-		var detail = new List<string>
-		{
-			songName,
-			string.Empty,
-			userSong ? "from: user data folder" : "from: project TestData",
-		};
+		_detailTitle.Text = songName;
+		_detailSource.Text = userSong ? "USER LIBRARY" : "PROJECT LIBRARY";
 
 		int authorScore = 0;
+		meta.Add("CHART");
 
 		if (chartFile != null)
 		{
@@ -194,47 +261,107 @@ public partial class MainMenu : Control
 			if (info.HasValue)
 			{
 				authorScore = info.Value.AuthorScore;
-				detail.Add($"chart: {info.Value.Notes.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} notes");
+				meta.Add($"{info.Value.Notes.ToString("N0", n)} notes");
 			}
 			else
 			{
-				detail.Add("chart: saved");
+				meta.Add("Saved chart");
 			}
 
-			detail.Add("  " + System.IO.Path.GetFileName(chartFile));
+			meta.Add(System.IO.Path.GetFileName(chartFile));
 		}
 		else
 		{
-			detail.Add("chart: generated on load");
+			meta.Add("Generated on load");
 		}
 
 		int best = HighScores.GetBest(songName);
 
-		detail.Add(string.Empty);
+		meta.Add(string.Empty);
+		meta.Add("BEST SCORE");
 
 		if (best > 0)
 		{
-			detail.Add($"high score: {best.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)}");
+			meta.Add(best.ToString("N0", n));
 
 			if (authorScore > 0)
 			{
 				string grade = RunResult.GradeForScore(best, authorScore);
 				int percent = RunResult.PercentOfAuthor(best, authorScore);
-				detail.Add($"grade: {grade} - {percent}%");
+				meta.Add($"Grade {grade}  ·  {percent}% of author score");
 			}
 		}
 		else
 		{
-			detail.Add("high score: -");
+			meta.Add("Not played yet");
 		}
 
-		detail.Add(string.Empty);
-		detail.Add($"{_selected + 1} / {_songs.Count} tracks");
-		detail.Add(string.Empty);
-		detail.Add("ENTER  play");
-		detail.Add("E      edit chart");
+		_detailMeta.Text = string.Join("\n", meta);
+		UpdateCover(song);
+	}
 
-		_detail.Text = string.Join("\n", detail);
+	private void UpdateCover(string song)
+	{
+		if (_cover == null || string.Equals(song, _coverSong, StringComparison.Ordinal))
+		{
+			return;
+		}
+
+		_coverSong = song;
+		Texture2D? cached = CoverArtCache.TryGetCached(song);
+
+		if (cached != null)
+		{
+			_cover.SetCover(cached);
+			return;
+		}
+
+		// Show the procedural fallback while the lookup runs.
+		_cover.SetCover(null);
+		string requested = song;
+
+		_coverFetcher.Request(requested, (texture, source) =>
+		{
+			if (!string.Equals(_coverSong, requested, StringComparison.Ordinal))
+			{
+				return;
+			}
+
+			string name = System.IO.Path.GetFileNameWithoutExtension(requested);
+
+			if (texture != null)
+			{
+				_cover.SetCover(texture);
+				GD.Print($"Cover: {name} <- {source}");
+			}
+			else
+			{
+				GD.Print($"Cover: no match for {name}");
+			}
+		});
+	}
+
+	private void PrefetchCovers()
+	{
+		int total = _songs.Count;
+		int done = 0;
+
+		foreach (string song in _songs)
+		{
+			string requested = song;
+
+			_coverFetcher.Request(requested, (texture, source) =>
+			{
+				done++;
+				string name = System.IO.Path.GetFileNameWithoutExtension(requested);
+				GD.Print($"COVERPREFETCH {(texture != null ? "ok" : "FAIL")} {name} <- {source} ({done}/{total})");
+
+				if (done >= total)
+				{
+					GetTree().Quit();
+				}
+			});
+		}
 	}
 
 	private (int Notes, int AuthorScore)? ChartInfo(string path)
@@ -287,7 +414,8 @@ public partial class MainMenu : Control
 							 || OS.GetEnvironment("SOB_STRESS") != string.Empty
 							 || OS.GetEnvironment("SOB_EDITOR") == "1"
 							 || OS.GetEnvironment("SOB_MENUPLAY") == "1"
-							 || OS.GetEnvironment("SOB_MENUEDIT") == "1";
+							 || OS.GetEnvironment("SOB_MENUEDIT") == "1"
+							 || OS.GetEnvironment("SOB_BENCH") == "1";
 
 			if (OS.GetEnvironment("SOB_PATTERNROOM") != string.Empty && !Session.AutoStartUsed)
 			{
@@ -338,55 +466,13 @@ public partial class MainMenu : Control
 		UpdateStatus();
 	}
 
-	// ---------------------------------------------------------------------
-	// Input (the list widget owns the arrow keys)
-	// ---------------------------------------------------------------------
-
 	public override void _UnhandledInput(InputEvent @event)
 	{
-		if (@event is not InputEventKey key || !key.Pressed || key.Echo)
+		if (@event is InputEventKey key && key.Pressed && !key.Echo
+			&& key.Keycode == Key.Escape && _optionsOverlay.Visible)
 		{
-			return;
-		}
-
-		if (_optionsOverlay.Visible)
-		{
-			if (key.Keycode == Key.Escape)
-			{
-				CloseOptions();
-				GetViewport().SetInputAsHandled();
-			}
-
-			return;
-		}
-
-		switch (key.Keycode)
-		{
-			case Key.E:
-				StartGame(edit: true);
-				break;
-
-			case Key.O:
-				OpenOptions();
-				break;
-
-			case Key.P:
-				OpenPatternRoom();
-				break;
-
-			case Key.Escape:
-				GetTree().Quit();
-				break;
-
-			default:
-				return;
-		}
-
-		// The scene may have been replaced (StartGame) by now; the viewport is only
-		// valid while this node is still in the tree.
-		if (IsInsideTree() && GetViewport() is { } viewport)
-		{
-			viewport.SetInputAsHandled();
+			CloseOptions();
+			GetViewport().SetInputAsHandled();
 		}
 	}
 
@@ -402,6 +488,8 @@ public partial class MainMenu : Control
 	private void StartGame(bool edit)
 	{
 		Session.Clear();
+
+		Session.AutoplayBot = !edit && OS.IsDebugBuild() && GameSettings.AutoplayBot;
 
 		if (_songs.Count > 0)
 		{

@@ -26,10 +26,43 @@ dotnet build
 Or open `project.godot` with the Godot 4.7.2 .NET editor and press *Play*.
 
 The game starts on a **main menu** (`Scenes/Menu.tscn`, built from ordinary Godot
-nodes — an `ItemList` for the tracks, labels for the detail panel): pick a track
-with Up/Down or the mouse and press Enter to play it, or E to open it directly in
-the chart editor. Esc quits. With no tracks on disk,
-Enter starts the built-in generated stage instead.
+nodes: an `ItemList` for the tracks and a detail card): pick a track, then use the
+**Play** / **Edit Chart** buttons in the detail card. A small **Pattern Test Room**
+button sits at the bottom-left of the menu, the cogwheel at the top right opens
+**Options** (volumes, key rebinding, Visuals toggles, and **Quit Game** only
+there), and debug builds show a small **Autoplay** toggle above Play / Edit that
+lets the bot dodge and shoot the selected chart while skipping high-score saving.
+Release exports hide and ignore it. With no tracks on disk, Play starts the
+built-in generated stage instead.
+
+The main menu uses a dense rhythm-game dashboard layout: a compact track rail on
+the left, a large hero panel on the right with cover art and track stats, and an
+animated neon backdrop (drifting speed bands, rotating record rings, shimmering
+halftone dots and rising particles, with thin static edge accents).
+
+### Cover art
+
+The artwork box in the hero panel looks up real cover art for the selected track
+(`Scripts/Audio/CoverArtLibrary.cs`, `CoverArtFetcher.cs`):
+
+* Metadata comes from the track's sidecar `.lrc` tags (`[ti:]`, `[ar:]`, `[al:]`),
+  ID3v2/ID3v1 tags, the file name, and a small override table for local files with
+  noisy video-rip tags. A same-name image next to the song
+  (`My Song.jpg` / `My Song.png` / `My Song.cover.png`) always wins.
+* Game tracks fetch the **game cover**: Steam library/header artwork for games
+  such as OMORI and Z.A.T.O., and the official maimai song-jacket feed for maimai
+  tracks. Album tracks search Deezer for the matching artist/title and use the
+  album cover, with the iTunes Search API as a fallback. Results are scored on
+  title, artist and the track's actual audio length (candidates outside a tight
+  duration tolerance are rejected), so same-name songs and karaoke/cover/remix
+  versions are not accepted by mistake.
+* Downloaded art is resized and cached in `user://covers` (`%APPDATA%\Godot\app_userdata\Sound of Bullets\covers`
+  on Windows), so later launches work offline. If nothing matches, or while a
+  lookup is in flight, the box shows the procedural neon jacket. `ld50-finalwithend`
+  currently has no matching online metadata, so it uses that fallback (add a
+  `ld50-finalwithend.jpg` next to the MP3 to override it manually).
+* `SOB_COVERPREFETCH=1` runs the lookup for every track in the library and exits
+  when done, which is handy for filling the cache or checking matches.
 
 When a track finishes the game does **not** loop or jump to the next song: it
 shows a results screen (`Scenes/Result.tscn`) with the score breakdown, damage,
@@ -93,8 +126,8 @@ stalling when there is nothing to home in on).
   aimed/spiral/corner and drum-triggered patterns, and `voidentropy.sob` with all
   16 `voidentropy` phases; split them into more files or add your own in
   `Patterns/` or `user://Patterns` as you like). Each has three tweakable colour
-  slots. The main menu's **Pattern Test Room** (or `P`) lets you pick any
-  library pattern, recolor it live, choose a common drum beat and BPM, and watch
+  slots. The **Pattern Test Room** button at the bottom-left of the main menu lets you
+  pick any library pattern, recolor it live, choose a common drum beat and BPM, and watch
   it loop for 60 seconds with a moving player and boss; the editor's **Library**
   panel adds an independent copy of a pattern + block into the current chart at
   the play head.
@@ -229,10 +262,16 @@ list a loop is iterating can never shrink underneath it.
 ### Rendering
 
 Bullets live entirely in a plain list; the visuals are one `MultiMeshInstance2D`
-per (texture, colour) pair. Each frame the instance buffer is rewritten: a
-row-major 2×4 transform plus an RGBA colour, 12 floats per bullet. Instance alpha
-carries the 16-frame spawn fade-in, and all instances of a batch are one draw
-call. Bullets of a batch share the batch's `ShaderMaterial`.
+per (sprite, colour) pair. Each frame the instance buffer is rewritten: a
+row-major 2×4 transform, an RGBA colour and 4 floats of custom data (the animation
+frame for the atlas shader), 16 floats per bullet. Instance alpha carries the
+16-frame spawn fade-in, and all instances of a batch are one draw call. Bullets
+of a batch share the batch's `ShaderMaterial`. Animated sprites (`fire`) pack their
+frames into one horizontal atlas and select the frame per instance, so they stay in
+the same batch instead of changing draw order as they animate. Each bullet also
+keeps a persistent slot in its batch for its whole lifetime; removing or adding other
+bullets never shifts surviving bullets' draw order, so dense overlapping fields do
+not flicker.
 
 `Shaders/bullet.gdshader` ports `sprite_bullet.frag.glsl`. Taisei bullet
 textures are masks:
@@ -541,7 +580,9 @@ end
 Commands: `pattern <name> … end`, `at <time> <pattern|form> [fields]`,
 `note`/`bullet [at=<time>] [fields]`, `group <time> … end`,
 `repeat <n> every <s> [start <t>] … end`, `section <time> <name>`,
-`lyric <time> <text>`, `boss <time> patrol|stay|move <x>,<y> [speed=px]`, and the
+`lyric <time> <text>`, `boss <time> patrol|stay|move <x>,<y> [speed=px]`,
+`background <time> color=#rrggbb particles=on|off fade=1.5`,
+`particles <time> style=stars|snow count=130 scale=1 speed=1 color=#rrggbb fade=1.5`, and the
 `title`/`bpm`/`offset`/`beats`/`song`/`generator`/`volume`/`boss_hp`/`boss_sprite`/`author_score`
 headers. `boss_sprite` selects the boss character:
 - a built-in id: `cirno`, `hina`, `kurumi` or `scuttle`;
@@ -566,6 +607,31 @@ boss_sprite_fps 8
 
 Omitting `boss_sprite` picks a built-in one from the song name. `author_score <n>`
 stores the chart's validated author score (written by the editor's Validate flow).
+
+`background <time> [fields]` changes the playfield background colour and whether
+particles are visible; `particles <time> [fields]` separately controls the particle
+system. Both fade smoothly into the new look and omitted fields keep their previous
+value.
+
+`background` fields: `color=#rrggbb`, `particles=on|off`, `fade=<seconds>`
+(default 1.5; `0` is immediate).
+`particles` fields: `style=stars|snow` (`stars` = points, `snow` = slow swaying
+circles), `color=#rrggbb` (particle colour; alias `colour`/`particle_color`),
+`count=<n>` (0-512, default 130; aliases `number`/`amount`), `scale=<multiplier>`
+(default 1; alias `size`), `speed=<multiplier>` (default 1; 0 stops movement) and
+`fade=<seconds>`.
+
+```sob
+background 0 color=#000000 particles=on fade=0
+particles 0 style=snow count=190 speed=0.3 color=#d8ecff scale=1 fade=0
+background 45 color=#241038 fade=2.5
+particles 45 style=stars count=130 speed=1 color=#ffd6f0 fade=2.5
+background 90 particles=off fade=1
+```
+
+`Scene - Out of love.chart` uses the first two lines: an all-black background with
+190 slow snow circles for the whole song. Background/particle cues are live-reloaded
+by the chart editor and work during scrubbing/preview too.
 
 Fields: `form` (`ring`, `fan`, `stream`, `homing`, `spiral`, `waver`,
 `bouncer`, `grower`, `splitter`), `from=x,y` (normalised to 480x560), `aim=player`,
@@ -925,7 +991,7 @@ equivalents using the library's `boss` emitter; phase 9 reproduces the original
 player-centred 15/18/8/9/4-bullet rings around the live player, and phase 15,
 which has no projectiles in the original, is a slow curved ring).
 
-The **Pattern Test Room** (button on the main menu or `P`) shows a file selector
+The **Pattern Test Room** (small button at the bottom-left of the main menu) shows a file selector
 that groups the library per `.sob` file (`common.sob`, `common2.sob`,
 `common_variations.sob`, `voidentropy.sob`, ...), the pattern list for that file, a BPM slider (40–300),
 drum beat selector (defaults to `No drums`), boss movement
@@ -1027,7 +1093,7 @@ title-artist, `puke (106_ true speed)` has no artist at all):
    ways round and the track's own duration, then `/api/search` with `track_name`,
    `q="<title artist>"`, the title without its brackets, and finally the bare title;
 3. every returned record is scored and **verified**: the duration must be within
-   max(5 s, 5 %) of the decoded track, the names must agree in either order, and the
+   2 % of the decoded track (clamped to 2-5 s), the names must agree in either order, and the
    title must be an exact match rather than a containment one before it wins.
    Otherwise it is rejected — a wrong lyric sheet is worse than none.
 
@@ -1097,8 +1163,7 @@ HUD during play shows total score, `DMG` (damage points), graze, lives and bombs
 ## Options
 
 **Esc** in game opens a pause menu with Resume / Restart run / Back to menu and the
-options panel. The main menu has an **Options** button (or `O`) that shows the same
-panel.
+options panel. The main menu's top-right cogwheel button shows the same panel.
 
 - **Volume** sliders for Master, Music and Effects. These are separate audio buses
   (`Music` and `Sfx` are created at startup if missing and send to `Master`), so the
@@ -1106,6 +1171,13 @@ panel.
 - **Controls**: click a key to rebind it, press the new key, Esc cancels. Binding a
   key that another action uses takes it away from that action (which falls back to
   its default), so the input map stays unambiguous.
+- **Visuals**: `Boss position blob` and the master `Falling particles` toggle.
+  Turning falling particles off hides them everywhere, even on charts whose
+  `particles` cues request them. Background and particle colours/styles/count/speed
+  are per-chart via the `background`/`particles` chart commands.
+- **Quit Game**: in the main menu's Options overlay beside Back; in the pause
+  menu it sits below `Back to menu`. Changes apply live even while the options panel is open
+  over a paused run.
 
 Settings are written to `user://settings.cfg` as soon as they change:
 
@@ -1114,6 +1186,11 @@ Settings are written to `user://settings.cfg` as soon as they change:
 master=0.85
 music=0.85
 sfx=0.9
+[display]
+boss_blob=true
+background_particles=true
+[gameplay]
+autoplay_bot=false
 [keys]
 shoot=Z
 bomb=X
@@ -1123,9 +1200,13 @@ bomb=X
 ## Performance
 
 Bullets are not scene nodes. Each (sprite, colour) pair owns one
-`MultiMeshInstance2D` whose instance buffer is rebuilt every frame — 12 floats
-per instance (a row-major 2×4 transform plus RGBA) — so the whole field is a
-handful of draw calls. Instance alpha carries the spawn fade-in.
+`MultiMeshInstance2D` whose instance buffer is rebuilt every frame — 16 floats
+per instance (a row-major 2×4 transform plus RGBA plus 4 custom-data floats) — so
+the whole field is a handful of draw calls. Instance alpha carries the spawn
+fade-in. Animated bullets keep a single batch per sprite/colour and select their
+atlas frame through custom data; instance slots persist for each bullet's lifetime
+so overlapping draw order is stable (no flicker when animations advance or other
+bullets are removed).
 
 Measured with `SOB_STRESS` on this machine:
 
@@ -1147,6 +1228,34 @@ skipping an `atan2` and two trig calls per bullet per frame; collisions first do
 cheap distance reject, so only bullets near the player run the ellipse sweep; dead
 bullets are swap-removed from the list instead of shifting it.
 
+Gameplay avoids per-frame managed allocations: the HUD and boss-sprite resolution
+cache their previous values, environment switches are read once at startup, and the
+boss-X blob reuses its polygon buffer. Every bullet batch a chart can spawn (plus
+player shots) is warmed for one frame behind the opaque loading screen, so shader
+compilation, atlas creation and texture uploads happen before gameplay starts.
+
+`SOB_BENCH=1` runs a deterministic frame-pacing benchmark of the selected chart
+(see the debug hooks below): it drives the chart clock from the physics step, disables
+player collisions, and prints per-frame percentiles, dropped-frame counts (frames over
+16.67 ms / 33.33 ms), peak bullet/batch counts and GC/allocation totals when the chart
+ends. Run it windowed with `--position 4200,3200 --fixed-fps 60 --disable-vsync` for the
+fastest full-song pass.
+
+Latest all-song benchmark (windowed, `--fixed-fps 60 --disable-vsync`):
+
+| Chart | Frames | Avg ms | p99 ms | p999 ms | Max ms | Dropped >16.67 / >33.33 | GCs |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Kantina | 17,074 | 3.503 | 4.510 | 5.273 | 8.588 | 0 / 0 | 0 |
+| ld50-finalwithend | 6,285 | 3.513 | 4.483 | 4.966 | 7.267 | 0 / 0 | 0 |
+| OMORI OST - 086 Worlds End Valentine | 8,858 | 3.617 | 4.712 | 5.647 | 7.024 | 0 / 0 | 0 |
+| puke (106% true speed) | 12,055 | 3.616 | 4.690 | 5.200 | 7.863 | 0 / 0 | 0 |
+| Scene - Out of love | 9,339 | 3.726 | 4.791 | 5.447 | 8.776 | 0 / 0 | 0 |
+| maimai rintaro soma | 10,442 | 3.463 | 4.434 | 4.898 | 7.905 | 0 / 0 | 0 |
+
+No chart drops a frame at 60 Hz. On first load the opaque loading overlay is held past
+the engine/OS cold-start settle window (audio is paused so the opening bars are not
+skipped) and one collection is run behind it, so startup work does not land in gameplay.
+
 ## Debug hooks
 
 Set these environment variables before launching (they are inert otherwise):
@@ -1157,6 +1266,7 @@ Set these environment variables before launching (they are inert otherwise):
 | `SOB_AUTOFIRE=1` | Shots are always fired |
 | `SOB_CAPTURE=<frame>` | Saves the window to `user://capture.png` on that frame |
 | `SOB_PERF=1` | Prints per-frame bullet/physics timings every 120 frames |
+| `SOB_BENCH=1` | Runs a deterministic full-song frame benchmark and prints percentiles, dropped frames, peak bullets/batches and GC stats at the end |
 | `SOB_STRESS=<n>` | Keeps `n` bullets alive, for performance measurement |
 | `SOB_SONG=<substring>` | Starts with the first track whose path matches |
 | `SOB_ANALYZE=1` | Prints the full music analysis (tempo, onsets, bars, key) |
@@ -1173,6 +1283,7 @@ Set these environment variables before launching (they are inert otherwise):
 | `SOB_RESTARTHOLDTEST=1` | Holds R through a reset and checks it needs a release + new press before resetting again |
 | `SOB_EDITFIXTEST=1` | Editor checks: exact Add block start, dynamic lanes to 12, shift-click selection, selected-block priority, live editor boss + boss cue gizmo, adding a library pattern |
 | `SOB_EDITPLAYTEST=1` | Editor test-play check: Test from Playhead lives/start, Reset returns to play head, song end returns to editor without results |
+| `SOB_BULLETORDERTEST=1` | Checks animated bullets share one batch and keep stable instance slots through animation/removal |
 | `SOB_PATTERNROOM=<name>` | Opens the Pattern Test Room directly on the first matching library pattern (for captures/tests); `SOB_ROOMBPM`, `SOB_ROOMDRUMS` and `SOB_ROOMBOSS` set the initial BPM, beat and boss mode |
 | `SOB_LIBRARYTEST=1` | Loads and compiles every pattern library entry with custom colours (and synthetic drums) |
 | `SOB_GENTEST=1` | Generates a synthetic multi-section chart and checks pattern-block round-trip/save/reload |
@@ -1194,16 +1305,33 @@ Set these environment variables before launching (they are inert otherwise):
 | `SOB_SETTINGSTEST=1` (write) / `=2` (read) | Exercise the settings file |
 | `SOB_LYRICSTEST=<query>` | Fetch lyrics at startup (`1` = use the track name) |
 | `SOB_MENUPLAY=1` / `SOB_MENUEDIT=1` | Menu picks play / edit automatically |
+| `SOB_COVERPREFETCH=1` | Looks up/caches cover art for every library track, printing each match, then quits |
 
 ### Automated gameplay testing
 
-`SOB_BOT=1` hands the controls to a greedy dodger: each frame it tries 16 directions
-plus standing still, extrapolates the next half second of every enemy bullet along
-each path, and takes the direction with the most room (with a small bonus for
-staying near the lower middle and for not flip-flopping). It never dies — hits are
-counted and it recovers after 60 frames — and in bot mode the chart clock is driven
-by the frame clock rather than the audio device, so a whole 200 s track can be run
-headless in seconds.
+`SOB_BOT=1` hands the controls to a human-like dodger. It stays in focus mode by
+default, plans in short chunks (~6 Hz) using only the eight directions a keyboard
+can produce (plus standing still), holds its direction between decisions, and
+stands still whenever its spot is safely clear instead of chasing maximum
+clearance. A movement direction is held for at least 15 legacy frames before it
+can switch to another direction, so the bot taps or holds instead of twitching
+through several angles in half a second; stopping is always allowed, and it may
+break the hold early only when continuing would actually collide or enter a tight
+gap while a clearly safer path exists. It is kept inside an inset play area with
+strongly rounded corners so it cannot camp in screen corners, with a calm
+lower-middle home zone it drifts back to when safe. Each decision batches enemy bullets once and scores the candidate paths
+over a short ~0.37 s lookahead, using each bullet's hitbox plus a safety margin,
+exact asymptotic/accelerated extrapolation for simple moves, and extra margin for
+curved/scripted bullets. An emergency bomb is only spent when the exact next-tick
+swept ellipse test predicts a real collision. It never dies — hits are counted and
+it recovers after 60 frames — and in bot mode the chart clock is driven by the
+frame clock rather than the audio device, so a whole 200 s track can be run
+headless in seconds. In debug builds (and debug exports) the main menu's
+**Autoplay** toggle uses the same dodger with auto-fire enabled and the normal
+audio clock; autoplay results show `AUTOPLAY / SCORE NOT SAVED` and never touch
+the high-score file. With autoplay on, the OMORI chart benchmark measures avgMs
+3.91, p99 5.15, max 9.33, 0 dropped frames and 0 GCs, and the full chart bot run
+reports 0 hits (2 emergency bombs).
 
 ```powershell
 $env:SOB_SONG="puke"; $env:SOB_SKIPMENU="1"; $env:SOB_BOT="1"; $env:SOB_BOTREPORT="1"
@@ -1276,7 +1404,7 @@ Assets/Player/      reimu_00..10
 Scenes/Main.tscn    node tree only
 Scripts/Core/       Cx, MoveParams, Geometry, constants, debug flags, input setup
 Scripts/Audio/      decoder, resampler, FFT, song analysis, song library, music system,
-                    lyrics (LRC parsing, sentiment, LRCLIB fetch)
+                    lyrics (LRC parsing, sentiment, LRCLIB fetch), cover-art lookup/cache
 Scripts/Charts/     chart model + file format, pattern language + library, generator,
                     player, storage
 Patterns/           common pattern library (.sob files, up to eight colour slots each)
@@ -1287,7 +1415,7 @@ Scripts/UI/         HUD, loading/death/pattern-room overlays
 TestData/           drop songs here (subfolders included; Ignored/ is only
                     excluded from git, not from the game)
 Charts/             saved charts (plain text, one file per track)
-Scenes/Menu.tscn    main scene: track list (UI is in the scene)
+Scenes/Menu.tscn    main scene: rhythm-dashboard track select (UI is in the scene)
 Scenes/Result.tscn  results screen
 Assets/Bosses/      four Taisei boss characters, 6 idle frames each
 Assets/Sfx/         Taisei sound effects (converted to Ogg Vorbis)

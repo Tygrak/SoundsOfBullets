@@ -21,6 +21,10 @@ Tab, then saved with S.
 
 Tracks appear in the main menu: Enter plays, E opens the chart editor.
 
+Cover art: the menu looks up album/game artwork online and caches it in
+user://covers. To pin artwork for a track yourself, put a same-name image next
+to its audio file, e.g. "My Song.jpg" or "My Song.cover.png"; it takes priority.
+
 In-game keys:
     M   next track
     N   previous track

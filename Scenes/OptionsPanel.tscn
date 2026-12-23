@@ -2,6 +2,50 @@
 
 [ext_resource type="Script" uid="uid://dfeouq61g0575" path="res://Scripts/UI/OptionsPanel.cs" id="1_opts"]
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_small_normal"]
+content_margin_left = 10.0
+content_margin_top = 4.0
+content_margin_right = 10.0
+content_margin_bottom = 4.0
+bg_color = Color(0.075, 0.1, 0.16, 0.95)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.22, 0.32, 0.44, 0.75)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_small_hover"]
+content_margin_left = 10.0
+content_margin_top = 4.0
+content_margin_right = 10.0
+content_margin_bottom = 4.0
+bg_color = Color(0.11, 0.17, 0.25, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.42, 0.8, 0.82, 0.85)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_small_pressed"]
+content_margin_left = 10.0
+content_margin_top = 4.0
+content_margin_right = 10.0
+content_margin_bottom = 4.0
+bg_color = Color(0.1, 0.34, 0.37, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.45, 0.95, 0.9, 0.9)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_small_focus"]
+bg_color = Color(0, 0, 0, 0)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.45, 0.95, 0.9, 0.9)
+
 [node name="Options" type="Control" unique_id=1400103518]
 layout_mode = 3
 anchors_preset = 0
@@ -12,8 +56,8 @@ script = ExtResource("1_opts")
 
 [node name="Title" type="Label" parent="." unique_id=673100526]
 layout_mode = 0
-offset_left = 6.0
-offset_right = 306.0
+offset_left = 24.0
+offset_right = 424.0
 offset_bottom = 26.0
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
@@ -23,9 +67,9 @@ text = "OPTIONS"
 
 [node name="VolCaption" type="Label" parent="." unique_id=90192258]
 layout_mode = 0
-offset_left = 6.0
+offset_left = 24.0
 offset_top = 34.0
-offset_right = 206.0
+offset_right = 224.0
 offset_bottom = 50.0
 theme_override_colors/font_color = Color(0.55, 0.62, 0.75, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
@@ -35,9 +79,9 @@ text = "VOLUME"
 
 [node name="MasterLabel" type="Label" parent="." unique_id=1715120077]
 layout_mode = 0
-offset_left = 6.0
+offset_left = 24.0
 offset_top = 56.0
-offset_right = 116.0
+offset_right = 134.0
 offset_bottom = 76.0
 theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
@@ -47,9 +91,9 @@ text = "Master"
 
 [node name="MasterSlider" type="HSlider" parent="." unique_id=987812404]
 layout_mode = 0
-offset_left = 120.0
+offset_left = 142.0
 offset_top = 54.0
-offset_right = 310.0
+offset_right = 326.0
 offset_bottom = 74.0
 max_value = 1.0
 step = 0.01
@@ -58,21 +102,22 @@ scrollable = false
 
 [node name="MasterValue" type="Label" parent="." unique_id=1594810122]
 layout_mode = 0
-offset_left = 320.0
+offset_left = 338.0
 offset_top = 56.0
-offset_right = 390.0
+offset_right = 406.0
 offset_bottom = 76.0
 theme_override_colors/font_color = Color(0.7, 0.9, 0.95, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 11
 text = "85%"
+horizontal_alignment = 2
 
 [node name="MusicLabel" type="Label" parent="." unique_id=497201473]
 layout_mode = 0
-offset_left = 6.0
+offset_left = 24.0
 offset_top = 82.0
-offset_right = 116.0
+offset_right = 134.0
 offset_bottom = 102.0
 theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
@@ -82,9 +127,9 @@ text = "Music"
 
 [node name="MusicSlider" type="HSlider" parent="." unique_id=549288498]
 layout_mode = 0
-offset_left = 120.0
+offset_left = 142.0
 offset_top = 80.0
-offset_right = 310.0
+offset_right = 326.0
 offset_bottom = 100.0
 max_value = 1.0
 step = 0.01
@@ -93,21 +138,22 @@ scrollable = false
 
 [node name="MusicValue" type="Label" parent="." unique_id=797495790]
 layout_mode = 0
-offset_left = 320.0
+offset_left = 338.0
 offset_top = 82.0
-offset_right = 390.0
+offset_right = 406.0
 offset_bottom = 102.0
 theme_override_colors/font_color = Color(0.7, 0.9, 0.95, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 11
 text = "85%"
+horizontal_alignment = 2
 
 [node name="SfxLabel" type="Label" parent="." unique_id=1058905582]
 layout_mode = 0
-offset_left = 6.0
+offset_left = 24.0
 offset_top = 108.0
-offset_right = 116.0
+offset_right = 134.0
 offset_bottom = 128.0
 theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
@@ -117,9 +163,9 @@ text = "Effects"
 
 [node name="SfxSlider" type="HSlider" parent="." unique_id=1098619283]
 layout_mode = 0
-offset_left = 120.0
+offset_left = 142.0
 offset_top = 106.0
-offset_right = 310.0
+offset_right = 326.0
 offset_bottom = 126.0
 max_value = 1.0
 step = 0.01
@@ -128,22 +174,23 @@ scrollable = false
 
 [node name="SfxValue" type="Label" parent="." unique_id=693658194]
 layout_mode = 0
-offset_left = 320.0
+offset_left = 338.0
 offset_top = 108.0
-offset_right = 390.0
+offset_right = 406.0
 offset_bottom = 128.0
 theme_override_colors/font_color = Color(0.7, 0.9, 0.95, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 11
 text = "90%"
+horizontal_alignment = 2
 
 [node name="ControlsCaption" type="Label" parent="." unique_id=559103370]
 layout_mode = 0
-offset_left = 6.0
-offset_top = 140.0
-offset_right = 306.0
-offset_bottom = 156.0
+offset_left = 24.0
+offset_top = 136.0
+offset_right = 424.0
+offset_bottom = 152.0
 theme_override_colors/font_color = Color(0.55, 0.62, 0.75, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 3
@@ -152,14 +199,14 @@ text = "CONTROLS"
 
 [node name="Keys" type="Control" parent="." unique_id=1566128659]
 anchors_preset = 0
-offset_top = 160.0
+offset_top = 156.0
 offset_right = 430.0
-offset_bottom = 490.0
+offset_bottom = 370.0
 mouse_filter = 2
 
 [node name="lbl_move_left" type="Label" parent="Keys" unique_id=1548565032]
 layout_mode = 0
-offset_left = 16.0
+offset_left = 24.0
 offset_right = 236.0
 offset_bottom = 20.0
 theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
@@ -170,9 +217,9 @@ text = "Move left"
 
 [node name="move_left" type="Button" parent="Keys" unique_id=1165272473]
 layout_mode = 0
-offset_left = 244.0
+offset_left = 246.0
 offset_top = -2.0
-offset_right = 404.0
+offset_right = 406.0
 offset_bottom = 18.0
 focus_mode = 0
 theme_override_font_sizes/font_size = 11
@@ -180,10 +227,10 @@ text = "-"
 
 [node name="lbl_move_right" type="Label" parent="Keys" unique_id=97782067]
 layout_mode = 0
-offset_left = 16.0
-offset_top = 23.0
+offset_left = 24.0
+offset_top = 20.0
 offset_right = 236.0
-offset_bottom = 43.0
+offset_bottom = 40.0
 theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 3
@@ -192,20 +239,20 @@ text = "Move right"
 
 [node name="move_right" type="Button" parent="Keys" unique_id=814240467]
 layout_mode = 0
-offset_left = 244.0
-offset_top = 21.0
-offset_right = 404.0
-offset_bottom = 41.0
+offset_left = 246.0
+offset_top = 18.0
+offset_right = 406.0
+offset_bottom = 38.0
 focus_mode = 0
 theme_override_font_sizes/font_size = 11
 text = "-"
 
 [node name="lbl_move_up" type="Label" parent="Keys" unique_id=1147885164]
 layout_mode = 0
-offset_left = 16.0
-offset_top = 46.0
+offset_left = 24.0
+offset_top = 40.0
 offset_right = 236.0
-offset_bottom = 66.0
+offset_bottom = 60.0
 theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 3
@@ -214,20 +261,20 @@ text = "Move up"
 
 [node name="move_up" type="Button" parent="Keys" unique_id=1442460665]
 layout_mode = 0
-offset_left = 244.0
-offset_top = 44.0
-offset_right = 404.0
-offset_bottom = 64.0
+offset_left = 246.0
+offset_top = 38.0
+offset_right = 406.0
+offset_bottom = 58.0
 focus_mode = 0
 theme_override_font_sizes/font_size = 11
 text = "-"
 
 [node name="lbl_move_down" type="Label" parent="Keys" unique_id=1489501425]
 layout_mode = 0
-offset_left = 16.0
-offset_top = 69.0
+offset_left = 24.0
+offset_top = 60.0
 offset_right = 236.0
-offset_bottom = 89.0
+offset_bottom = 80.0
 theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 3
@@ -236,20 +283,20 @@ text = "Move down"
 
 [node name="move_down" type="Button" parent="Keys" unique_id=171792700]
 layout_mode = 0
-offset_left = 244.0
-offset_top = 67.0
-offset_right = 404.0
-offset_bottom = 87.0
+offset_left = 246.0
+offset_top = 58.0
+offset_right = 406.0
+offset_bottom = 78.0
 focus_mode = 0
 theme_override_font_sizes/font_size = 11
 text = "-"
 
 [node name="lbl_focus" type="Label" parent="Keys" unique_id=753380019]
 layout_mode = 0
-offset_left = 16.0
-offset_top = 92.0
+offset_left = 24.0
+offset_top = 80.0
 offset_right = 236.0
-offset_bottom = 112.0
+offset_bottom = 100.0
 theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 3
@@ -258,20 +305,20 @@ text = "Focus"
 
 [node name="focus" type="Button" parent="Keys" unique_id=1293047138]
 layout_mode = 0
-offset_left = 244.0
-offset_top = 90.0
-offset_right = 404.0
-offset_bottom = 110.0
+offset_left = 246.0
+offset_top = 78.0
+offset_right = 406.0
+offset_bottom = 98.0
 focus_mode = 0
 theme_override_font_sizes/font_size = 11
 text = "-"
 
 [node name="lbl_shoot" type="Label" parent="Keys" unique_id=563733235]
 layout_mode = 0
-offset_left = 16.0
-offset_top = 115.0
+offset_left = 24.0
+offset_top = 100.0
 offset_right = 236.0
-offset_bottom = 135.0
+offset_bottom = 120.0
 theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 3
@@ -280,20 +327,20 @@ text = "Shoot"
 
 [node name="shoot" type="Button" parent="Keys" unique_id=2101198628]
 layout_mode = 0
-offset_left = 244.0
-offset_top = 113.0
-offset_right = 404.0
-offset_bottom = 133.0
+offset_left = 246.0
+offset_top = 98.0
+offset_right = 406.0
+offset_bottom = 118.0
 focus_mode = 0
 theme_override_font_sizes/font_size = 11
 text = "-"
 
 [node name="lbl_bomb" type="Label" parent="Keys" unique_id=16456277]
 layout_mode = 0
-offset_left = 16.0
-offset_top = 138.0
+offset_left = 24.0
+offset_top = 120.0
 offset_right = 236.0
-offset_bottom = 158.0
+offset_bottom = 140.0
 theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 3
@@ -302,20 +349,20 @@ text = "Bomb"
 
 [node name="bomb" type="Button" parent="Keys" unique_id=1031028232]
 layout_mode = 0
-offset_left = 244.0
-offset_top = 136.0
-offset_right = 404.0
-offset_bottom = 156.0
+offset_left = 246.0
+offset_top = 118.0
+offset_right = 406.0
+offset_bottom = 138.0
 focus_mode = 0
 theme_override_font_sizes/font_size = 11
 text = "-"
 
 [node name="lbl_pause" type="Label" parent="Keys" unique_id=818071155]
 layout_mode = 0
-offset_left = 16.0
-offset_top = 161.0
+offset_left = 24.0
+offset_top = 140.0
 offset_right = 236.0
-offset_bottom = 181.0
+offset_bottom = 160.0
 theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 3
@@ -324,20 +371,20 @@ text = "Pause"
 
 [node name="pause" type="Button" parent="Keys" unique_id=696943238]
 layout_mode = 0
-offset_left = 244.0
-offset_top = 159.0
-offset_right = 404.0
-offset_bottom = 179.0
+offset_left = 246.0
+offset_top = 138.0
+offset_right = 406.0
+offset_bottom = 158.0
 focus_mode = 0
 theme_override_font_sizes/font_size = 11
 text = "-"
 
 [node name="lbl_restart" type="Label" parent="Keys" unique_id=1674603446]
 layout_mode = 0
-offset_left = 16.0
-offset_top = 184.0
+offset_left = 24.0
+offset_top = 160.0
 offset_right = 236.0
-offset_bottom = 204.0
+offset_bottom = 180.0
 theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 3
@@ -346,20 +393,20 @@ text = "Restart"
 
 [node name="restart" type="Button" parent="Keys" unique_id=1047715073]
 layout_mode = 0
-offset_left = 244.0
-offset_top = 182.0
-offset_right = 404.0
-offset_bottom = 202.0
+offset_left = 246.0
+offset_top = 158.0
+offset_right = 406.0
+offset_bottom = 178.0
 focus_mode = 0
 theme_override_font_sizes/font_size = 11
 text = "-"
 
 [node name="lbl_menu" type="Label" parent="Keys" unique_id=1346228560]
 layout_mode = 0
-offset_left = 16.0
-offset_top = 207.0
+offset_left = 24.0
+offset_top = 180.0
 offset_right = 236.0
-offset_bottom = 227.0
+offset_bottom = 200.0
 theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 3
@@ -368,32 +415,32 @@ text = "Back to menu"
 
 [node name="menu" type="Button" parent="Keys" unique_id=938368899]
 layout_mode = 0
-offset_left = 244.0
-offset_top = 205.0
-offset_right = 404.0
-offset_bottom = 225.0
+offset_left = 246.0
+offset_top = 178.0
+offset_right = 406.0
+offset_bottom = 198.0
 focus_mode = 0
 theme_override_font_sizes/font_size = 11
 text = "-"
 
 [node name="GameplayCaption" type="Label" parent="." unique_id=938368901]
 layout_mode = 0
-offset_left = 6.0
-offset_top = 400.0
-offset_right = 206.0
-offset_bottom = 416.0
+offset_left = 24.0
+offset_top = 378.0
+offset_right = 224.0
+offset_bottom = 394.0
 theme_override_colors/font_color = Color(0.55, 0.62, 0.75, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 10
-text = "GAMEPLAY"
+text = "VISUALS"
 
 [node name="BossBlobLabel" type="Label" parent="." unique_id=938368902]
 layout_mode = 0
-offset_left = 16.0
-offset_top = 422.0
-offset_right = 236.0
-offset_bottom = 442.0
+offset_left = 24.0
+offset_top = 404.0
+offset_right = 244.0
+offset_bottom = 424.0
 theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
 theme_override_constants/outline_size = 3
@@ -402,10 +449,33 @@ text = "Boss position blob"
 
 [node name="BossBlobToggle" type="CheckButton" parent="." unique_id=938368903]
 layout_mode = 0
-offset_left = 344.0
-offset_top = 419.0
-offset_right = 404.0
-offset_bottom = 443.0
+offset_left = 346.0
+offset_top = 401.0
+offset_right = 406.0
+offset_bottom = 425.0
 focus_mode = 0
 theme_override_font_sizes/font_size = 11
 text = ""
+
+[node name="BackgroundParticlesLabel" type="Label" parent="."]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 432.0
+offset_right = 244.0
+offset_bottom = 452.0
+theme_override_colors/font_color = Color(0.82, 0.88, 0.96, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 0.85)
+theme_override_constants/outline_size = 3
+theme_override_font_sizes/font_size = 11
+text = "Falling particles"
+
+[node name="BackgroundParticlesToggle" type="CheckButton" parent="."]
+layout_mode = 0
+offset_left = 346.0
+offset_top = 429.0
+offset_right = 406.0
+offset_bottom = 453.0
+focus_mode = 0
+theme_override_font_sizes/font_size = 11
+text = ""
+

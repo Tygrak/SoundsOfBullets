@@ -23,13 +23,22 @@ uniform float shadow_threshold = 0.5;
 uniform float shadow_strength = 0.35;
 uniform float shadow_brightness = 0.25;
 uniform float opacity = 1.0;
+// Animated bullets use a horizontal frame atlas and per-instance frame in INSTANCE_CUSTOM.x.
+uniform int frame_count = 1;
 
 vec4 alpha_compose(vec4 bg, vec4 fg) {
 	return fg + bg * (1.0 - fg.a);
 }
 
+void vertex() {
+	if (frame_count > 1) {
+		float frame = floor(INSTANCE_CUSTOM.x + 0.5);
+		UV.x = (UV.x + frame) / float(frame_count);
+	}
+}
+
 void fragment() {
-	// Modulate colour coming from the Sprite2D (alpha is used for spawn fade-in).
+	// Modulate colour coming from the MultiMesh instance color (alpha carries spawn fade-in).
 	vec4 modulate = COLOR;
 
 	vec4 mask = texture(TEXTURE, UV);

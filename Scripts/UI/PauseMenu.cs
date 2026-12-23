@@ -20,6 +20,7 @@ public partial class PauseMenu : CanvasLayer
     private Button _restart = null!;
     private Button _editChart = null!;
     private Button _menuButton = null!;
+    private Button _quitButton = null!;
 
     public bool IsOpen { get; private set; }
 
@@ -35,11 +36,13 @@ public partial class PauseMenu : CanvasLayer
         _restart = GetNode<Button>("Root/Buttons/Restart");
         _editChart = GetNode<Button>("Root/Buttons/EditChart");
         _menuButton = GetNode<Button>("Root/Buttons/Menu");
+        _quitButton = GetNode<Button>("Root/Buttons/QuitGame");
 
         _resume.Pressed += Close;
         _restart.Pressed += OnRestart;
         _editChart.Pressed += OnEditChart;
         _menuButton.Pressed += OnMenu;
+        _quitButton.Pressed += () => GetTree().Quit();
 
         _root.Visible = false;
         Visible = false;

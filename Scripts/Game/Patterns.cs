@@ -19,6 +19,43 @@ namespace SoundOfBullets.Game;
 /// </summary>
 public static class Patterns
 {
+    private static readonly Action<Bullet, int> HomingRule = ApplyHoming;
+
+    private static void ApplyHoming(Bullet bullet, int time)
+    {
+        if (time > bullet.HomingFrames || bullet.HomingTarget == null)
+        {
+            return;
+        }
+
+        Cx? aim = bullet.HomingTarget.Invoke();
+
+        if (aim == null)
+        {
+            // Nothing to home in on: fly straight. (Never leave a bullet
+            // orbiting a stale point.)
+            return;
+        }
+
+        Cx delta = aim.Value - bullet.Pos;
+
+        if (delta.Abs2 < 4.0)
+        {
+            return;
+        }
+
+        double current = bullet.Move.Velocity.Arg;
+        double wanted = delta.Arg;
+        double diff = wanted - current;
+
+        // Wrap to [-PI, PI] so the bullet turns the short way around.
+        while (diff > Math.PI) diff -= Math.Tau;
+        while (diff < -Math.PI) diff += Math.Tau;
+
+        double step = Math.Clamp(diff, -bullet.HomingTurnRate, bullet.HomingTurnRate);
+        bullet.Move.Velocity = Cx.FromPolar(bullet.HomingSpeed, current + step);
+    }
+
     public static void Ring(BulletField field, Cx pos, int count, double speed, Color color,
         double phase = 0.0, BulletProto? proto = null, double boost = 2.0, double scale = 1.0,
         double cullMargin = 0.0, double spawnAgeFrames = 1.0, IReadOnlyList<float>? speeds = null)
@@ -115,7 +152,7 @@ public static class Patterns
         double speed, double turnRate, int homingFrames, Color color, BulletProto? proto = null)
     {
         proto ??= BulletProto.Flea;
-        Cx? aim = target();
+        Cx? aim = target?.Invoke();
         double baseAngle = aim.HasValue ? (aim.Value - pos).Arg : Math.PI * 0.5;
 
         for (int i = 0; i < count; i++)
@@ -144,7 +181,7 @@ public static class Patterns
         BulletProto proto,
         Cx pos,
         MoveParams initialMove,
-        Func<Cx?> target,
+        Func<Cx?>? target,
         double speed,
         double turnRate,
         int homingFrames,
@@ -164,41 +201,12 @@ public static class Patterns
         }
 
         b.HomingSpeed = speed;
+        b.HomingTarget = target;
+        b.HomingTurnRate = turnRate;
+        b.HomingFrames = homingFrames;
         // Steering changes the heading, so cancel any rotation baked at spawn.
         b.StaticAngle = false;
-
-        b.Rule = (bullet, time) =>
-        {
-            if (time > homingFrames)
-            {
-                return;
-            }
-
-            Cx? aim = target();
-            if (aim == null)
-            {
-                // Nothing to home in on: fly straight. (Never leave a bullet
-                // orbiting a stale point.)
-                return;
-            }
-
-            Cx delta = aim.Value - bullet.Pos;
-            if (delta.Abs2 < 4.0)
-            {
-                return;
-            }
-
-            double current = bullet.Move.Velocity.Arg;
-            double wanted = delta.Arg;
-            double diff = wanted - current;
-
-            // Wrap to [-PI, PI] so the bullet turns the short way around.
-            while (diff > Math.PI) diff -= Math.Tau;
-            while (diff < -Math.PI) diff += Math.Tau;
-
-            double step = Math.Clamp(diff, -turnRate, turnRate);
-            bullet.Move.Velocity = Cx.FromPolar(bullet.HomingSpeed, current + step);
-        };
+        b.Rule = HomingRule;
 
         return b;
     }

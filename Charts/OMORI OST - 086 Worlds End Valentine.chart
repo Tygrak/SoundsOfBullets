@@ -22,6 +22,11 @@ offset 0.2558
 beats 4
 volume 0.8182
 boss_hp 1000000
+background 0 color=#000000 particles=on fade=0
+particles 0 style=snow count=00 speed=0.2 fade=0
+background 17.5 color=#380000 particles=on fade=1
+particles 17.5 style=stars color=#3d3d3d count=120 speed=0.9 fade=1
+background 19.5 color=#1400000 particles=on fade=20
 generator automatic library patterns (80,6 BPM, A minor, ambient, 3 sections)
 author_score 4435850
 

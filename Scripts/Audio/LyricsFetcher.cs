@@ -212,14 +212,16 @@ public partial class LyricsFetcher : Node
         if (_duration > 1.0 && duration > 1.0)
         {
             double diff = Math.Abs(duration - _duration);
-            double tolerance = Math.Max(5.0, _duration * 0.05);
+            // Tight, length-aware tolerance: same-name tracks can differ by only a
+            // few seconds, so 5% was wide enough to accept the wrong recording.
+            double tolerance = Math.Clamp(_duration * 0.02, 2.0, 5.0);
 
             if (diff > tolerance)
             {
                 return 0.0;
             }
 
-            score += diff <= 2.0 ? 3.0 : diff <= tolerance ? 2.0 : 1.5;
+            score += diff <= 0.8 ? 3.5 : diff <= 2.0 ? 2.5 : diff <= tolerance ? 1.5 : 1.0;
         }
 
         // Folders disagree about which side of the dash is the artist, so accept a

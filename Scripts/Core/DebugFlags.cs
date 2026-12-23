@@ -16,6 +16,13 @@ public static class DebugFlags
     /// <summary><c>SOB_HITBOXES=1</c> - draw bullet/player collision hitboxes on startup.</summary>
     public static readonly bool Hitboxes = OS.GetEnvironment("SOB_HITBOXES") == "1";
 
+    /// <summary>
+    /// <c>SOB_BENCH=1</c> - deterministic frame-time benchmark: the chart clock advances
+    /// by the physics step (no audio clock), collisions are ignored, and a summary with
+    /// dropped-frame counts is printed when the song ends.
+    /// </summary>
+    public static readonly bool BenchMode = OS.GetEnvironment("SOB_BENCH") == "1";
+
     /// <summary><c>SOB_AUTOFIRE=1</c> - hold the shot button automatically.</summary>
     public static readonly bool AutoFire = OS.GetEnvironment("SOB_AUTOFIRE") == "1";
 
@@ -32,8 +39,8 @@ public static class DebugFlags
     public static readonly bool BotReport = OS.GetEnvironment("SOB_BOTREPORT") == "1";
 
     /// <summary>
-    /// <c>SOB_BOTLEVEL</c> - 1 (default) is a full-speed bot with a 0.5 s lookahead,
-    /// used as a feasibility check; 2 is handicapped (slow, re-decides 5x slower) and
+    /// <c>SOB_BOTLEVEL</c> - 1 (default) is the normal human-like planner with a
+    /// 0.5 s lookahead; 2 is handicapped (always focused, re-plans 3x slower) and
     /// approximates a casual player for difficulty measurements.
     /// </summary>
     public static readonly int BotLevel =
@@ -59,7 +66,8 @@ public static class DebugFlags
         "SOB_OPENPAUSE", "SOB_OPENOPTS", "SOB_SETTINGSTEST",
         "SOB_LYRICSTEST", "SOB_LYRICQUERY", "SOB_RESTARTFRAME", "SOB_BOMBFRAME",
         "SOB_MMTEST", "SOB_MMTEST2", "SOB_TESTMOVE", "SOB_WDBG", "SOB_NOMUSIC",
-        "SOB_HITBOXES", "SOB_GENTEST", "SOB_GENFORCE", "SOB_EDITPLAYTEST",
+        "SOB_HITBOXES", "SOB_GENTEST", "SOB_GENFORCE", "SOB_EDITPLAYTEST", "SOB_BULLETORDERTEST",
+        "SOB_BENCH", "SOB_COVERPREFETCH",
     };
 
     /// <summary>
