@@ -20,10 +20,12 @@ namespace SoundOfBullets.Editor;
 /// <para>Pressing Play (or Space) resumes the audio <em>and</em> the chart from the
 /// scrub position, so the patterns at that moment are what gets previewed. While the
 /// editor is open the game keeps stepping the chart with the player out of the way,
-/// so notes spawn and bullets fly without anything hitting the player.</para>
+/// so notes spawn and bullets fly without anything hitting the player. Pressing
+/// Test from Playhead closes the editor and plays for real from the current play
+/// head; Esc closes the editor and opens the pause menu.</para>
 ///
 /// <para>There are no editing keyboard shortcuts; the keyboard is only used for
-/// playback (Space) and closing (Esc).</para>
+/// playback (Space), closing panels and opening the pause menu (Esc).</para>
 /// </summary>
 public partial class ChartEditor : CanvasLayer
 {
@@ -212,11 +214,12 @@ public partial class ChartEditor : CanvasLayer
     /// <summary>Pattern currently loaded in the text editor (null when closed).</summary>
     private ChartScript.Pattern? _editingPattern;
 
-    // Clipboard: notes and blocks copied with Ctrl+C, stored relative to the copy start.
+    // Clipboard: notes, blocks and boss cues copied with Ctrl+C, stored relative to the copy start.
     private sealed class ClipData
     {
         public readonly List<ChartNote> Notes = new();
         public readonly List<ChartBlock> Blocks = new();
+        public readonly List<BossCue> BossCues = new();
     }
 
     private ClipData? _clipboard;
@@ -584,7 +587,7 @@ public partial class ChartEditor : CanvasLayer
             SyncChartWatch();
             SetStatus("regenerated from the audio");
         };
-        _close.Pressed += Close;
+        _close.Pressed += StartTestFromPlayhead;
         _zoomIn.Pressed += () => Zoom(0.5f);
         _zoomOut.Pressed += () => Zoom(-0.5f);
         _speedButton.Pressed += CycleSpeed;
@@ -1482,6 +1485,15 @@ public partial class ChartEditor : CanvasLayer
             return;
         }
 
+        if (SelectedBossCue(chart) is { } bossCue)
+        {
+            chart.BossCues.Remove(bossCue);
+            _selectedBossCue = -1;
+            MarkBossEdited();
+            SetStatus("boss cue deleted");
+            return;
+        }
+
         if (SelectedNote(chart) == null)
         {
             return;
@@ -1507,6 +1519,22 @@ public partial class ChartEditor : CanvasLayer
         SyncChartWatch();
         Close();
         _game.StartValidationRun();
+    }
+
+    /// <summary>
+    /// Leaves the editor and immediately plays the chart from the current play head
+    /// with a fresh 3 lives, in test mode (reset returns here, song end reopens the
+    /// editor and no result/high score is recorded).
+    /// </summary>
+    private void StartTestFromPlayhead()
+    {
+        if (_music.Chart == null)
+        {
+            SetStatus("no chart to test");
+            return;
+        }
+
+        _game.StartEditorTest(Playhead);
     }
 
     /// <summary>Shows a one-shot status message (used when returning from validation).</summary>
@@ -1555,7 +1583,14 @@ public partial class ChartEditor : CanvasLayer
             }
         }
 
-        if (notes.Count == 0 && blocks.Count == 0)
+        var bossCues = new List<BossCue>();
+
+        if (SelectedBossCue(chart) is { } selectedCue)
+        {
+            bossCues.Add(selectedCue.Clone());
+        }
+
+        if (notes.Count == 0 && blocks.Count == 0 && bossCues.Count == 0)
         {
             SetStatus("nothing selected to copy");
             return;
@@ -1571,6 +1606,11 @@ public partial class ChartEditor : CanvasLayer
         foreach (ChartBlock block in blocks)
         {
             min = Math.Min(min, block.Start);
+        }
+
+        foreach (BossCue cue in bossCues)
+        {
+            min = Math.Min(min, cue.Time);
         }
 
         var clip = new ClipData();
@@ -1592,8 +1632,18 @@ public partial class ChartEditor : CanvasLayer
             clip.Blocks.Add(copy);
         }
 
+        foreach (BossCue cue in bossCues)
+        {
+            BossCue copy = cue.Clone();
+            copy.Time -= min;
+            // Pasted cues are hand-placed, never owned by a pattern block.
+            copy.Block = string.Empty;
+            clip.BossCues.Add(copy);
+        }
+
         _clipboard = clip;
-        SetStatus($"copied {clip.Notes.Count} note(s), {clip.Blocks.Count} block(s) - Ctrl+V pastes at the play head");
+        SetStatus($"copied {clip.Notes.Count} note(s), {clip.Blocks.Count} block(s), " +
+                  $"{clip.BossCues.Count} boss cue(s) - Ctrl+V pastes at the play head");
     }
 
     private void CutSelection()
@@ -1623,6 +1673,7 @@ public partial class ChartEditor : CanvasLayer
         float at = Math.Max(0f, chart.Quantise(Playhead, 0.25f));
         var pastedNotes = new List<ChartNote>();
         var pastedBlocks = new List<ChartBlock>();
+        var pastedBossCues = new List<BossCue>();
 
         foreach (ChartNote note in _clipboard.Notes)
         {
@@ -1649,6 +1700,15 @@ public partial class ChartEditor : CanvasLayer
             pastedBlocks.Add(copy);
         }
 
+        foreach (BossCue cue in _clipboard.BossCues)
+        {
+            BossCue copy = cue.Clone();
+            copy.Time = at + cue.Time;
+            copy.Block = string.Empty;
+            chart.BossCues.Add(copy);
+            pastedBossCues.Add(copy);
+        }
+
         chart.Sort();
         _pickedNotes.Clear();
         _pickedNotes.UnionWith(pastedNotes);
@@ -1656,9 +1716,12 @@ public partial class ChartEditor : CanvasLayer
         _pickedBlocks.UnionWith(pastedBlocks);
         _selectedBlock = pastedBlocks.Count > 0 ? chart.Blocks.IndexOf(pastedBlocks[^1]) : -1;
         _selected = pastedNotes.Count > 0 ? chart.Notes.IndexOf(pastedNotes[^1]) : -1;
+        _selectedBossCue = pastedBossCues.Count > 0 ? chart.BossCues.IndexOf(pastedBossCues[^1]) : -1;
+        RefreshBossPanelList();
         _music.MarkChartEdited();
         _music.Player.Seek(Playhead);
-        SetStatus($"pasted {pastedNotes.Count} note(s), {pastedBlocks.Count} block(s) at {at:0.00}s");
+        SetStatus($"pasted {pastedNotes.Count} note(s), {pastedBlocks.Count} block(s), " +
+                  $"{pastedBossCues.Count} boss cue(s) at {at:0.00}s");
         RefreshAll();
         _timeline.QueueRedraw();
     }
@@ -2093,12 +2156,12 @@ public partial class ChartEditor : CanvasLayer
         pattern.Lines.AddRange(new[]
         {
             "start:",
-            "  a = 0",
+            "    a = 0",
             "default:",
-            "  shot_aimed(boss, player, count=3, spread=18, speed=2.4, sprite=rice)",
-            "  shot(boss, a, color=teal)",
-            "  a += 9",
-            "  sleep 0.5",
+            "    shot_aimed(boss, player, count=3, spread=18, speed=2.4, sprite=rice)",
+            "    shot(boss, a, color=teal)",
+            "    a += 9",
+            "    sleep 0.5",
         });
         chart.Patterns.Add(pattern);
         _music.MarkChartEdited();
@@ -2215,7 +2278,7 @@ public partial class ChartEditor : CanvasLayer
 
     private static readonly string[] CompletionFunctions =
     {
-        "sin(", "cos(", "abs(", "min(", "max(", "rand(", "floor(", "ceil(", "round(", "sqrt(", "clamp(",
+        "sin(", "cos(", "abs(", "min(", "max(", "rand(", "randi(", "floor(", "ceil(", "round(", "sqrt(", "clamp(",
         "boss_move(", "boss_stay(", "boss_patrol(",
     };
 
@@ -4198,7 +4261,7 @@ public partial class ChartEditor : CanvasLayer
     }
 
     /// <summary>
-    /// Space toggles playback and Esc leaves — handled before the GUI so a focused
+    /// Space toggles playback and Esc closes panels or opens the pause menu - handled before the GUI so a focused
     /// spin box cannot eat the play key. Everything else in the editor is the mouse.
     /// </summary>
     public override void _Input(InputEvent @event)
@@ -4291,7 +4354,7 @@ public partial class ChartEditor : CanvasLayer
                     }
                     else
                     {
-                        Close();
+                        _game.OpenPauseFromEditor();
                     }
 
                     GetViewport().SetInputAsHandled();

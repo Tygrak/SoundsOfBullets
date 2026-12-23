@@ -23,6 +23,7 @@ beats 4
 volume 0.8182
 boss_hp 1000000
 generator automatic library patterns (80,6 BPM, A minor, ambient, 3 sections)
+author_score 4435850
 
 section 0 calm_double_ring_rain
 
@@ -30,254 +31,652 @@ section 17.6744 scarlet_shoot
 
 section 134.2093 scarlet_shoot
 drums 0.0465:H 0.2558:S 0.4535:H 0.6512:H 0.8488:H 1.2558:S 1.6512:H 2.0581:H 2.4535:K 2.8605:H 3.2558:H 3.4535:H 3.6512:S 3.8605:H 4.0581:H 4.4535:S 4.8605:H 5.2558:S 5.4651:K 5.6628:H 5.8605:H 6.0581:H 6.4651:H 6.6628:K 6.8605:S 7.0581:H 7.2558:H 7.6628:H 8.0581:H 8.4651:K 8.8605:H 9.2674:H 9.6628:S 10.0698:S 10.2674:H 10.4651:H 10.6744:K 10.8721:H 11.2674:H 12.1628:K 12.8721:H 13.2674:H 13.6744:H 14.0698:H 14.4767:H 15.2791:H 15.8837:K 16.0814:H 16.6279:O 17.3721:K 17.6744:H 17.7558:K 17.8256:S 18.1977:S 18.3023:O 18.6163:K 18.7442:S 18.9767:S 19.0465:K 19.1279:S 19.2326:K 19.3023:K 19.407:K 19.5:O 19.7209:O 19.7791:K 19.8721:K 20.093:O 20.2674:H 20.4186:K 20.6512:H 20.7907:O 20.8837:K 20.9767:K 21.0698:K 21.1977:K 21.2558:O 21.3837:H 21.5349:O 21.7558:S 21.8954:O 21.9884:O 22.1279:S 22.1744:O 22.2674:K 22.3605:H 22.4884:K 22.5465:K 22.6395:S 22.7326:K 22.8721:S 23.0233:O 23.1046:S 23.1977:K 23.2442:S 23.3837:K 23.6163:H 23.6744:K 23.7442:S 23.8488:S 23.9884:H 24.1395:O 24.2093:H 24.3488:H 24.407:H 24.5:K 24.6046:K 24.7093:H 24.9651:K 25.0465:H 25.1512:O 25.2442:O 25.4186:H 25.6977:O 25.7907:S 25.907:K 26:S 26.093:K 26.1628:O 26.3488:H 26.4767:S 26.6046:K 26.907:S 27.1163:S 27.314:S 27.5116:K 27.6977:H 27.8837:H 28.0698:S 28.2558:S 28.4419:S 28.6163:H 28.8023:H 28.8721:K 29.1744:H 29.5465:S 29.686:S 29.8605:O 29.9651:H 30.0581:O 30.2442:S 30.4302:K 30.6046:O 30.8023:H 30.9767:S 31.1628:S 31.2093:O 31.3488:S 31.5349:O 31.7209:O 31.9186:K 32.093:O 32.2907:S 32.5:H 32.6628:H 32.8372:S 33.0233:S 33.2093:H 33.3023:O 33.407:O 33.5814:S 33.6744:H 33.7674:S 33.9535:K 34.1279:S 34.3256:O 34.5:S 34.686:K 34.8721:S 35.0581:S 35.2558:K 35.4302:O 35.6163:H 35.6628:K 35.8023:O 35.9884:H 36.1744:O 36.2674:H 36.3605:K 36.5465:K 36.7326:K 36.8837:K 36.9186:H 37.1047:O 37.2907:S 37.4767:K 37.6628:H 37.8372:S 38.0349:S 38.2209:H 38.3953:S 38.5698:K 38.7674:O 38.9651:K 39.1395:O 39.3256:O 39.5116:S 39.6977:S 39.8837:K 39.9302:O 40.0814:O 40.2558:H 40.2907:O 40.4884:S 40.6628:K 40.8605:S 41:S 41.2209:S 41.4186:S 41.593:S 41.7326:H 41.9302:H 42.1163:S 42.3256:H 42.5116:H 42.5465:K 42.6744:S 42.8488:O 43:S 43.0465:H 43.2674:H 43.4186:H 43.593:S 43.7907:H 43.9767:S 44.1512:H 44.3372:S 44.4302:H 44.5581:H 44.7093:K 44.9419:K 45.0814:S 45.1744:H 45.2674:H 45.4651:S 45.686:K 45.814:S 46.0233:K 46.186:S 46.407:K 46.5581:S 46.7442:K 46.9651:K 47.1395:H 47.3023:O 47.3605:K 47.4884:S 47.6744:O 47.8605:K 48.0465:O 48.2326:S 48.4419:S 48.5116:H 48.6512:H 48.7907:S 48.9767:H 49.1744:S 49.3488:H 49.5349:S 49.7093:O 49.8953:S 49.9535:K 50.0814:K 50.2674:S 50.5581:K 50.6395:S 50.7558:O 50.9302:O 51.0116:S 51.1977:S 51.3837:S 51.4767:H 51.5698:H 51.6628:O 51.7558:S 51.8488:O 51.9651:K 52.0349:O 52.1279:S 52.2209:O 52.314:K 52.407:O 52.5:S 52.593:O 52.686:H 52.7674:O 52.8605:O 52.9651:S 53.0465:H 53.1395:S 53.2326:O 53.4302:K 53.6046:K 53.6977:O 53.7907:H 53.8837:O 53.9767:S 54.2093:H 54.2558:O 54.2907:K 54.3488:O 54.4884:H 54.5814:H 54.6279:O 54.7209:H 54.814:O 54.9186:S 55:O 55.093:S 55.186:O 55.2791:S 55.4186:K 55.5116:H 55.6977:H 55.7442:K 55.9767:H 56.0698:H 56.1163:S 56.2093:S 56.4419:H 56.6163:H 56.7907:S 56.8605:O 56.9535:H 57.0465:H 57.1395:S 57.2209:K 57.314:O 57.5465:K 57.593:O 57.686:S 57.7791:O 57.8721:H 57.9651:K 58.0581:H 58.1512:H 58.2442:S 58.4302:H 58.5233:O 58.6628:H 58.8372:H 59.0233:K 59.1744:O 59.2674:S 59.407:H 59.4535:O 59.5465:H 59.6395:H 59.7558:H 59.907:K 60.0465:H 60.1279:H 60.1977:O 60.2907:H 60.3837:S 60.5116:S 60.5581:O 60.6512:H 60.7558:O 60.8954:K 60.9302:O 61.0233:S 61.1163:O 61.2442:S 61.3023:O 61.3954:H 61.5814:S 61.8023:H 61.8605:O 61.9535:S 62.0465:O 62.1395:S 62.2326:H 62.3837:K 62.4186:O 62.5116:S 62.6046:O 62.6977:O 62.8372:K 62.8837:O 63.0116:S 63.093:S 63.1628:O 63.3023:H 63.3488:O 63.4651:K 63.5349:O 63.6279:S 63.7209:H 63.8605:S 63.9535:O 64.0465:K 64.1395:H 64.2326:H 64.3256:S 64.4186:K 64.4651:O 64.6046:H 64.6512:H 64.7791:S 64.8721:H 64.9767:K 65.0581:O 65.1163:O 65.2209:O 65.2326:H 65.2907:S 65.4302:H 65.4767:H 65.5698:O 65.6977:S 65.7558:K 65.8488:S 65.9419:H 66.0349:S 66.2209:S 66.314:S 66.4419:H 66.5349:S 66.593:H 66.8256:S 66.8721:H 67.1977:S 67.3372:H 67.5698:S 67.7093:S 67.9419:S 67.9884:K 68.0698:K 68.4535:S 68.6512:O 68.8605:S 69.0116:H 69.1977:H 69.3954:H 69.6046:S 69.7791:H 69.9767:S 70.1628:H 70.3488:H 70.5349:K 70.7209:H 70.8605:H 71.093:H 71.2326:H 71.4651:S 71.6395:H 71.8372:H 72:H 72.2093:H 72.3488:H 72.5814:H 72.7209:H 72.9419:H 73.0814:H 73.3256:H 73.4884:H 73.686:H 73.8605:H 74.0581:H 74.1279:K 74.1977:S 74.3837:S 74.6046:H 74.8023:S 74.9884:H 75.1744:S 75.314:H 75.5465:S 75.686:H 75.9186:H 76.1046:H 76.2326:H 76.2907:K 76.4302:H 76.6512:S 76.7907:H 77.0349:H 77.3954:H 77.4651:K 77.5349:H 77.7674:S 77.9186:H 78.1279:H 78.2791:H 78.5116:H 78.6744:K 78.8837:S 79.2558:H 79.4186:H 79.6163:S 80:H 80.1163:K 80.3605:H 80.7326:H 80.907:K 81.1046:H 81.2791:S 81.4767:H 81.5349:K 81.6512:S 81.6744:K 81.8488:H 81.9884:O 82.2209:H 82.3954:K 82.593:H 82.7674:K 82.9651:H 83.2442:S 83.3372:H 83.4767:K 83.7093:H 83.8721:K 84.0814:H 84.1395:K 84.2442:S 84.4535:H 84.814:H 85:K 85.0465:S 85.1512:H 85.2326:S 85.3256:S 85.4186:S 85.5116:S 85.6163:K 85.7326:S 85.7907:K 85.9302:S 86.0698:K 86.2558:O 86.4651:H 86.6163:S 86.8488:H 87.0465:S 87.2093:H 87.4186:S 87.5814:H 87.7326:H 87.9535:H 88.1046:H 88.3256:H 88.4767:O 88.6977:H 88.8488:H 89.0698:H 89.2209:S 89.4419:H 89.6046:H 89.814:H 89.9651:S 90.186:H 90.3721:O 90.4651:H 90.5465:K 90.6046:K 90.7326:H 90.9302:H 91.093:O 91.2791:K 91.4419:S 91.6628:H 91.8488:O 92:H 92.186:O 92.407:H 92.5581:O 92.7791:H 92.9302:O 93.1512:H 93.3023:K 93.5233:S 93.6744:S 93.8954:H 94.0814:K 94.2558:S 94.407:S 94.6163:H 94.7791:O 95:H 95.0116:O 95.1512:K 95.3721:H 95.5465:K 95.7442:S 95.7558:S 95.9186:K 96.1163:K 96.2674:K 96.4884:K 96.6395:S 96.8605:H 97.0349:H 97.2326:K 97.3837:O 97.4767:H 97.593:H 97.8023:K 97.8023:K 97.9419:O 98.0233:K 98.1163:O 98.2093:S 98.3372:H 98.5349:K 98.7093:K 98.7093:S 98.8605:K 99:H 99.0814:H 99.2791:H 99.407:S 99.6163:H 99.7907:H 100.0233:H 100.1977:K 100.2558:H 100.3837:H 100.4419:O 100.5698:K 100.6279:H 100.7442:S 100.907:K 101.1279:H 101.3023:H 101.5116:S 101.5465:O 101.6512:O 101.7326:O 101.8372:S 101.9186:H 102.0116:K 102.1977:H 102.2907:O 102.3721:S 102.4767:K 102.5814:S 102.6628:O 102.7442:S 102.8488:O 102.9884:H 103.1163:O 103.2209:O 103.314:H 103.5:S 103.593:S 103.7326:H 103.8837:H 104.1046:S 104.2674:H 104.4767:S 104.6744:H 104.8488:S 105.0349:H 105.0349:H 105.2209:S 105.407:H 105.593:O 105.7791:H 105.9651:H 106.1512:H 106.3372:S 106.5232:H 106.7093:H 106.8954:H 107.0814:S 107.2674:H 107.4419:S 107.6395:H 107.814:S 108.0116:H 108.186:S 108.3837:H 108.5581:S 108.7442:H 108.9302:S 109.1163:H 109.3023:H 109.4884:H 109.6744:H 109.8605:H 110.0465:S 110.2326:H 110.4186:O 110.5814:H 110.7907:H 110.9768:H 111.1512:S 111.3488:H 111.5232:S 111.7093:H 111.8954:S 112.093:H 112.2674:S 112.4535:H 112.6395:S 112.8256:H 112.8256:K 113.0116:O 113.1977:H 113.3837:H 113.5698:H 113.7558:H 113.9419:H 114.1163:H 114.2791:H 114.4651:S 114.6512:H 114.8488:S 115:S 115.2326:S 115.2791:K 115.3721:S 115.4651:K 115.5581:H 115.7442:O 115.8372:O 115.9302:S 116.1163:H 116.3372:S 116.5:H 116.5814:S 116.6744:S 116.907:S 117.0465:H 117.2558:H 117.4651:S 117.6046:H 117.8372:S 117.9884:H 118.0698:S 118.2093:K 118.3605:O 118.4302:S 118.5232:S 118.7209:S 118.8954:H 119.0814:S 119.3256:S 119.5:H 119.6046:S 119.686:H 119.8721:H 120.0581:S 120.2442:S 120.4302:S 120.5581:K 120.6628:S 120.8023:S 120.9419:H 121.0349:O 121.1744:S 121.3023:K 121.3954:S 121.4884:S 121.6744:K 121.9186:S 122.0465:S 122.2907:H 122.4768:H 122.6628:S 122.7907:H 122.8837:O 123.0232:H 123.1628:S 123.407:H 123.5581:S 123.7674:H 123.9302:H 124:O 124.093:H 124.2791:O 124.4651:S 124.6512:H 124.7442:O 124.8837:O 125.0581:S 125.2558:S 125.3954:K 125.5698:H 125.7558:H 125.8488:S 125.9884:S 126.1279:O 126.3256:S 126.407:K 126.5116:S 126.593:O 126.7326:S 126.8721:O 126.9651:O 127.1046:S 127.2674:S 127.3372:S 127.4768:S 127.6163:S 127.8488:S 127.8488:K 127.9884:S 128.2209:S 128.2209:K 128.3605:S 128.5698:O 128.7326:S 128.9651:O 129.1163:S 129.2791:S 129.4651:K 129.6512:S 129.8372:K 130.0465:S 130.2093:O 130.4302:S 130.5814:S 130.6744:S 130.7674:S 130.8605:S 130.9535:S 131.0465:S 131.1395:S 131.2209:K 131.3256:S 131.4186:S 131.5116:S 131.593:O 131.686:K 131.8837:O 132.2442:S 132.4419:S 132.6628:S 132.8605:H 133.0465:H 133.2326:S 133.4186:S 133.593:S 133.7791:S 133.9651:H 134.1512:S 134.1977:S 134.2791:O 134.3837:S 134.5232:S 134.8954:S 135.0349:S 135.2093:S 135.314:H 135.3954:K 135.5814:O 135.7791:K 135.9535:O 136.0465:H 136.1512:H 136.3256:S 136.5116:H 136.6977:S 136.8837:O 137.0698:O 137.2674:K 137.4419:O 137.6279:H 137.814:S 138:S 138.1744:O 138.3721:K 138.5465:O 138.6512:H 138.7558:K 138.9186:K 138.9768:K 139.1163:H 139.3023:K 139.4768:S 139.6628:K 139.8488:S 140.0349:K 140.2442:S 140.407:O 140.6046:K 140.7791:O 140.9651:S 141.1512:S 141.3372:H 141.5232:O 141.7093:H 141.8837:S 142.0814:K 142.2558:O 142.4651:K 142.6279:S 142.8256:K 143.0116:S 143.186:S 143.7442:S 144.4884:S 145.3722:K 146.1163:K 146.8605:K 147.6047:K
+boss 0 stay
+boss 17.3632 patrol
+boss 26.7189 move 0.4979,0.1759 speed=2
+boss 38.8662 move 0.4979,0.1759 speed=5
+boss 39.72 move 0.1177,0.1446 speed=15
+boss 40.5413 move 0.8104,0.158 speed=15
+boss 41.299 move 0.4979,0.2696 speed=15
+boss 42.299 move 0.5,0.1714 speed=15
+boss 51.95 patrol y=0.17 amp_x=24 amp_y=8 speed=0.5
+boss 63.8807 move 0.4979,0.1759 speed=2
+boss 114.92 patrol y=0.17 amp_x=20 amp_y=4 speed=0.5
+boss 134.1351 patrol y=0.17 amp_x=100
 
 pattern auto_s0_intro
-  // Variation of library pattern 'calm_double_ring_rain' for section 0 (intro)
-  // measured: energy=0.25, brightness=0.67, density=0.5/s, onsets K/S/H/M=0.16/0.16/0.66/0.02, bpm=80.6
-  // variation: cadence x1.049, speed x0.956
-  default:
-  shot(boss, 0, form=ring, count=14, speed=1.529, sprite=wave, color=#f37b7b)
-  shot(boss, 0, form=ring, count=14, speed=1.529, sprite=droplet, color=#f37b7b)
-  shot_aimed(boss, player, offset=16, speed=2.294, sprite=droplet, color=#f3e78d)
-  shot_aimed(boss, player, offset=-16, speed=2.294, sprite=droplet, color=#f3e78d)
-  sleep ((2.186) * 1.049)
-  default2:
-  shot(boss, 0, x=rand(0.005,0.995), y=0.01, speed=rand(1.1,2.2), sprite=droplet, color=#f37b7b)
-  shot(boss, 0, x=rand(0.025,0.975), y=0.02, speed=rand(0.9,1.9), sprite=droplet, color=#f37b7b)
-  sleep ((0.14) * 1.049)
+    default:
+    xoffset = rand(-0.05, 0.05)
+    missed1 = randi(0, 20)
+    missed2 = randi(0, 20)
+    missed3 = randi(0, 20)
+    missed4 = randi(0, 20)
+    missed5 = randi(0, 20)
+    missed6 = randi(0, 20)
+    missed7 = randi(0, 20)
+    missed8 = randi(0, 20)
+    missed9 = randi(0, 20)
+    missed10 = randi(0, 20)
+    for (i = 0; i < 21; i++) {
+    if (i == missed1 || i == missed2 || i == missed3 || i == missed4 || i == missed5 || i == missed6 || i == missed7 || i == missed8 || i == missed9 || i == missed10)
+    {
+    continue;
+    }
+    shot(boss, 0, x=xoffset+(i/20.0)*0.98, y=0, speed=1.529, sprite=knife, color=#f37b7b)
+    }
+    sleep 0.5
+end
+
+pattern intro_burst
+    start:
+    xoffset = rand(-0.01, 0.05)
+    for (i = 0; i < 11; i++) {
+    shot(boss, 0, x=xoffset+i/11.0, y=0, speed=2.529, sprite=knife, color=#ff0000)
+    }
 end
 
 pattern auto_s1_needle
-  // Variation of library pattern 'scarlet_shoot' for section 1 (needle)
-  // measured: energy=0.71, brightness=0.71, density=1.0/s, onsets K/S/H/M=0.17/0.32/0.34/0.17, bpm=80.6
-  // variation: cadence x1.74, speed x1.012
-  start:
-  a = 0
-  default:
-  for (i = 0; i < 3; i++) {
-  shot_aimed(boss, player, offset=(i - 1) * 14, speed=2.023, sprite=bigball, color=#f4e55a, motion=motion(move(0.3), speed(0.45, 0.9), speed(1.3, 0.4), move()))
-  sleep ((0.16) * 1.74)
-  }
-  sleep ((0.7) * 1.74)
-  default2:
-  for (i = 0; i < 3; i++) {
-  shot(boss, a + i * 120, form=ring, count=14, speed=2.226 + i * 0.3, sprite=ball, color=#8df471, motion=motion(move(0.3), speed(0.3, 0.8), speed(1.5, 0.35), move()))
-  }
-  a += 11
-  sleep ((0.62) * 1.74)
-  default3:
-  for (j = 0; j < 5; j++) {
-  shot(boss, a * 2 + j * 72, speed=rand(1.2, 1.4), scale=2, sprite=fire, color=#5af489, motion=motion(move(0.1), speed(0.55, 0.5), speed(1.6, 0.25), move()))
-  }
-  sleep ((0.2) * 1.74)
+    // Variation of library pattern 'scarlet_shoot' for section 1 (needle)
+    // measured: energy=0.71, brightness=0.71, density=1.0/s, onsets K/S/H/M=0.17/0.32/0.34/0.17, bpm=80.6
+    // variation: cadence x1.74, speed x1.012
+    start:
+    a = 0
+    default:
+    for (i = 0; i < 3; i++) {
+    shot_aimed(boss, player, offset=(i - 1) * 14, speed=2.723, sprite=bigball, color=#f4e55a, motion=motion(move(0.3), speed(0.45, 0.9), speed(1.3, 0.4), move()))
+    sleep ((0.16) * 1.74)
+    }
+    sleep ((0.7) * 1.74)
+    default2:
+    for (i = 0; i < 3; i++) {
+    shot(boss, a + i * 120, form=ring, count=14, speed=2.826 + i * 0.3, sprite=ball, color=#8df471, motion=motion(move(0.3), speed(0.55, 0.2), speed(1.0, 0.25), move()))
+    }
+    a += 11
+    sleep ((0.62) * 1.74)
+    default3:
+    for (j = 0; j < 5; j++) {
+    shot(boss, a * 2 + j * 72, speed=rand(1.2, 1.4)+0.8, scale=2, sprite=fire, color=#5af489, motion=motion(move(0.1), speed(0.55, 0.2), speed(1.0, 0.25), move()))
+    }
+    sleep ((0.2) * 1.74)
+end
+
+pattern s1_fireburst
+    start:
+    for (j = 0; j < 5; j++) {
+    shot(boss, j * 11+rand(0, 10), speed=rand(2.1, 2.7), form=ring, count=20, scale=2, sprite=fire, color=#c02409, motion=motion(move(0.1), speed(0.55, 0.5), speed(1.6, 0.25), move()))
+    shot(boss, j * 11+rand(0, 10), speed=rand(1.6, 2.2), form=ring, count=20, scale=2, sprite=fire, color=#882311, motion=motion(move(0.1), speed(0.55, 0.5), speed(1.6, 0.25), move()))
+    }
+end
+
+pattern s1_knifeburst
+    start:
+    for (j = 0; j < 6; j++) {
+    shot(boss, j * 11+rand(0, 10), speed=rand(3.2, 4.9), form=ring, count=8, scale=1, sprite=knife, color=#c02409, motion=motion(speed(0.55, 0.3), speed(1.0, 0.25), move()))
+    shot(boss, j * 11+rand(0, 10), speed=rand(2.4, 3.3), form=ring, count=8, scale=1, sprite=knife, color=#882311, motion=motion(speed(0.55, 0.3), speed(1.0, 0.25), move()))
+    }
+end
+
+pattern s1_burstfast
+    default:
+    xoffset = rand(-0.1, 0.04)
+    for (i = 0; i < 10; i++) {
+    shot(boss, 0, x=xoffset+i/8.0, y=0, speed=5.529, sprite=knife, color=#ff0000)
+    }
+    sleep (0.3)
+end
+
+pattern s2
+    start:
+    a = 0
+    default:
+    for (i = 0; i < 3; i++) {
+    shot_aimed(boss, player, offset=(i - 1) * 14, speed=3.523, sprite=bigball, color=#9c0707)
+    sleep ((0.16) * 1.74)
+    }
+    sleep ((0.7) * 1.74)
+    default2:
+    for (i = 0; i < 3; i++) {
+    shot(boss, a + i * 120, form=ring, count=14, speed=4.226 + i * 0.3, sprite=ball, color=#da4024)
+    }
+    a += 11
+    sleep ((0.62) * 1.74)
+    default3:
+    for (j = 0; j < 5; j++) {
+    shot(boss, a * 2 + j * 72, speed=rand(4.2, 5.4), scale=2, sprite=fire, color=#965416)
+    }
+    sleep ((0.2) * 1.74)
+    kick:
+    shot(boss, a, form=ring, count=30, scale=1.5, speed=4.226, sprite=fire, color=#75320b)
+    snare:
+    shot(boss, a, form=ring, count=20, scale=1.5, speed=4.226, sprite=fire, color=#dd5608)
+    hat:
+    shot(boss, a, form=ring, count=25, scale=1.5, speed=4.226, sprite=fire, color=#75320b)
+end
+
+pattern s2_burstfast
+    default:
+    xoffset = 0
+    for (i = 0; i < 7; i++) {
+    shot(boss, 45, x=1+xoffset+i/6.0, y=0, cull_margin=800, scale=2, speed=5.529, sprite=knife, color=#ff0000)
+    shot(boss, -45, x=-1+xoffset+i/6.0, y=0, cull_margin=800, scale=2, speed=5.529, sprite=knife, color=#ff0000)
+    }
+    sleep (0.3)
+end
+
+pattern s3
+    start:
+    a = 0
+    default:
+    for (i = 0; i < 3; i++) {
+    shot_aimed(boss, player, offset=(i - 1) * 14, speed=1.923, sprite=bigball, color=#9c0707)
+    sleep ((0.16) * 1.74)
+    }
+    sleep ((0.7) * 1.74)
+    default2:
+    for (i = 0; i < 3; i++) {
+    shot(boss, a + i * 120, form=ring, count=14, speed=1.726 + i * 0.3, sprite=ball, color=#da4024)
+    }
+    a += 11
+    sleep ((0.62) * 1.74)
+    default3:
+    for (j = 0; j < 5; j++) {
+    shot(boss, a * 2 + j * 72, speed=rand(1.9, 3.4), scale=2, sprite=fire, color=#965416)
+    }
+    sleep ((0.2) * 1.74)
+    kick:
+    shot(boss, a, form=ring, count=30, scale=1.5, speed=2.526, sprite=fire, color=#75320b)
+    snare:
+    shot(boss, a, form=ring, count=20, scale=1.5, speed=2.326, sprite=fire, color=#dd5608)
+    hat:
+    shot(boss, a, form=ring, count=25, scale=1.5, speed=2.726, sprite=fire, color=#75320b)
+end
+
+pattern s3knife
+    start:
+    a = 0
+    b = 0
+    default:
+    for (i = 0; i < 3; i++) {
+    shot_aimed(boss, player, offset=(i - 1) * 14+rand(-10, 10), speed=3.123+rand(0, 0.8), sprite=kunai, color=#9c0707)
+    sleep 0.06
+    }
+    sleep 0.35
+    default2:
+    for (i = 0; i < 1; i++) {
+    shot(boss, a + i * 120+random(0,15), form=ring, count=14, speed=1.926 + i * 0.3+rand(0, 2), sprite=knife, color=#da4024)
+    }
+    a += 173.333
+    sleep 0.3
+    default3:
+    for (j = 0; j < 5; j++) {
+    shot(boss, b + j * 72+random(0,15), speed=rand(2.2, 3.4), scale=1.5, sprite=kunai, color=#965416)
+    }
+    b += 173.333
+    sleep 0.1
+end
+
+pattern s4
+    start:
+    a = 0
+    b = 0
+    c = 0
+    default1:
+    for (i = 0; i < 3; i++) {
+    shot(boss, a + i * 120, form=ring, count=14, speed=4.226 + i * 0.3, sprite=ball, color=#da4024)
+    sleep 0.04
+    }
+    a += 17
+    sleep 0.18
+    default2:
+    for (i = 0; i < 3; i++) {
+    shot(boss, a + i * 120, form=ring, count=14, speed=4.226 + i * 0.3, sprite=ball, color=#da4024)
+    sleep 0.03
+    }
+    a += 17
+    sleep 0.45
+    default3:
+    for (j = 0; j < 5; j++) {
+    shot(boss, b + j * 72, speed=rand(4.2, 5.4), scale=2, sprite=fire, color=#965416)
+    sleep 0.05
+    }
+    b += 37
+    sleep 0.5
+    kick:
+    shot(boss, c, form=ring, count=30, scale=1.0, speed=4.226, sprite=knife, color=#4b3d01)
+    c+=17
+    snare:
+    shot(boss, c, form=ring, count=20, scale=1.0, speed=4.226, sprite=kunai, color=#dd5608)
+    c+=11
+    hat:
+    shot(boss, c, form=ring, count=25, scale=1.0, speed=4.226, sprite=kunai, color=#861e03)
+    c+=13
+end
+
+pattern s4end
+    start:
+    a = 0
+    b = 0
+    default2:
+    for (i = 0; i < 3; i++) {
+    shot(boss, a + i * 120, form=ring, count=14, speed=4.226 + i * 0.3, scale=1.5, sprite=kunai, color=#da4024)
+    }
+    a += 11
+    sleep ((0.62) * 1.74)
+    default3:
+    for (j = 0; j < 5; j++) {
+    shot(boss, b + j * 72, speed=rand(4.2, 5.4), scale=2, sprite=kunai, color=#965416)
+    }
+    b += 37
+    sleep ((0.2) * 1.74)
+end
+
+pattern s4_crazy
+    start:
+    a = 0
+    b = 0
+    default:
+    shot(boss, a, speed=5.006, sprite=flea, color=#aa580b, motion=motion(move(0.2), curve(55, 0.3, 0.9), move()))
+    shot(boss, a + 60, speed=5.006, sprite=flea, color=#f01616, motion=motion(move(0.2), curve(55, 0.3, 0.9), move()))
+    shot(boss, a + 120, speed=5.006, sprite=flea, color=#f2627a, motion=motion(move(0.2), curve(55, 0.3, 0.9), move()))
+    shot(boss, a + 180, speed=5.006, sprite=flea, color=#f277aa, motion=motion(move(0.2), curve(55, 0.3, 0.9), move()))
+    shot(boss, a + 240, speed=5.006, sprite=flea, color=#f262df, motion=motion(move(0.2), curve(55, 0.3, 0.9), move()))
+    shot(boss, a + 300, speed=5.006, sprite=flea, color=#c577f2, motion=motion(move(0.2), curve(55, 0.3, 0.9), move()))
+    a += 11
+    sleep 0.07
+end
+
+pattern s4_crazy_2
+    start:
+    a = 0
+    b = 0
+    default:
+    shot(boss, a, speed=5.006, sprite=flea, color=#91f262, motion=motion(move(0.2), curve(55, 0.4, 0.9), move()))
+    shot(boss, a + 60, speed=5.006, sprite=flea, color=#77f2bb, motion=motion(move(0.2), curve(55, 0.4, 0.9), move()))
+    shot(boss, a + 120, speed=5.006, sprite=flea, color=#62e7f2, motion=motion(move(0.2), curve(55, 0.4, 0.9), move()))
+    shot(boss, a + 180, speed=5.006, sprite=flea, color=#777df2, motion=motion(move(0.2), curve(55, 0.4, 0.9), move()))
+    shot(boss, a + 240, speed=5.006, sprite=flea, color=#a662f2, motion=motion(move(0.2), curve(55, 0.4, 0.9), move()))
+    shot(boss, a + 300, speed=5.006, sprite=flea, color=#f277c6, motion=motion(move(0.2), curve(55, 0.4, 0.9), move()))
+    a -= 11
+    sleep 0.04
+end
+
+pattern s5_start
+    start:
+    a = 0
+    b = 0
+    default:
+    for (i = 0; i < 4; i++) {
+    shot_aimed(boss, player, offset=(i - 1.5) * 40, speed=rand(1.8,2.05), sprite=bigball, color=#daf45a, motion=motion(move(0.25), speed(0.45, 0.8), move()))
+    sleep ((0.10) * 1.74)
+    }
+    sleep ((0.45) * 1.74)
+    default2:
+    shot(boss, a, speed=2.226, sprite=fire, scale=1.75, color=#2c041a, motion=motion(move(0.18), curve(65, 1.0, 0.85), move()))
+    shot(boss, a + 180, speed=2.226, sprite=fire, scale=1.75, color=#1b0315, motion=motion(move(0.18), curve(-65, 1.0, 0.85), move()))
+    shot(boss, a + 90, speed=2.226, sprite=fire, scale=1.75, color=#420769, motion=motion(move(0.18), curve(65, 1.0, 0.85), move()))
+    shot(boss, a + 270, speed=2.226, sprite=fire, scale=1.75, color=#370b3d, motion=motion(move(0.18), curve(-65, 1.0, 0.85), move()))
+    a += 11
+    sleep ((0.08) * 1.74)
+    default3:
+    shot(boss, b, form=ring, count=12, speed=2.023, sprite=ball, color=#f45ac6, motion=motion(move(0.25), speed(0.35, 0.7), speed(1.5, 0.3), move()))
+    b += 15+sin(time/12)*2
+    sleep ((0.31) * 1.74)
+    kick:
+    shot(boss, a, form=ring, count=4, scale=1.5, speed=2.226, sprite=fire, color=#460a3c)
+    snare:
+    shot_aimed(boss, player, count=20, spread=120, speed=2.63, sprite=rice, color=#6e0c66)
+    hat:
+    shot(boss, a + 60, speed=3.035, sprite=plainball, color=#5e0a0a)
+end
+
+pattern s5_sweep
+    start:
+    a = 90
+    b = 0
+    default:
+    shot_aimed(boss, player, offset=a+5+rand(-10, 10), speed=rand(2.3,2.75), sprite=knife, color=#4e0226, motion=motion(speed(3.35, 0.3), speed(1.00, 0.2), move()))
+    shot_aimed(boss, player, offset=a+5+rand(-10, 10), speed=rand(2.3,2.75), sprite=knife, color=#4e0241, motion=motion(speed(3.35, 0.3), speed(1.00, 0.2), move()))
+    sleep (0.01)
+    shot_aimed(boss, player, offset=a+10+rand(-10, 10), speed=rand(2.3,2.75), sprite=knife, color=#610559, motion=motion(speed(3.35, 0.3), speed(1.00, 0.2), move()))
+    a-=3
+    sleep (0.03)
+    default2:
+    sleep 0.9
+    release(wave1)
+end
+
+pattern s5_sweep_right
+    start:
+    a = -90
+    b = 0
+    default:
+    shot_aimed(boss, player, offset=a+5+rand(-10, 10), speed=rand(2.3,2.75), sprite=knife, color=#4e0226, motion=motion(speed(3.35, 0.3), speed(1.00, 0.2), move()))
+    shot_aimed(boss, player, offset=a+5+rand(-10, 10), speed=rand(2.3,2.75), sprite=knife, color=#4e0241, motion=motion(speed(3.35, 0.3), speed(1.00, 0.2), move()))
+    sleep (0.01)
+    shot_aimed(boss, player, offset=a+10+rand(-10, 10), speed=rand(2.3,2.75), sprite=knife, color=#610559, motion=motion(speed(3.35, 0.3), speed(1.00, 0.2), move()))
+    a+=3
+    sleep (0.03)
+    default2:
+    sleep 0.9
+    release(wave1)
+end
+
+pattern s5_calm
+    start:
+    a = 0
+    b = 0
+    kick:
+    shot(boss, a, form=ring, count=32, scale=1.5, speed=2.226, sprite=fire, color=#460a3c)
+    a += 27
+    snare:
+    shot(boss, a, form=ring, count=20, spread=120, speed=2.63, sprite=rice, color=#6e0c66)
+    a += 31
+    hat:
+    shot(boss, a, form=ring, count=10, speed=3.035, sprite=plainball, color=#5e0a0a)
+    a += 3
+end
+
+pattern s5_noncalm
+    start:
+    a = 0
+    b = 0
+    c = 177
+    default:
+    for (i = 0; i < 8; i++) {
+    shot(boss, b, offset=(i - 1.5) * 40, scale=1.5, speed=rand(3.7,3.9), sprite=kunai, color=#3b0334, motion=motion(move(0.25), speed(0.45, 0.8), move()))
+    b+=7+i
+    sleep 0.05
+    }
+    b+=137
+    sleep 0.05
+    default2:
+    for (i = 0; i < 8; i++) {
+    shot(boss, c, offset=(i - 1.5) * 40, scale=1.5, speed=rand(3.7,3.9), sprite=kunai, color=#3b0334, motion=motion(move(0.25), speed(0.45, 0.8), move()))
+    c+=7+i
+    sleep 0.08
+    }
+    c+=197
+    sleep 0.03
+    default3:
+    shot(boss, a, speed=4.226, sprite=fire, scale=1.75, color=#680675, motion=motion(move(0.18), curve(65, 1.0, 0.85), move()))
+    shot(boss, a + 180, speed=4.226, sprite=fire, scale=1.75, color=#2e014d, motion=motion(move(0.18), curve(-65, 1.0, 0.85), move()))
+    shot(boss, a + 90, speed=4.226, sprite=fire, scale=1.75, color=#420769, motion=motion(move(0.18), curve(65, 1.0, 0.85), move()))
+    shot(boss, a + 270, speed=4.226, sprite=fire, scale=1.75, color=#370b3d, motion=motion(move(0.18), curve(-65, 1.0, 0.85), move()))
+    a += 11
+    sleep 0.06
+end
+
+pattern s5_noncalm2
+    start:
+    a = 0
+    b = 0
+    default:
+    for (i = 0; i < 8; i++) {
+    shot(boss, b, offset=(i - 1.5) * 40, scale=1.5, speed=rand(3.7,3.9), sprite=kunai, color=#3b0334, motion=motion(move(0.25), speed(0.45, 0.8), move()))
+    b+=7+i
+    sleep 0.04
+    }
+    b+=137
+    sleep 0.03
 end
 
 pattern auto_s1_needle_2
-  // Variation of library pattern 'scarlet_shoot_comet' for section 1 (needle)
-  // measured: energy=0.71, brightness=0.71, density=1.0/s, onsets K/S/H/M=0.17/0.32/0.34/0.17, bpm=80.6
-  // variation: cadence x1.74, speed x1.012
-  start:
-  a = 0
-  b = 0
-  default:
-  for (i = 0; i < 4; i++) {
-  shot_aimed(boss, player, offset=(i - 1.5) * 40, speed=rand(1.8,2.05), sprite=bigball, color=#daf45a, motion=motion(move(0.25), speed(0.45, 0.8), move()))
-  sleep ((0.10) * 1.74)
-  }
-  sleep ((0.45) * 1.74)
-  default2:
-  shot(boss, a, speed=2.226, sprite=fire, scale=1.75, color=#71f478, motion=motion(move(0.18), curve(65, 1.0, 0.85), move()))
-  shot(boss, a + 180, speed=2.226, sprite=fire, scale=1.75, color=#5af4b2, motion=motion(move(0.18), curve(-65, 1.0, 0.85), move()))
-  shot(boss, a + 90, speed=2.226, sprite=fire, scale=1.75, color=#71f478, motion=motion(move(0.18), curve(65, 1.0, 0.85), move()))
-  shot(boss, a + 270, speed=2.226, sprite=fire, scale=1.75, color=#5af4b2, motion=motion(move(0.18), curve(-65, 1.0, 0.85), move()))
-  a += 11
-  sleep ((0.08) * 1.74)
-  default3:
-  shot(boss, b, form=ring, count=12, speed=2.023, sprite=ball, color=#5af4b2, motion=motion(move(0.25), speed(0.35, 0.7), speed(1.5, 0.3), move()))
-  b += 15+sin(time/12)*2
-  sleep ((0.31) * 1.74)
-  kick:
-  shot(boss, a, form=ring, count=4, scale=1.5, speed=2.226, sprite=fire, color=#71b8f4)
-  snare:
-  shot_aimed(boss, player, count=20, spread=120, speed=2.63, sprite=rice, color=#71f478)
-  hat:
-  shot(boss, a + 60, speed=3.035, sprite=plainball, color=#5af4b2)
+    start:
+    a = 0
+    b = 0
+    default:
+    for (i = 0; i < 4; i++) {
+    shot_aimed(boss, player, offset=(i - 1.5) * 40, speed=rand(1.8,2.05), sprite=bigball, color=#daf45a, motion=motion(move(0.25), speed(0.45, 0.8), move()))
+    sleep ((0.10) * 1.74)
+    }
+    sleep ((0.45) * 1.74)
+    default2:
+    shot(boss, a, speed=2.226, sprite=fire, scale=1.75, color=#71f478, motion=motion(move(0.18), curve(65, 1.0, 0.85), move()))
+    shot(boss, a + 180, speed=2.226, sprite=fire, scale=1.75, color=#5af4b2, motion=motion(move(0.18), curve(-65, 1.0, 0.85), move()))
+    shot(boss, a + 90, speed=2.226, sprite=fire, scale=1.75, color=#71f478, motion=motion(move(0.18), curve(65, 1.0, 0.85), move()))
+    shot(boss, a + 270, speed=2.226, sprite=fire, scale=1.75, color=#5af4b2, motion=motion(move(0.18), curve(-65, 1.0, 0.85), move()))
+    a += 11
+    sleep ((0.08) * 1.74)
+    default3:
+    shot(boss, b, form=ring, count=12, speed=2.023, sprite=ball, color=#5af4b2, motion=motion(move(0.25), speed(0.35, 0.7), speed(1.5, 0.3), move()))
+    b += 15+sin(time/12)*2
+    sleep ((0.31) * 1.74)
+    kick:
+    shot(boss, a, form=ring, count=4, scale=1.5, speed=2.226, sprite=fire, color=#71b8f4)
+    snare:
+    shot_aimed(boss, player, count=20, spread=120, speed=2.63, sprite=rice, color=#71f478)
+    hat:
+    shot(boss, a + 60, speed=3.035, sprite=plainball, color=#5af4b2)
 end
 
-pattern auto_s1_needle_3
-  // Variation of library pattern 'scarlet_shoot_embers' for section 1 (needle)
-  // measured: energy=0.71, brightness=0.71, density=1.0/s, onsets K/S/H/M=0.17/0.32/0.34/0.17, bpm=80.6
-  // variation: cadence x1.74, speed x1.012
-  start:
-  a = 0
-  b = 0
-  c = 0
-  default:
-  for (j = 0; j < 8; j++) {
-  shot(boss, b, form=ring, count=8, speed=2.023, scale=2.2, sprite=fire, color=#5af4dc, motion=motion(move(0.25), speed(0.25, rand(0.4, 0.5)), move()))
-  b += 17
-  sleep ((0.04) * 1.74)
-  }
-  sleep ((0.76) * 1.74)
-  default2:
-  shot(boss, a, form=ring, count=16, speed=2.023, scale=3.3, sprite=fire, color=#5af4dc, motion=motion(move(0.25), speed(0.35, 0.7), speed(1.5, 0.3), move()))
-  a += 13
-  sleep ((0.36) * 1.74)
-  default3:
-  for (j = 0; j < 4; j++) {
-  shot(boss, c + j * 90, speed=rand(1.3, 1.5), scale=2.5, sprite=plainball, color=#7195f4, motion=motion(move(0.12), speed(0.5, 0.55), speed(1.6, 0.25), move()))
-  }
-  c += 37.17
-  sleep ((0.2) * 1.74)
+pattern s6_firestart
+    start:
+    a = 0
+    b = 0
+    c = 0
+    default:
+    for (j = 0; j < 8; j++) {
+    shot(boss, b, form=ring, count=8, speed=2.023, scale=2.2, sprite=fire, color=#4d0550, motion=motion(speed(2, rand(0.3, 0.6)), move()))
+    b += 17
+    sleep 0.045
+    }
+    sleep 0.4
+    default2:
+    shot(boss, a, form=ring, count=16, speed=2.023, scale=3.3, sprite=fire, color=#5e0447, motion=motion(speed(2, rand(0.7, 0.95)), move()))
+    a += 13
+    sleep 0.25
+    default3:
+    for (j = 0; j < 4; j++) {
+    shot(boss, c + j * 90, speed=rand(1.3, 1.5), scale=2.5, sprite=plainball, color=#bd0e48, motion=motion(speed(2, rand(0.5, 0.8)), move()))
+    }
+    c += 37.17
+    sleep 0.2
 end
 
-pattern auto_s2_weave
-  // Variation of library pattern 'scarlet_shoot_halo' for section 2 (weave)
-  // measured: energy=0.47, brightness=0.74, density=0.8/s, onsets K/S/H/M=0.27/0.36/0.16/0.21, bpm=80.6
-  // variation: cadence x1.5, speed x0.985
-  start:
-  a = 0
-  default:
-  for (i = 0; i < 2; i++) {
-  shot_aimed(boss, player, offset=(i - 0.5) * 22, count=2, spread=14, speed=rand(2.1,2.25), sprite=bigball, color=#6bf58f, motion=motion(move(0.28), speed(0.5, 0.75), move()))
-  sleep ((0.22) * 1.5)
-  }
-  sleep ((0.55) * 1.5)
-  default2:
-  shot(boss, a, form=ring, count=14, speed=2.069, sprite=ball, color=#80e4f5, motion=motion(move(0.25), speed(0.35, 0.65), speed(1.5, 0.3), move()))
-  shot(boss, a + 180, form=ring, count=8, speed=1.773, sprite=rice, color=#6b9af5)
-  a += 11.25
-  sleep ((0.48) * 1.5)
-  default3:
-  for (j = 0; j < 4; j++) {
-  shot(boss, a * 2 + j * 72, speed=rand(1.1, 1.4), scale=3.8, sprite=fire, color=#6b9af5, motion=motion(move(0.12), speed(0.55, 0.5), speed(1.55, 0.25), move()))
-  }
-  sleep ((0.46) * 1.5)
-  kick:
-  shot_aimed(boss, player, count=3, spread=26, speed=2.463, sprite=rice, color=#bf80f5)
-  snare:
-  shot(boss, a + 90, form=ring, scale=1.8, count=4, speed=1.971, sprite=fire, color=#6bf58f)
-  hat:
-  shot(boss, a + 210, form=fan, count=1, spread=8, speed=2.956, sprite=plainball, color=#80e4f5)
+pattern s6_fireburst
+    start:
+    for (j = 0; j < 3; j++) {
+    shot(boss, j * 11+rand(0, 10), speed=rand(4.0, 4.7), form=ring, count=10, scale=2, sprite=fire, color=#921272)
+    shot(boss, j * 11+rand(0, 10), speed=rand(3.5, 4.1), form=ring, count=10, scale=2, sprite=fire, color=#4e1061)
+    }
 end
 
-pattern auto_flourish_1
-  // Section-change flourish.
-  start:
-    shot(boss, time * 28, form=ring, count=14, speed=1.818, sprite=crystal, color=#f5e65d)
-    shot(boss, time * 18 + 110, form=ring, count=5, speed=1.197, sprite=crystal, color=#52ff59, motion=motion(move(0.25), curve(55, 1.2, 0.85), move()))
+pattern s7
+    start:
+    a = 0
+    b = 0
+    c = 0
+    default1:
+    for (i = 0; i < 3; i++) {
+    shot(boss, a + i * 120, form=ring, count=16, speed=4.226 + i * 0.3, sprite=ball, color=#860980)
+    sleep 0.04
+    }
+    a += 17
+    sleep 0.18
+    default2:
+    for (i = 0; i < 3; i++) {
+    shot(boss, a + i * 120, form=ring, count=12, speed=4.226 + i * 0.3, sprite=ball, color=#47031d)
+    sleep 0.03
+    }
+    a += 17
+    sleep 0.45
+    default3:
+    for (j = 0; j < 5; j++) {
+    shot(boss, b + j * 72, speed=rand(4.2, 5.4), scale=2, sprite=fire, color=#320236)
+    sleep 0.05
+    }
+    b += 37
+    sleep 0.5
+    kick:
+    shot(boss, c, form=ring, count=34, scale=1.0, speed=4.226, sprite=knife, color=#3a041f)
+    c+=17
+    snare:
+    shot(boss, c, form=ring, count=22, scale=1.0, speed=4.226, sprite=kunai, color=#1d021b)
+    c+=11
+    hat:
+    shot(boss, c, form=ring, count=28, scale=1.0, speed=4.226, sprite=kunai, color=#86036a)
+    c+=13
 end
 
-pattern auto_flourish_2
-  // Section-change flourish.
-  start:
-    shot(boss, time * 33, form=ring, count=13, speed=1.713, sprite=crystal, color=#b1f55d)
-    shot(boss, time * 21 + 110, form=ring, count=5, speed=1.115, sprite=crystal, color=#52ff79, motion=motion(move(0.25), curve(55, 1.2, 0.85), move()))
+pattern s7end
+    start:
+    a = 0
+    b = 0
+    c = 0
+    default1:
+    shot(boss, c, form=ring, count=22, scale=1.0, speed=4.226, sprite=kunai, color=#1d021b)
+    c+=11+rand(0, 2);
+    sleep 0.19
+    default2:
+    for (i = 0; i < 3; i++) {
+    shot(boss, a + i * 120, form=ring, count=12, speed=4.226 + i * 0.3, sprite=ball, color=#47031d)
+    sleep 0.03
+    }
+    a += 17
+    sleep 0.45
+    default3:
+    for (j = 0; j < 5; j++) {
+    shot(boss, b + j * 72, speed=rand(4.2, 5.4), scale=2, sprite=fire, color=#320236)
+    sleep 0.05
+    }
+    b += 37
+    sleep 0.5
+    kick:
+    shot(boss, c, form=ring, count=34, scale=1.0, speed=4.226, sprite=knife, color=#3a041f)
+    c+=17
+    snare:
+    shot(boss, c, form=ring, count=22, scale=1.0, speed=4.226, sprite=kunai, color=#1d021b)
+    c+=11
+    hat:
+    shot(boss, c, form=ring, count=28, scale=1.0, speed=4.226, sprite=kunai, color=#86036a)
+    c+=13
 end
 
-pattern auto_accent_0
-  // instrument entrance in band 2
-  start:
-    shot(boss, time * 25, form=ring, count=8, speed=1.9, sprite=ball, color=#6bffc1)
+pattern s7end2
+    start:
+    a = 0
+    b = 0
+    c = 0
+    speed = 0
+    default1:
+    shot(boss, c, form=ring, count=22, scale=1.0, speed=4.226, sprite=kunai, color=#1d021b)
+    c+=11+rand(0, 2);
+    sleep 0.08
 end
 
-pattern auto_accent_1
-  // layer change in band 1
-  start:
-    shot(boss, time * 21, form=ring, count=8, speed=1.9, sprite=ball, color=#c7ff6b)
+pattern s8start
+    // Variation of library pattern 'scarlet_shoot_halo' for section 2 (weave)
+    // measured: energy=0.47, brightness=0.74, density=0.8/s, onsets K/S/H/M=0.27/0.36/0.16/0.21, bpm=80.6
+    // variation: cadence x1.5, speed x0.985
+    start:
+    a = 0
+    b = 0
+    default:
+    for (i = 0; i < 2; i++) {
+    shot_aimed(boss, player, offset=(i - 0.5) * 22, count=2, spread=14, speed=rand(2.1,2.25), sprite=bigball, color=#6bf58f, motion=motion(move(0.28), speed(0.5, 0.75), move()))
+    sleep ((0.22) * 1.5)
+    }
+    sleep ((0.55) * 1.5)
+    default2:
+    shot(boss, a, form=ring, count=14, speed=2.069, sprite=ball, color=#80e4f5, motion=motion(move(0.25), speed(0.35, 0.65), speed(1.5, 0.3), move()))
+    shot(boss, a + 180, form=ring, count=8, speed=1.773, sprite=rice, color=#6b9af5)
+    a += 11.25
+    sleep ((0.48) * 1.5)
+    default3:
+    for (j = 0; j < 4; j++) {
+    shot(boss, b + j * 72, speed=rand(1.1, 1.4), scale=3.8, sprite=fire, color=#6b9af5, motion=motion(move(0.12), speed(0.55, 0.5), speed(1.55, 0.25), move()))
+    b+=17
+    }
+    b+=77
+    sleep 0.2
 end
 
-pattern auto_accent_2
-  // instrument entrance in band 0
-  start:
-    shot(boss, time * 17, form=ring, count=8, speed=1.9, sprite=ball, color=#ff866b)
+pattern s8
+    start:
+    a = 0
+    default:
+    for (i = 0; i < 2; i++) {
+    shot_aimed(boss, player, offset=(i - 0.5) * 22, count=2, spread=14, speed=rand(4.1,4.85), sprite=bigball, color=#6bf58f, motion=motion(move(0.28), speed(0.5, 0.75), move()))
+    sleep 0.25
+    }
+    sleep ((0.55) * 1.5)
+    default2:
+    shot(boss, a, form=ring, count=14, speed=3.969, sprite=ball, color=#80e4f5, motion=motion(move(0.25), speed(0.35, 0.65), speed(1.5, 0.3), move()))
+    shot(boss, a + 180, form=ring, count=8, speed=3.773, sprite=rice, color=#6b9af5)
+    a += 11.25
+    sleep 0.45
+    default3:
+    for (j = 0; j < 4; j++) {
+    shot(boss, a * 2 + j * 72, speed=rand(4.1, 5.4), scale=3.8, sprite=fire, color=#6b9af5, motion=motion(move(0.12), speed(0.55, 0.5), speed(1.55, 0.25), move()))
+    sleep 0.01
+    }
+    sleep 0.4
 end
 
-pattern auto_accent_3
-  // layer change in band 0
-  start:
-    shot(boss, time * 17, form=ring, count=8, speed=1.9, sprite=ball, color=#ff866b)
-end
-
-pattern auto_accent_4
-  // instrument entrance in band 1
-  start:
-    shot(boss, time * 21, form=ring, count=8, speed=1.9, sprite=ball, color=#c7ff6b)
-end
-
-pattern auto_accent_5
-  // instrument entrance in band 0
-  start:
-    shot(boss, time * 17, form=ring, count=8, speed=1.9, sprite=ball, color=#ff866b)
-end
-
-pattern auto_accent_6
-  // instrument entrance in band 1
-  start:
-    shot(boss, time * 21, form=ring, count=8, speed=1.9, sprite=ball, color=#c7ff6b)
-end
-
-pattern auto_accent_7
-  // instrument entrance in band 1
-  start:
-    shot(boss, time * 21, form=ring, count=8, speed=1.9, sprite=ball, color=#c7ff6b)
-end
-
-pattern auto_accent_8
-  // layer change in band 3
-  start:
-    shot(boss, time * 29, form=ring, count=8, speed=1.9, sprite=diamond, color=#6b8cff)
-end
-
-pattern auto_accent_9
-  // instrument entrance in band 0
-  start:
-    shot(boss, time * 17, form=ring, count=8, speed=1.9, sprite=ball, color=#ff866b)
-end
-
-pattern auto_accent_10
-  // instrument entrance in band 0
-  start:
-    shot(boss, time * 17, form=ring, count=8, speed=1.9, sprite=ball, color=#ff866b)
-end
-
-pattern auto_accent_11
-  // instrument entrance in band 0
-  start:
-    shot(boss, time * 17, form=ring, count=8, speed=1.9, sprite=ball, color=#ff866b)
-end
-
-pattern auto_accent_12
-  // layer change in band 3
-  start:
-    shot(boss, time * 29, form=ring, count=8, speed=1.9, sprite=diamond, color=#6b8cff)
-end
-
-pattern auto_accent_13
-  // layer change in band 1
-  start:
-    shot(boss, time * 21, form=ring, count=8, speed=1.9, sprite=ball, color=#c7ff6b)
-end
-
-block 0 14.9234 auto_s0_intro lane=0
-block 17.6744 18.1744 auto_flourish_1 lane=2
-block 17.6744 56.813 auto_s1_needle lane=0
-block 17.7674 18.2674 auto_accent_0 lane=2
-block 28.814 29.314 auto_accent_1 lane=2
-block 34.9767 35.4767 auto_accent_2 lane=2
-block 41.5116 42.0116 auto_accent_3 lane=2
-block 50.1163 50.6163 auto_accent_4 lane=2
-block 56.814 95.5106 auto_s1_needle_2 lane=0
-block 62.4186 62.9186 auto_accent_5 lane=2
-block 74.1395 74.6395 auto_accent_6 lane=2
-block 80.3721 80.8721 auto_accent_7 lane=2
-block 84.9767 85.4767 auto_accent_8 lane=2
-block 93.1395 93.6395 auto_accent_9 lane=2
-block 95.5116 134.2083 auto_s1_needle_3 lane=0
-block 103.5814 104.0814 auto_accent_10 lane=2
-block 109.8023 110.3023 auto_accent_11 lane=2
-block 114.2791 114.7791 auto_accent_12 lane=2
-block 134.2093 134.7093 auto_flourish_2 lane=2
-block 134.2093 146.1163 auto_s2_weave lane=0
-block 134.3023 134.8023 auto_accent_13 lane=2
+block 0 12.3044 auto_s0_intro lane=0
+block 12.9983 13.431 intro_burst lane=1
+block 13.4651 13.8234 intro_burst lane=1
+block 13.8372 14.2699 intro_burst lane=1
+block 14.2093 14.6419 intro_burst lane=1
+block 14.5814 15.014 intro_burst lane=1
+block 15.4521 15.9443 intro_burst lane=1
+block 16.2484 16.562 intro_burst lane=1
+block 17.6744 26.653 auto_s1_needle lane=0
+block 17.6803 18.4391 s1_fireburst lane=1
+block 20.6282 20.8277 s1_knifeburst lane=1
+block 21.3775 21.577 s1_knifeburst lane=1
+block 22.2093 22.4088 s1_knifeburst lane=1
+block 22.9535 23.153 s1_knifeburst lane=1
+block 23.6977 23.8972 s1_knifeburst lane=1
+block 24.0698 24.2693 s1_knifeburst lane=1
+block 24.4481 24.7375 s1_knifeburst lane=1
+block 24.8392 25.0792 s1_knifeburst lane=1
+block 25.186 25.3856 s1_knifeburst lane=1
+block 25.5581 25.7577 s1_knifeburst lane=1
+block 25.8425 26.042 s1_knifeburst lane=1
+block 27.0184 29.2554 s1_burstfast lane=1
+block 28.8692 29.2126 s1_knifeburst lane=2
+block 29.1929 29.6261 s1_knifeburst lane=2
+block 29.6426 38.9258 s2 lane=0
+block 29.6512 29.9945 s1_knifeburst lane=2
+block 39.653 41.2166 s2_burstfast lane=1
+block 41.4711 42.2311 s1_fireburst lane=1
+block 41.8903 47.2634 s3 lane=0
+block 47.3256 48.2753 s1_knifeburst lane=1
+block 47.4681 49.9841 s3knife lane=0
+block 49.19 50.0058 s1_knifeburst lane=1
+block 50.1533 51.1886 s1_fireburst lane=1
+block 50.3172 51.7618 s3 lane=0
+block 51.7907 52.7404 s1_knifeburst lane=1
+block 51.7907 53.3828 s3knife lane=0
+block 52.1256 53.0753 s1_knifeburst lane=2
+block 52.3302 53.2799 s1_knifeburst lane=3
+block 52.7209 53.6706 s1_knifeburst lane=1
+block 53.5525 63.8413 s4 lane=0
+block 63.807 65.3545 s4_crazy lane=1
+block 63.8095 68.0902 s4end lane=0
+block 65.4068 66.1767 s4_crazy_2 lane=1
+block 66.1163 68.1114 s4_crazy lane=1
+block 68.2142 70.2893 s5_sweep lane=1
+block 68.2722 80.0292 s5_start lane=0
+block 74.0876 75.9674 s5_sweep_right lane=1
+block 79.9952 85.0838 s5_calm lane=0
+block 85.1055 103.6315 s5_noncalm lane=0
+block 97.7701 103.7236 s5_noncalm2 lane=1
+block 103.7705 112.0294 s6_firestart lane=0
+block 113.9446 114.6265 s6_fireburst lane=1
+block 114.1842 114.979 s6_fireburst lane=2
+block 114.4239 115.2186 s6_fireburst lane=3
+block 114.8369 115.6317 s6_fireburst lane=1
+block 115.367 127.5618 s7 lane=0
+block 127.6182 129.1868 s7end lane=1
+block 129.244 131.812 s7end2 lane=0
+block 132.014 132.789 s1_burstfast lane=1
+block 132.0729 132.8478 s1_burstfast lane=2
+block 132.1628 132.9377 s1_burstfast lane=3
+block 133.2791 134.054 s1_burstfast lane=1
+block 133.4049 134.018 s1_burstfast lane=2
+block 133.5792 134.0485 s1_burstfast lane=3
+block 133.9875 139.6496 s8start lane=0
+block 135.2528 146.8331 s8 lane=1
 

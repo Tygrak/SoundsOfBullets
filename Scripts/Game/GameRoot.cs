@@ -192,6 +192,8 @@ public partial class GameRoot : Node2D
 
     private bool _resultShown;
     private bool _validationRun;
+    private bool _editorTestMode;
+    private float _editorTestStart;
     private string? _startupEditorNotice;
     private bool _lyricTestDone;
     private bool _restartTestDone;
@@ -361,6 +363,11 @@ public partial class GameRoot : Node2D
         if (OS.GetEnvironment("SOB_EDITFIXTEST") == "1")
         {
             CallDeferred(nameof(RunEditorFixTest));
+        }
+
+        if (OS.GetEnvironment("SOB_EDITPLAYTEST") == "1")
+        {
+            CallDeferred(nameof(RunEditorPlayTest));
         }
 
         if (OS.GetEnvironment("SOB_LIBRARYTEST") == "1")
@@ -768,6 +775,68 @@ public partial class GameRoot : Node2D
         Music?.Shutdown();
     }
 
+    /// <summary>True while playing an editor test started from the chart play head.</summary>
+    public bool EditorTestModeForTest => _editorTestMode;
+
+    /// <summary>Chart time the current editor test restarts from.</summary>
+    public float EditorTestStartForTest => _editorTestStart;
+
+    private bool _pauseOpenedFromEditor;
+
+    /// <summary>
+    /// Esc from the chart editor: close the editor and open the normal pause menu
+    /// (suppressing the same key press so it does not immediately toggle the menu shut).
+    /// </summary>
+    public void OpenPauseFromEditor()
+    {
+        if (Editor.Active)
+        {
+            Editor.Close();
+        }
+
+        Pause.Open();
+        _pauseOpenedFromEditor = true;
+    }
+
+    /// <summary>
+    /// Closes the editor and starts a playable test from <paramref name="startTime"/>.
+    /// Test runs get a fresh 3 lives and reset back to the same play head; they never
+    /// record a score or open the results screen.
+    /// </summary>
+    public void StartEditorTest(float startTime)
+    {
+        if (!Music.HasChart)
+        {
+            return;
+        }
+
+        if (Pause.IsOpen)
+        {
+            Pause.Close();
+        }
+
+        if (Editor.Active)
+        {
+            Editor.Close();
+        }
+
+        float duration = Music.TrackDuration;
+
+        if (duration > 0.01f)
+        {
+            startTime = Math.Clamp(startTime, 0f, duration);
+        }
+        else
+        {
+            startTime = Math.Max(0f, startTime);
+        }
+
+        _editorTestMode = true;
+        _editorTestStart = startTime;
+        _validationRun = false;
+        Restart(validation: false);
+    }
+
     /// <summary>Starts a real playthrough from the top to validate the current chart.</summary>
     public void StartValidationRun()
     {
@@ -775,6 +844,9 @@ public partial class GameRoot : Node2D
         {
             return;
         }
+
+        _editorTestMode = false;
+        _editorTestStart = 0f;
 
         if (Editor.Active)
         {
@@ -785,9 +857,54 @@ public partial class GameRoot : Node2D
         Hud.ShowBanner("VALIDATION RUN", Palette.Teal);
     }
 
+    /// <summary>
+    /// A test run has reached the end of the song or the player pressed Esc: return
+    /// to the chart editor at the position it was started from instead of showing
+    /// the results screen or pause menu.
+    /// </summary>
+    private void ReturnToEditorFromTest(string notice = "test finished - back in the editor")
+    {
+        float returnTime = _editorTestStart;
+        _editorTestMode = false;
+        _editorTestStart = 0f;
+        _validationRun = false;
+        _resultShown = false;
+        _deathActive = false;
+        _gameOverHandled = false;
+        DeathMenu.HideScreen();
+
+        _restartHold = 0;
+        Hud.SetRestartHold(0f);
+
+        Bullets.ClearAll();
+        Lasers.Clear();
+        Enemies.Clear();
+        Fx.Clear();
+        _conductor = null;
+
+        // Put the editor's paused clock back at the test start. Seek also clears the
+        // audio's finished state so the editor's Play button can start again.
+        Music.SetPaused(false);
+        Music.PlaybackSpeed = 1f;
+        Music.EditorPaused = true;
+        Music.EditorClock = returnTime;
+        Music.Seek(returnTime);
+
+        Player.Frozen = true;
+        Player.Visible = false;
+        Editor.Open();
+        Editor.ShowNotice(notice);
+    }
+
     /// <summary>Hands the run's numbers to the results screen and switches to it.</summary>
     private void ShowResults()
     {
+        if (_editorTestMode)
+        {
+            ReturnToEditorFromTest();
+            return;
+        }
+
         _resultShown = true;
 
         int perfectionBonus = BombsUsed == 0 && HitsTaken == 0 ? PerfectionBonusPoints : 0;
@@ -999,6 +1116,102 @@ public partial class GameRoot : Node2D
         }
 
         GD.Print("EDITTEST done");
+    }
+
+    /// <summary>
+    /// Scripted editor test-play check (<c>SOB_EDITPLAYTEST=1</c>): Test from Playhead
+    /// gives 3 lives, Reset returns to the test start, and the end of the song returns
+    /// to the editor without a results screen or score record.
+    /// </summary>
+    private async void RunEditorPlayTest()
+    {
+        for (int i = 0; i < 1200 && (Music.IsLoading || !Music.HasChart); i++)
+        {
+            await Frames(1);
+        }
+
+        if (!Music.HasChart)
+        {
+            GD.Print("EDITPLAYTEST no chart");
+            return;
+        }
+
+        Pause.Open();
+        await Frames(2);
+        Pause.GetNode<Button>("Root/Buttons/EditChart").EmitSignal(BaseButton.SignalName.Pressed);
+        await Frames(4);
+
+        if (!Editor.Active)
+        {
+            GD.Print("EDITPLAYTEST FAILED: editor did not open");
+            return;
+        }
+
+        Button close = Editor.GetNode<Button>("CloseButton");
+        bool labelOk = close.Text == "Test from Playhead";
+
+        Editor.SeekForTest(12.345f);
+        await Frames(3);
+        Player.Lives = 1;
+        Player.Bombs = 1;
+
+        close.EmitSignal(BaseButton.SignalName.Pressed);
+        float startedClock = (float)Music.Player.Clock;
+        float recordedStart = EditorTestStartForTest;
+        bool started = labelOk && !Editor.Active && EditorTestModeForTest
+                       && Math.Abs(recordedStart - 12.345f) < 0.02f
+                       && Math.Abs(startedClock - 12.345f) < 0.02f
+                       && Player.Lives == Constants.PlayerStartLives
+                       && Player.Bombs == Constants.PlayerStartBombs
+                       && Hud.Visible && !Pause.IsOpen;
+
+        await Frames(6);
+        bool running = !Editor.Active && EditorTestModeForTest && !Music.SongFinished;
+
+        // Reset during a test must restart at the play head that started it.
+        RestartRun();
+        float resetClock = (float)Music.Player.Clock;
+        bool resetOk = EditorTestModeForTest
+                       && !Editor.Active
+                       && Math.Abs(resetClock - 12.345f) < 0.02f
+                       && Player.Lives == Constants.PlayerStartLives;
+
+        await Frames(4);
+
+        // Esc during the test returns to the editor at the same play head, not pause.
+        Input.ActionPress("pause");
+        await Frames(2);
+        Input.ActionRelease("pause");
+        await Frames(3);
+        bool escBack = Editor.Active && !EditorTestModeForTest
+                       && Math.Abs(Editor.ChartClockForTest - 12.345f) < 0.05f;
+
+        // Start a second test and simulate the song ending: it must reopen the editor
+        // and leave no result.
+        Editor.GetNode<Button>("CloseButton").EmitSignal(BaseButton.SignalName.Pressed);
+        await Frames(3);
+        string? resultBefore = Session.LastResult?.Song;
+        var finish = typeof(MusicSystem).GetMethod("OnPlaybackFinished",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        finish?.Invoke(Music, null);
+        await Frames(4);
+
+        bool backToEditor = Editor.Active && !EditorTestModeForTest
+                            && !Music.SongFinished
+                            && Music.State == MusicState.Playing
+                            && Math.Abs(Editor.ChartClockForTest - 12.345f) < 0.05f
+                            && Session.LastResult?.Song == resultBefore;
+
+        // Esc inside the chart editor must open the pause menu and keep it open.
+        InjectKey(Key.Escape);
+        await Frames(6);
+        bool editorEscPause = !Editor.Active && Pause.IsOpen;
+
+        GD.Print($"EDITPLAYTEST label={labelOk} started={started} running={running} " +
+                 $"reset={resetOk} escBack={escBack} backToEditor={backToEditor} " +
+                 $"editorEscPause={editorEscPause} " +
+                 $"clock={startedClock:0.000} resetClock={resetClock:0.000}");
+        GD.Print("EDITPLAYTEST done");
     }
 
     /// <summary>
@@ -2343,7 +2556,9 @@ public partial class GameRoot : Node2D
         float wantFirst = MathF.PI * 0.5f + 69f * MathF.PI / 180f;
         float wantSecond = MathF.PI * 0.5f + 159f * MathF.PI / 180f;
         bool angleOk = MathF.Abs(first.Angle - wantFirst) < 0.001f
-                       && MathF.Abs(second.Angle - wantSecond) < 0.001f;
+                       && MathF.Abs(second.Angle - wantSecond) < 0.001f
+                       && MathF.Abs(first.Spread) < 0.001f
+                       && MathF.Abs(second.Spread) < 0.001f;
         bool colorOk = first.ColorValue.R > 0.85f && first.ColorValue.G < 0.4f
                        && second.ColorValue.R < 0.35f;
         ChartNote? kickFirst = n1.Find(n => n.Proto == "rice" && Math.Abs(n.Time - 0.2f) < 0.001f);
@@ -2492,6 +2707,27 @@ public partial class GameRoot : Node2D
                                  && ringNote.SpeedVariants.TrueForAll(s => s >= 1.5f && s <= 2.3f)
                                  && ringNote.SpeedVariants.Exists(s => MathF.Abs(s - ringNote.SpeedVariants[0]) > 0.001f)
                                  && ringNote.Speed == ringNote.SpeedVariants[0];
+
+        // randi(min, maxExclusive) returns deterministic per-bullet integers.
+        var randiPattern = new ChartScript.Pattern { Name = "randi_test" };
+        randiPattern.Lines.AddRange(new[]
+        {
+            "start:",
+            "  shot(boss, 0, form=ring, count=64, speed=randi(1, 4), color=red)",
+        });
+        chart.Patterns.Add(randiPattern);
+        var bRandi = new ChartBlock { Start = 10.5f, End = 11f, Pattern = "randi_test", Id = "bRandi" };
+        chart.Blocks.Add(bRandi);
+        ChartScript.CompileBlock(chart, bRandi);
+        ChartNote? randiNote = chart.Notes.Find(n => n.Block == "bRandi");
+        bool randiOk = randiNote != null && randiNote.SpeedVariants != null
+                       && randiNote.SpeedVariants.Count == 64
+                       && randiNote.SpeedVariants.TrueForAll(s =>
+                           s >= 1f && s < 4f && MathF.Abs(s - MathF.Round(s)) < 0.0001f)
+                       && randiNote.SpeedVariants.Exists(s => MathF.Abs(s - 1f) < 0.001f)
+                       && randiNote.SpeedVariants.Exists(s => MathF.Abs(s - 2f) < 0.001f)
+                       && randiNote.SpeedVariants.Exists(s => MathF.Abs(s - 3f) < 0.001f)
+                       && !randiNote.SpeedVariants.Exists(s => MathF.Abs(s - 4f) < 0.001f);
 
         // Pixel offsets from the boss: boss + <5, -3>, vector variables and absolute
         // pixel vectors (<x, y> from the top-left of the 480x560 playfield).
@@ -2897,7 +3133,7 @@ public partial class GameRoot : Node2D
                       && Math.Abs(customQuarter.Y - 140.0) < 0.01;
 
         string patternDump = chart.Serialise();
-        bool noBlankAfterHeader = patternDump.Contains("pattern spec\n  start:")
+        bool noBlankAfterHeader = patternDump.Contains("pattern spec\n    start:")
                                   && !patternDump.Contains("pattern spec\n\n")
                                   && !patternDump.Contains("pattern flow\n\n");
 
@@ -3046,7 +3282,7 @@ public partial class GameRoot : Node2D
                  $"flow={controlFlow} (notes={n2.Count} start={startNotes.Count} loop={loopNotes.Count}) " +
                  $"implicit={implicitOk} ({n3.Count}) inherited={inheritedOk} ({n4.Count}) " +
                  $"vector={vectorOk} (notes={n5.Count} x={minX:0.00}-{maxX:0.00} speed={minSpeed:0.00}-{maxSpeed:0.00}) " +
-                 $"perBulletSpeed={perBulletSpeedOk} (count={ringNote?.Count} variants={ringNote?.SpeedVariants?.Count}) " +
+                 $"perBulletSpeed={perBulletSpeedOk} (count={ringNote?.Count} variants={ringNote?.SpeedVariants?.Count}) randi={randiOk} " +
                  $"offsets={offsetsOk} (notes={n6.Count} roundtrip={offsetRoundTrip}) time={timeOk} " +
                  $"subframe={subframeOk} twoTick={twoTickOk} hz={Engine.PhysicsTicksPerSecond} motion={motionOk} loopScope={loopScopeOk} " +
                  $"noBlank={noBlankAfterHeader} ordered={orderOk} " +
@@ -3119,6 +3355,53 @@ public partial class GameRoot : Node2D
                            && chart.Notes.Count > notesBeforeBlockPaste;
         ChartBlock pasted = chart.Blocks[^1];
         int pastedBlockNotes = chart.Notes.FindAll(n => n.Block == pasted.Id).Count;
+
+        // --- clipboard: boss cue copy + paste (keeps its movement parameters) ------
+        bool pastedCueOk = false;
+        bool pastedCueSelected = false;
+        bool cutCueOk = false;
+        Editor.PressForTest("BossButton");
+        await Frames(2);
+        Editor.SeekForTest(7.25f);
+        await Frames(2);
+        Editor.GetNode<Button>("BossPanel/BossAddPatrol").EmitSignal(BaseButton.SignalName.Pressed);
+        await Frames(3);
+        BossCue? sourceCue = chart.BossCues.Find(c => c.Kind == BossCueKind.Patrol
+                                                      && Math.Abs(c.Time - 7.25f) < 0.05f
+                                                      && c.Block.Length == 0);
+
+        if (sourceCue != null)
+        {
+            sourceCue.Speed = 3.25f;
+            sourceCue.PatrolAmpX = 61f;
+            sourceCue.PatrolFreqX = 1.4f;
+            var cuesBeforeCopy = new List<BossCue>(chart.BossCues);
+            InjectChord(Key.C, false);
+            await Frames(2);
+            Editor.SeekForTest(30f);
+            await Frames(2);
+            InjectChord(Key.V, false);
+            await Frames(4);
+            BossCue? pastedCue = chart.BossCues.Find(c => !cuesBeforeCopy.Contains(c));
+            pastedCueOk = pastedCue != null
+                          && Math.Abs(pastedCue.Time - 30f) < 0.3f
+                          && pastedCue.Kind == BossCueKind.Patrol
+                          && pastedCue.Block.Length == 0
+                          && Math.Abs(pastedCue.Speed - 3.25f) < 0.001f
+                          && Math.Abs(pastedCue.PatrolAmpX - 61f) < 0.001f
+                          && Math.Abs(pastedCue.PatrolFreqX - 1.4f) < 0.001f;
+            pastedCueSelected = pastedCue != null
+                                && Editor.GetNode<OptionButton>("BossPanel/BossCuePick").Selected
+                                == chart.BossCues.IndexOf(pastedCue);
+            InjectKey(Key.Delete);
+            await Frames(3);
+            cutCueOk = pastedCue != null && !chart.BossCues.Contains(pastedCue);
+        }
+
+        Editor.GetNode<Button>("BossPanel/BossCloseButton").EmitSignal(BaseButton.SignalName.Pressed);
+        await Frames(1);
+        Editor.SeekForTest(285f);
+        await Frames(2);
 
         // --- drag a block up/down to another lane ----------------------------------
         int laneFrom = pasted.Lane;
@@ -3211,6 +3494,7 @@ public partial class GameRoot : Node2D
 
         GD.Print($"DAWTEST clipNote={pastedNote} clipNote2={pastedAgain} " +
                  $"clipBlock={pastedBlock} pastedBlockNotes={pastedBlockNotes} " +
+                 $"clipBossCue={pastedCueOk} bossCueSelected={pastedCueSelected} bossCueDelete={cutCueOk} " +
                  $"lane {laneFrom}->{laneTo} moved={laneMoved} " +
                  $"panelOpen={panelOpen} completion={completionOpen} match={completionText} " +
                  $"options={completionOptions.Count} " +
@@ -3432,6 +3716,14 @@ public partial class GameRoot : Node2D
             FinishLoading();
         }
 
+        // Esc during an editor test goes straight back to the chart editor at the
+        // play head that started the test (no pause menu).
+        if (_editorTestMode && !Editor.Active && Input.IsActionJustPressed("pause"))
+        {
+            ReturnToEditorFromTest("test ended - back in the editor");
+            return;
+        }
+
         // Dying pauses everything like the pause menu does; only R (hold) and
         // Enter (continue) are read until the player picks one.
         if (_deathActive)
@@ -3496,7 +3788,12 @@ public partial class GameRoot : Node2D
 
         if (Input.IsActionJustPressed("pause") && !Editor.Active)
         {
-            if (Pause.IsOpen)
+            if (_pauseOpenedFromEditor)
+            {
+                // The editor already opened this menu from its own Esc handler.
+                _pauseOpenedFromEditor = false;
+            }
+            else if (Pause.IsOpen)
             {
                 Pause.Close();
             }
@@ -3504,6 +3801,10 @@ public partial class GameRoot : Node2D
             {
                 Pause.Open();
             }
+        }
+        else if (_pauseOpenedFromEditor && !Pause.IsOpen)
+        {
+            _pauseOpenedFromEditor = false;
         }
 
         if (IsPaused || Pause.IsOpen || Editor.Active)
@@ -3580,6 +3881,12 @@ public partial class GameRoot : Node2D
 
         if (Music.SongFinished && !_resultShown)
         {
+            if (_editorTestMode)
+            {
+                ReturnToEditorFromTest();
+                return;
+            }
+
             ShowResults();
             return;
         }
@@ -4032,11 +4339,21 @@ public partial class GameRoot : Node2D
         Player.Frame = 0;
         Player.ResetPlayer();
 
-        // Restart the song too: a restart should start the track again from the top.
-        Music.RestartTrack();
+        // Restart at the top, or at the play head that started the current editor test.
+        float restartTime = _editorTestMode ? _editorTestStart : 0f;
+        Music.RestartTrack(restartTime);
 
         _stage = new StageScript(this);
-        ShowSongBanner();
+
+        if (_editorTestMode)
+        {
+            TimeSpan span = TimeSpan.FromSeconds(Math.Max(0f, restartTime));
+            Hud.ShowBanner($"TEST FROM {span:mm\\:ss\\.ff}", Palette.Amber);
+        }
+        else
+        {
+            ShowSongBanner();
+        }
     }
 
     private Cx? FindNearestEnemy()

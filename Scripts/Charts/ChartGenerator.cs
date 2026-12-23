@@ -910,12 +910,12 @@ public static class ChartGenerator
         {
             "// Fallback pattern (no library patterns found).",
             "start:",
-            $"  a = {F((profile.Index * 37) % 180)}",
+            $"a = {F((profile.Index * 37) % 180)}",
             "default:",
-            $"  shot(boss, a, form=ring, count={Count(10 + 8 * profile.Energy)}, " +
+            $"shot(boss, a, form=ring, count={Count(10 + 8 * profile.Energy)}, " +
             $"speed={F(1.2 + 0.5 * profile.Energy)}, sprite=ball, color={hex})",
-            $"  a += {F(17 + 9 * profile.Energy)}",
-            $"  sleep {F(1.4 - 0.4 * profile.Energy)}",
+            $"a += {F(17 + 9 * profile.Energy)}",
+            $"sleep {F(1.4 - 0.4 * profile.Energy)}",
         };
 
         var pattern = new ChartScript.Pattern { Name = name };
@@ -928,7 +928,7 @@ public static class ChartGenerator
     // ---------------------------------------------------------------------
 
     private static readonly Regex BulletSpeedPattern = new(
-        @"\bspeed\s*=\s*(?:(?:rand|random)\s*\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)|(-?\d+(?:\.\d+)?))",
+        @"\bspeed\s*=\s*(?:(?:rand|random|randi)\s*\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)|(-?\d+(?:\.\d+)?))",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     /// <summary>
@@ -1122,9 +1122,9 @@ public static class ChartGenerator
             {
                 "// Section-change flourish.",
                 "start:",
-                $"  shot(boss, time * {F(23 + profile.Index * 5)}, form=ring, count={count}, " +
+                $"shot(boss, time * {F(23 + profile.Index * 5)}, form=ring, count={count}, " +
                 $"speed={F(1.5 + 0.45 * profile.Energy)}, sprite=crystal, color={hex})",
-                $"  shot(boss, time * {F(15 + profile.Index * 3)} + 110, form=ring, count=" +
+                $"shot(boss, time * {F(15 + profile.Index * 3)} + 110, form=ring, count=" +
                 $"{Count(4 + 2 * profile.Energy)}, speed={F(0.95 + 0.35 * profile.Energy)}, " +
                 $"sprite=crystal, color={accentHex}, " +
                 "motion=motion(move(0.25), curve(55, 1.2, 0.85), move()))",
@@ -1186,13 +1186,13 @@ public static class ChartGenerator
             {
                 $"// {(layer ? "layer change" : "instrument entrance")} in band {band}",
                 "start:",
-                $"  shot(boss, time * {F(17 + band * 4)}, form=ring, count={(strong ? 12 : 8)}, " +
+                $"shot(boss, time * {F(17 + band * 4)}, form=ring, count={(strong ? 12 : 8)}, " +
                 $"speed={F(strong ? 2.1 : 1.9)}, sprite={sprite}, color={hex})",
             };
 
             if (strong)
             {
-                lines.Add($"  shot(boss, time * 0.7 + 45, form=ring, count=5, speed=1.3, " +
+                lines.Add($"shot(boss, time * 0.7 + 45, form=ring, count=5, speed=1.3, " +
                           $"sprite=crystal, color={hex}, " +
                           "motion=motion(move(0.2), curve(75, 1.0, 0.8), move()))");
             }
@@ -1254,15 +1254,15 @@ public static class ChartGenerator
 
                 if (strong)
                 {
-                    lines.Add($"  shot(boss, time * 46, form=ring, count=7, speed=1.45, " +
+                    lines.Add($"shot(boss, time * 46, form=ring, count=7, speed=1.45, " +
                               $"sprite=crystal, color={colour}, " +
                               "motion=motion(move(0.25), curve(60, 1.15, 0.85), move()))");
-                    lines.Add($"  shot(boss, time * 30 + 90, form=ring, count=8, speed=1.5, " +
+                    lines.Add($"shot(boss, time * 30 + 90, form=ring, count=8, speed=1.5, " +
                               $"sprite=ball, color={colour})");
                 }
                 else
                 {
-                    lines.Add($"  shot(boss, time * 46, form=ring, count=4, speed=1.1, " +
+                    lines.Add($"shot(boss, time * 46, form=ring, count=4, speed=1.1, " +
                               $"sprite=crystal, color={colour}, " +
                               "motion=motion(move(0.25), curve(55, 1.2, 0.85), move()))");
                 }

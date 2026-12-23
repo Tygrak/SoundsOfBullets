@@ -570,7 +570,7 @@ stores the chart's validated author score (written by the editor's Validate flow
 Fields: `form` (`ring`, `fan`, `stream`, `homing`, `spiral`, `waver`,
 `bouncer`, `grower`, `splitter`), `from=x,y` (normalised to 480x560), `aim=player`,
 `count`, `speed` (px/frame), `angle` and `spread` (bare radians, `deg` suffix
-accepted), `gap` (seconds between stream bullets), `sprite`, `color`, `curve`,
+accepted; default `0`, no spread unless set), `gap` (seconds between stream bullets), `sprite`, `color`, `curve`,
 `turn`, `life`, `width`, `warn`. Unknown fields are ignored, so files stay forward
 compatible; malformed lines are reported and skipped.
 
@@ -646,7 +646,8 @@ end
   270 = right. `sleep seconds` waits.
 - **Named arguments**: `color=` (names like `red`, `black`, `teal`, ... or `#rrggbb`),
   `size=` (`tiny`/`small`/`medium`/`big`/`large`/`huge`), `sprite=`, `speed=`,
-  `form=` (`ring`, `fan`, `stream`, ...), `count=`, `spread=` (degrees), `gap=`
+  `form=` (`ring`, `fan`, `stream`, ...), `count=`, `spread=` (degrees; default 0),
+  `gap=`
   (seconds), `offset=` (degrees, aimed shots), `curve`, `turn`, `life`, `width`, `warn`,
   `growth=` (grower scale gained per second; default 0.72),
   `max_scale=` (grower maximum size multiplier; default 2.6),
@@ -670,7 +671,8 @@ end
   `<240, 0>` top-centre); or a preset (`top`, `left`, `right`, `bottom`, `center`).
   `shot({random_x(0, 100), 0}, 0)` shoots from a random x along the top edge.
   `random_x(a,b)` / `random_y(a,b)` give random percentages; `random(a,b)` gives a
-  flat random number (all deterministic per block). Outside `motion(...)`,
+  flat random number (all deterministic per block), and `randi(a,b)` gives a random
+  integer from `a` inclusive to `b` exclusive (`randi(1, 4)` -> 1, 2 or 3). Outside `motion(...)`,
   `rand(...)`/`random(...)` is evaluated once per expression run, except that a
   multi-bullet shot's `speed=` expression is evaluated once per bullet. So
   `shot(..., form=ring, count=160, speed=rand(1.5, 2.3))` gives **each bullet its
@@ -685,7 +687,7 @@ end
   the arena a bullet may be before it is culled (pixels).
 - **Expressions**: numbers, variables, `+ - * / %`, comparisons, `&& || !`,
   parentheses, vectors `{x, y}`, functions `sin cos tan abs min max clamp floor
-  ceil round sqrt rand random rad deg vec`, built-in variables `len`, `start`,
+  ceil round sqrt rand randi random rad deg vec`, built-in variables `len`, `start`,
   `end`, `time`, `beat`, `pi`, `tau`, `color`, `size`, `speed`, `sprite`, `form`,
   `count`. `time` is seconds since the song/chart started playing (absolute
   chart time, so it keeps running across blocks and works in expressions like
@@ -796,9 +798,10 @@ Open it from the **pause menu** (`Edit chart`). Everything is mouse driven:
   `Duplicate`, `Delete` and Ctrl+C apply to the whole selection; undo/redo with
   Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y. `Add block` starts exactly at the play head (no
   beat-grid quantising).
-* **Clipboard**: Ctrl+C copies the selection (notes and/or blocks as a group),
-  Ctrl+V pastes it at the play head (blocks are recompiled so their notes come
-  with them), Ctrl+X cuts; Delete removes the selection.
+* **Clipboard**: Ctrl+C copies the selection (notes, blocks and boss movement
+  cues, as a group when multiple are picked), Ctrl+V pastes it at the play head
+  (blocks are recompiled so their notes come with them, and pasted boss cues keep
+  their movement parameters), Ctrl+X cuts; Delete removes the selection.
 * **Pattern editor** (`Patterns` button): a real text editor (`CodeEdit`) with
   syntax highlighting, line numbers, and autocomplete (Ctrl+Space) for keywords,
   fields (`form=`, `from=`, `speed=`, ...), values, sprites, forms, functions,
@@ -844,9 +847,16 @@ Open it from the **pause menu** (`Edit chart`). Everything is mouse driven:
   writes `author_score <n>` into the chart file and returns to the editor; `Back to
   editor` (or Esc) discards the candidate. You can validate again later to replace
   the saved author score.
+* **Test from Playhead** (`Test from Playhead` button): closes the editor and
+  immediately plays from the current play head with 3 lives and 3 bombs. Hold R
+  returns to the same play head instead of the start of the song; Esc while testing
+  goes straight back to the chart editor at that same play head. Reaching the end of
+  the song returns to the chart editor instead of the results screen and never
+  records a score or high score. Chart edits stay in memory while testing; save them
+  with `Save` as usual.
 * Buttons: `Add note`, `Duplicate`, `Delete`, `Validate`, `Save`, `Regenerate`,
-  `Add block`, `Patterns`, `Boss`, `Library`, `Back to game`. Space toggles playback,
-  Esc leaves.
+  `Add block`, `Patterns`, `Boss`, `Library`, `Test from Playhead`. Space toggles
+  playback; Esc closes open panels or opens the pause menu.
 
 ### Pattern library and test room
 
@@ -1162,6 +1172,7 @@ Set these environment variables before launching (they are inert otherwise):
 | `SOB_LOADINGCAPTURE=<frame>` | Saves a screenshot of the loading overlay on that loading frame |
 | `SOB_RESTARTHOLDTEST=1` | Holds R through a reset and checks it needs a release + new press before resetting again |
 | `SOB_EDITFIXTEST=1` | Editor checks: exact Add block start, dynamic lanes to 12, shift-click selection, selected-block priority, live editor boss + boss cue gizmo, adding a library pattern |
+| `SOB_EDITPLAYTEST=1` | Editor test-play check: Test from Playhead lives/start, Reset returns to play head, song end returns to editor without results |
 | `SOB_PATTERNROOM=<name>` | Opens the Pattern Test Room directly on the first matching library pattern (for captures/tests); `SOB_ROOMBPM`, `SOB_ROOMDRUMS` and `SOB_ROOMBOSS` set the initial BPM, beat and boss mode |
 | `SOB_LIBRARYTEST=1` | Loads and compiles every pattern library entry with custom colours (and synthetic drums) |
 | `SOB_GENTEST=1` | Generates a synthetic multi-section chart and checks pattern-block round-trip/save/reload |

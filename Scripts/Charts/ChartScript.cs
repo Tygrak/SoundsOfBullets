@@ -680,8 +680,28 @@ public static partial class ChartScript
             "min" => Math.Min(a, b),
             "max" => Math.Max(a, b),
             "rand" => a + rng.NextDouble() * (b - a),
+            "randi" => RandomInt(a, b, rng),
             _ => 0.0,
         };
+    }
+
+    private static double RandomInt(double min, double maxExclusive, Random rng)
+    {
+        double low = Math.Ceiling(min);
+        double high = Math.Ceiling(maxExclusive);
+
+        if (!double.IsFinite(low) || !double.IsFinite(high))
+        {
+            return 0.0;
+        }
+
+        if (high <= low)
+        {
+            return low;
+        }
+
+        double value = low + Math.Floor(rng.NextDouble() * (high - low));
+        return Math.Min(value, high - 1.0);
     }
 
     private static void Skip(string text, ref int index)

@@ -1392,7 +1392,7 @@ theme_override_font_sizes/font_size = 11
 text = ""
 code_completion_enabled = true
 indent_use_spaces = true
-indent_size = 2
+indent_size = 4
 gutters_draw_line_numbers = true
 highlight_current_line = true
 
@@ -1876,7 +1876,7 @@ offset_top = 6.0
 offset_right = 792.0
 offset_bottom = 26.0
 theme_override_font_sizes/font_size = 10
-text = "Back to game"
+text = "Test from Playhead"
 
 [node name="Gizmo" type="Control" parent="Editor"]
 offset_left = 18.0

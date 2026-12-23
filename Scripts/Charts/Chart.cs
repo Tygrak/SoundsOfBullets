@@ -120,7 +120,9 @@ public sealed class ChartNote
 
     public int Count = 12;
     public float Speed = 1.2f;
-    public float Spread = (float)Math.Tau;
+
+    /// <summary>Angular width of the shape in radians (default 0: no spread unless set).</summary>
+    public float Spread;
 
     public Color ColorValue = Palette.Pink;
 

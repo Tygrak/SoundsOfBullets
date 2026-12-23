@@ -534,19 +534,12 @@ public static class ChartText
         if (fields.TryGetValue("form", out string? form))
         {
             note.Kind = ChartNote.ParseKind(form);
-
-            // A stream sprays along its aim by default; everything else is a shape.
-            if (note.Kind == NoteKind.Stream)
-            {
-                note.Spread = 0.08f;
-            }
         }
         else if (single)
         {
             // "bullet ..." is one bullet, not a default ring.
             note.Kind = NoteKind.Stream;
             note.Count = 1;
-            note.Spread = 0.08f;
         }
 
         if (fields.TryGetValue("from", out string? from))
@@ -1187,14 +1180,14 @@ public static class ChartText
             {
                 foreach (string line in pattern.Lines)
                 {
-                    sb.Append("  ").Append(line).Append('\n');
+                    sb.Append("    ").Append(line).Append('\n');
                 }
             }
             else
             {
                 foreach ((string key, string value) in pattern.Fields)
                 {
-                    sb.Append("  ").Append(key).Append('=').Append(value).Append('\n');
+                    sb.Append("    ").Append(key).Append('=').Append(value).Append('\n');
                 }
             }
 

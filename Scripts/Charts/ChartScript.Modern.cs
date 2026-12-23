@@ -1757,10 +1757,31 @@ public static partial class ChartScript
             "rad" => MValue.Of(a * Math.PI / 180.0),
             "deg" => MValue.Of(a * 180.0 / Math.PI),
             "rand" or "random" => MValue.Of(a + NextRandom(ctx) * (b - a)),
+            "randi" => MValue.Of(RandomInt(a, b, ctx)),
             "random_x" or "random_y" => MValue.Of(a + NextRandom(ctx) * (b - a)),
             "vec" => MValue.OfVector(a, b),
             _ => MValue.Of(0.0),
         };
+    }
+
+    /// <summary>Deterministic integer in [min, maxExclusive), using the same RNG as rand().</summary>
+    private static double RandomInt(double min, double maxExclusive, ModernContext ctx)
+    {
+        double low = Math.Ceiling(min);
+        double high = Math.Ceiling(maxExclusive);
+
+        if (!double.IsFinite(low) || !double.IsFinite(high))
+        {
+            return 0.0;
+        }
+
+        if (high <= low)
+        {
+            return low;
+        }
+
+        double value = low + Math.Floor(NextRandom(ctx) * (high - low));
+        return Math.Min(value, high - 1.0);
     }
 
     /// <summary>Deterministic xorshift random so recompiles always give the same chart.</summary>
@@ -1843,7 +1864,7 @@ public static partial class ChartScript
             case MCall call:
                 string name = call.Name.ToLowerInvariant();
 
-                if (name is "rand" or "random" or "random_x" or "random_y")
+                if (name is "rand" or "random" or "randi" or "random_x" or "random_y")
                 {
                     return true;
                 }
@@ -1977,17 +1998,7 @@ public static partial class ChartScript
             named["speed"] = MValue.Of(speed);
         }
 
-        double spreadDeg = Pick("spread", MValue.Of(-1.0)).AsNumber;
-
-        if (spreadDeg < 0)
-        {
-            spreadDeg = form switch
-            {
-                "ring" => 360.0,
-                "fan" => 20.0,
-                _ => 4.0,
-            };
-        }
+        double spreadDeg = Math.Max(0.0, Pick("spread", MValue.Of(0.0)).AsNumber);
 
         string colorText = named.TryGetValue("color", out MValue colorNamed)
             ? colorNamed.AsText

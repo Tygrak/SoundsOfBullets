@@ -470,17 +470,24 @@ public sealed class MusicSystem
     }
 
     /// <summary>
-    /// Rewinds the current track to its start and rebuilds the chart playback, so a
-    /// "restart run" also restarts the music instead of continuing mid-song.
+    /// Restarts the current track at <paramref name="startTime"/> and rebuilds the chart
+    /// playback, so a "restart run" also restarts the music instead of continuing mid-song.
     /// </summary>
-    public void RestartTrack()
+    public void RestartTrack(float startTime = 0f)
     {
         SongFinished = false;
-        _songClock = 0f;
+
+        if (_decoded != null)
+        {
+            startTime = Math.Clamp(startTime, 0f, _decoded.Duration);
+        }
+
+        startTime = Math.Max(0f, startTime);
+        _songClock = startTime;
 
         if (_chart != null)
         {
-            _chartPlayer.Load(_chart, 0f);
+            _chartPlayer.Load(_chart, startTime);
         }
 
         if (_decoded == null || _player.Stream == null)
@@ -488,16 +495,20 @@ public sealed class MusicSystem
             return;
         }
 
-        GD.Print($"Music: restarting '{SongName}' from the top");
+        GD.Print($"Music: restarting '{SongName}' from {startTime:0.00}s");
 
         State = MusicState.Playing;
-        _player.StreamPaused = false;
-        _player.Seek(0.0f);
 
         if (!_player.Playing)
         {
-            _player.Play();
+            _player.Play(startTime);
         }
+        else
+        {
+            _player.Seek(startTime);
+        }
+
+        _player.StreamPaused = false;
     }
 
     public void Next() => SelectSong(_songIndex + 1);
